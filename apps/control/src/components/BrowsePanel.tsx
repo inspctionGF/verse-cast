@@ -1,0 +1,377 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  ArrowLeft,
+  BookMarked,
+  BookOpen,
+  Grid3x3,
+  List,
+  Search,
+} from 'lucide-react'
+import type { BookTreeItem, VerseResult } from '@verse-cast/shared'
+import { CollapsiblePane } from './CollapsiblePane'
+
+interface BrowsePanelProps {
+  books: BookTreeItem[]
+  selectedBook: BookTreeItem | null
+  selectedChapter: number | null
+  chapterVerses: VerseResult[]
+  activeVerseRef: string | null
+  onSelectBook: (book: BookTreeItem) => void
+  onSelectChapter: (chapter: number) => void
+  onSelectVerse: (verse: VerseResult) => void
+  onBack: () => void
+  onNavigateBooks: () => void
+  onNavigateBook: () => void
+}
+
+type TestamentFilter = 'all' | 'ot' | 'nt'
+type NavStep = 'books' | 'chapters' | 'verses'
+type VerseView = 'grid' | 'list'
+type NavDensity = 'compact' | 'comfortable'
+
+function filterBooks(books: BookTreeItem[], testament: TestamentFilter): BookTreeItem[] {
+  if (testament === 'ot') return books.filter((book) => book.order <= 39)
+  if (testament === 'nt') return books.filter((book) => book.order >= 40)
+  return books
+}
+
+function matchesBookQuery(book: BookTreeItem, query: string): boolean {
+  const normalized = query.trim().toLowerCase()
+  if (!normalized) return true
+  return [book.nameFr, book.abbrFr, book.nameEn, book.abbrEn].some((value) =>
+    value.toLowerCase().includes(normalized),
+  )
+}
+
+function isActiveVerse(verse: VerseResult, activeVerseRef: string | null): boolean {
+  if (!activeVerseRef) return false
+  return verse.reference.toLowerCase() === activeVerseRef.toLowerCase()
+}
+
+export function BrowsePanel({
+  books,
+  selectedBook,
+  selectedChapter,
+  chapterVerses,
+  activeVerseRef,
+  onSelectBook,
+  onSelectChapter,
+  onSelectVerse,
+  onBack,
+  onNavigateBooks,
+  onNavigateBook,
+}: BrowsePanelProps) {
+  const [testament, setTestament] = useState<TestamentFilter>('all')
+  const [bookQuery, setBookQuery] = useState('')
+  const [chapterJump, setChapterJump] = useState('')
+  const [verseView, setVerseView] = useState<VerseView>('grid')
+  const [density, setDensity] = useState<NavDensity>('comfortable')
+  const [step, setStep] = useState<NavStep>('books')
+
+  useEffect(() => {
+    if (!selectedBook) setStep('books')
+    else if (!selectedChapter) setStep('chapters')
+    else setStep('verses')
+  }, [selectedBook, selectedChapter])
+
+  const filteredBooks = useMemo(() => {
+    return filterBooks(books, testament).filter((book) => matchesBookQuery(book, bookQuery))
+  }, [books, testament, bookQuery])
+
+  function handleSelectBook(book: BookTreeItem) {
+    onSelectBook(book)
+    setStep('chapters')
+    setChapterJump('')
+  }
+
+  function handleSelectChapter(chapter: number) {
+    onSelectChapter(chapter)
+    setStep('verses')
+  }
+
+  function handleBack() {
+    if (step === 'verses') {
+      onNavigateBook()
+      setStep('chapters')
+      return
+    }
+    if (step === 'chapters') {
+      onNavigateBooks()
+      setStep('books')
+      return
+    }
+    onBack()
+  }
+
+  function handleChapterJumpSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    if (!selectedBook) return
+    const chapter = Number(chapterJump)
+    if (!Number.isFinite(chapter) || chapter < 1 || chapter > selectedBook.chapterCount) return
+    handleSelectChapter(chapter)
+  }
+
+  const showBack = step !== 'books' || Boolean(selectedBook)
+
+  return (
+    <CollapsiblePane id="panel-navigation" className="vc-collapsible-pane-fill">
+      <CollapsiblePane.Header className="vc-panel-header">
+        <div className="vc-panel-title">
+          {showBack ? (
+            <button
+              type="button"
+              onClick={handleBack}
+              className="vc-btn vc-btn-ghost vc-btn-icon mr-1"
+              title="Retour"
+              aria-label="Retour"
+            >
+              <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+            </button>
+          ) : (
+            <BookOpen className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
+          )}
+          Navigation
+        </div>
+        <div className="vc-nav-density">
+          <button
+            type="button"
+            className={`vc-nav-density-btn${density === 'compact' ? ' vc-nav-density-btn-active' : ''}`}
+            onClick={() => setDensity('compact')}
+          >
+            Compact
+          </button>
+          <button
+            type="button"
+            className={`vc-nav-density-btn${density === 'comfortable' ? ' vc-nav-density-btn-active' : ''}`}
+            onClick={() => setDensity('comfortable')}
+          >
+            Aéré
+          </button>
+        </div>
+      </CollapsiblePane.Header>
+
+      <CollapsiblePane.Body className="vc-collapsible-pane-body-stack">
+      <div className="vc-nav-tabs" role="tablist" aria-label="Étapes de navigation">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={step === 'books'}
+          className={`vc-nav-tab${step === 'books' ? ' vc-nav-tab-active' : ''}`}
+          onClick={() => {
+            onNavigateBooks()
+            setStep('books')
+          }}
+        >
+          Livres
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={step === 'chapters'}
+          disabled={!selectedBook}
+          className={`vc-nav-tab${step === 'chapters' ? ' vc-nav-tab-active' : ''}`}
+          onClick={() => {
+            if (!selectedBook) return
+            onNavigateBook()
+            setStep('chapters')
+          }}
+        >
+          {selectedBook ? selectedBook.abbrFr : 'Chapitres'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={step === 'verses'}
+          disabled={!selectedBook || !selectedChapter}
+          className={`vc-nav-tab${step === 'verses' ? ' vc-nav-tab-active' : ''}`}
+          onClick={() => {
+            if (!selectedChapter) return
+            setStep('verses')
+          }}
+        >
+          {selectedChapter ? `V. ${selectedChapter}` : 'Versets'}
+        </button>
+      </div>
+
+      <div className={`vc-panel-body vc-scroll vc-nav-body vc-nav-body-${density}`}>
+        {step === 'books' && (
+          <div className="vc-nav-step">
+            <div className="vc-nav-toolbar">
+              <div className="vc-nav-search">
+                <Search className="vc-nav-search-icon" strokeWidth={2} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={bookQuery}
+                  onChange={(event) => setBookQuery(event.target.value)}
+                  placeholder="Filtrer un livre…"
+                  className="vc-input vc-nav-search-input"
+                  aria-label="Filtrer les livres"
+                />
+              </div>
+            </div>
+
+            <div className="vc-nav-chip-row">
+              {([
+                ['all', 'Tous'],
+                ['ot', 'AT (39)'],
+                ['nt', 'NT (27)'],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setTestament(value)}
+                  className={`vc-chip ${testament === value ? 'vc-chip-active' : ''}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {filteredBooks.length === 0 && books.length > 0 && (
+              <p className="vc-nav-hint">Aucun livre ne correspond au filtre.</p>
+            )}
+
+            <div className={`vc-nav-grid vc-nav-grid-books vc-nav-grid-${density}`}>
+              {filteredBooks.map((book) => (
+                <button
+                  key={book.id}
+                  type="button"
+                  title={book.nameFr}
+                  onClick={() => handleSelectBook(book)}
+                  className={`vc-nav-cell${selectedBook?.id === book.id ? ' vc-nav-cell-active' : ''}`}
+                >
+                  <span className="vc-nav-cell-abbr">{book.abbrFr}</span>
+                  <span className="vc-nav-cell-sub">{book.nameFr}</span>
+                </button>
+              ))}
+            </div>
+
+            {books.length === 0 && (
+              <div className="vc-nav-empty">
+                <BookMarked className="h-4 w-4 shrink-0 text-[var(--vc-text-faint)]" strokeWidth={2} />
+                <p>Aucun livre chargé. Vérifiez la connexion au serveur.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 'chapters' && selectedBook && (
+          <div className="vc-nav-step">
+            <p className="vc-nav-context">
+              {selectedBook.nameFr}
+              <span className="vc-nav-context-meta">{selectedBook.chapterCount} chapitres</span>
+            </p>
+
+            <form className="vc-nav-jump" onSubmit={handleChapterJumpSubmit}>
+              <label className="vc-nav-jump-label" htmlFor="chapter-jump">
+                Aller au chapitre
+              </label>
+              <div className="vc-nav-jump-row">
+                <input
+                  id="chapter-jump"
+                  type="number"
+                  min={1}
+                  max={selectedBook.chapterCount}
+                  value={chapterJump}
+                  onChange={(event) => setChapterJump(event.target.value)}
+                  placeholder={`1-${selectedBook.chapterCount}`}
+                  className="vc-input vc-nav-jump-input"
+                />
+                <button type="submit" className="vc-btn vc-btn-secondary text-xs">
+                  Ouvrir
+                </button>
+              </div>
+            </form>
+
+            <div className={`vc-nav-grid vc-nav-grid-chapters vc-nav-grid-${density}`}>
+              {Array.from({ length: selectedBook.chapterCount }, (_, index) => {
+                const chapter = index + 1
+                return (
+                  <button
+                    key={chapter}
+                    type="button"
+                    onClick={() => handleSelectChapter(chapter)}
+                    className={`vc-nav-cell vc-nav-cell-num${
+                      selectedChapter === chapter ? ' vc-nav-cell-active' : ''
+                    }`}
+                  >
+                    {chapter}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {step === 'verses' && selectedBook && selectedChapter && (
+          <div className="vc-nav-step">
+            <div className="vc-nav-toolbar">
+              <p className="vc-nav-context">
+                {selectedBook.nameFr}
+                <span className="vc-nav-context-meta">Chapitre {selectedChapter}</span>
+              </p>
+              <div className="vc-nav-view-toggle">
+                <button
+                  type="button"
+                  title="Grille"
+                  className={`vc-btn vc-btn-ghost vc-btn-icon${verseView === 'grid' ? ' vc-nav-view-active' : ''}`}
+                  onClick={() => setVerseView('grid')}
+                >
+                  <Grid3x3 className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+                <button
+                  type="button"
+                  title="Liste"
+                  className={`vc-btn vc-btn-ghost vc-btn-icon${verseView === 'list' ? ' vc-nav-view-active' : ''}`}
+                  onClick={() => setVerseView('list')}
+                >
+                  <List className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+              </div>
+            </div>
+
+            {chapterVerses.length === 0 && (
+              <p className="vc-nav-hint">Chargement des versets…</p>
+            )}
+
+            {verseView === 'grid' ? (
+              <div className={`vc-nav-grid vc-nav-grid-verses vc-nav-grid-${density}`}>
+                {chapterVerses.map((verse) => (
+                  <button
+                    key={verse.id}
+                    type="button"
+                    title={verse.text}
+                    onClick={() => onSelectVerse(verse)}
+                    className={`vc-nav-cell vc-nav-cell-num${
+                      isActiveVerse(verse, activeVerseRef) ? ' vc-nav-cell-active' : ''
+                    }`}
+                  >
+                    {verse.verse}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <ul className="vc-nav-verse-list">
+                {chapterVerses.map((verse) => (
+                  <li key={verse.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectVerse(verse)}
+                      className={`vc-nav-verse-row${
+                        isActiveVerse(verse, activeVerseRef) ? ' vc-nav-verse-row-active' : ''
+                      }`}
+                    >
+                      <span className="vc-nav-verse-num">{verse.verse}</span>
+                      <span className="vc-nav-verse-text">{verse.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+      </CollapsiblePane.Body>
+    </CollapsiblePane>
+  )
+}

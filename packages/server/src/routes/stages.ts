@@ -1,0 +1,302 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { DEFAULT_STAGE_ID, normalizeThemeConfig } from '@verse-cast/shared'
+import type { ProgramManager } from '../display/program-manager.js'
+import type { StageManager } from '../stage/manager.js'
+import type { WsHub } from '../ws/hub.js'
+import {
+  applyStageThemeSave,
+  createStage,
+  deleteStage,
+  getPreviewStageId,
+  getStageById,
+  getStageTheme,
+  getStageThemeDraft,
+  reorderStages,
+  saveStageThemeDraft,
+  setLiveStageIds,
+  setPreviewStageId,
+  updateStage,
+} from '../settings/stages.js'
+import { broadcastLiveStages, broadcastStageRegistry, getRuntimeStageResponse } from '../stage/broadcast.js'
+import { getNdiStateForStage } from '../ndi/state.js'
+import { themeConfigSchema } from './schemas.js'
+
+const stageIdsBody = z.object({
+  stageIds: z.array(z.string().min(1)).optional(),
+})
+
+const createStageBody = z.object({
+  name: z.string().min(1),
+  templateStageId: z.string().optional(),
+})
+
+const updateStageBody = z.object({
+  name: z.string().min(1).optional(),
+  enabled: z.boolean().optional(),
+  themeId: z.string().optional(),
+  themeOverrides: themeConfigSchema.partial().optional(),
+  contentOverride: z
+    .object({
+      translation: z.string().nullable().optional(),
+      dual: z.boolean().nullable().optional(),
+      secondaryTranslation: z.string().nullable().optional(),
+      layout: z.enum(['single', 'dual', 'inherit']).optional(),
+    })
+    .optional(),
+  output: z
+    .object({
+      transparent: z.boolean().optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+    })
+    .optional(),
+  ndi: z
+    .object({
+      enabled: z.boolean().optional(),
+      sourceName: z.string().optional(),
+    })
+    .optional(),
+  electron: z
+    .object({
+      openOnStart: z.boolean().optional(),
+      displayId: z.string().nullable().optional(),
+    })
+    .optional(),
+})
+
+const reorderStagesBody = z.object({
+  ids: z.array(z.string().min(1)),
+})
+
+const liveStageIdsBody = z.object({
+  stageIds: z.array(z.string().min(1)),
+})
+
+const stageThemeBody = z.object({
+  themeId: z.string().min(1),
+  theme: themeConfigSchema.optional(),
+})
+
+const stageThemePreviewBody = z.object({
+  theme: themeConfigSchema,
+  themeId: z.string().min(1).optional(),
+})
+
+const stageNdiBody = z.object({
+  enabled: z.boolean(),
+})
+
+function patchAffectsDisplay(body: z.infer<typeof updateStageBody>): boolean {
+  return (
+    body.themeId !== undefined ||
+    body.themeOverrides !== undefined ||
+    body.contentOverride !== undefined ||
+    body.output !== undefined
+  )
+}
+
+export function registerStageRoutes(
+  app: FastifyInstance,
+  programManager: ProgramManager,
+  stageManager: StageManager,
+  wsHub: WsHub,
+): void {
+  app.get('/api/stages', async () => getRuntimeStageResponse(programManager, stageManager))
+
+  app.get('/api/monitor/state', async (request, reply) => {
+    const query = z.object({ stage: z.string().optional() }).parse(request.query)
+    const stageId = query.stage ?? DEFAULT_STAGE_ID
+    if (!getStageById(stageId)) {
+      return reply.status(404).send({ error: 'Stage introuvable.' })
+    }
+    const program = programManager.getProgram()
+    return {
+      registry: stageManager.getRegistry(),
+      program,
+      state: stageManager.composeStageState(stageId, program),
+    }
+  })
+
+  app.post('/api/stages', async (request, reply) => {
+    try {
+      const body = createStageBody.parse(request.body ?? {})
+      const stage = createStage(body.name, body.templateStageId)
+      broadcastStageRegistry(wsHub)
+      return { ok: true, stage, ...getRuntimeStageResponse(programManager, stageManager) }
+    } catch (error) {
+      return reply.status(400).send({
+        error: error instanceof Error ? error.message : 'Impossible de créer le stage.',
+      })
+    }
+  })
+
+  app.patch('/api/stages/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    try {
+      const body = updateStageBody.parse(request.body ?? {})
+      const stage = updateStage(id, body)
+      if (!stage) {
+        return reply.status(404).send({ error: 'Stage introuvable.' })
+      }
+      broadcastStageRegistry(wsHub)
+      if (patchAffectsDisplay(body)) {
+        broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme', [id])
+      }
+      return { ok: true, stage, ...getRuntimeStageResponse(programManager, stageManager) }
+    } catch (error) {
+      return reply.status(400).send({
+        error: error instanceof Error ? error.message : 'Mise à jour impossible.',
+      })
+    }
+  })
+
+  app.delete('/api/stages/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    try {
+      deleteStage(id)
+      broadcastStageRegistry(wsHub)
+      broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme')
+      return { ok: true, ...getRuntimeStageResponse(programManager, stageManager) }
+    } catch (error) {
+      return reply.status(400).send({
+        error: error instanceof Error ? error.message : 'Suppression impossible.',
+      })
+    }
+  })
+
+  app.post('/api/stages/reorder', async (request, reply) => {
+    try {
+      const { ids } = reorderStagesBody.parse(request.body ?? {})
+      const stages = reorderStages(ids)
+      broadcastStageRegistry(wsHub)
+      return { ok: true, stages }
+    } catch (error) {
+      return reply.status(400).send({
+        error: error instanceof Error ? error.message : 'Ordre invalide.',
+      })
+    }
+  })
+
+  app.post('/api/stages/preview', async (request, reply) => {
+    const body = z.object({ stageId: z.string().min(1) }).parse(request.body ?? {})
+    try {
+      const registry = setPreviewStageId(body.stageId)
+      broadcastStageRegistry(wsHub)
+      return { ok: true, registry }
+    } catch (error) {
+      return reply.status(400).send({
+        error: error instanceof Error ? error.message : 'Stage introuvable.',
+      })
+    }
+  })
+
+  app.post('/api/stages/live', async (request, reply) => {
+    try {
+      const { stageIds } = liveStageIdsBody.parse(request.body ?? {})
+      const registry = setLiveStageIds(stageIds)
+      broadcastStageRegistry(wsHub)
+      broadcastLiveStages(programManager, stageManager, wsHub)
+      return { ok: true, registry }
+    } catch (error) {
+      return reply.status(400).send({
+        error: error instanceof Error ? error.message : 'Stages live invalides.',
+      })
+    }
+  })
+
+  app.post('/api/stages/:id/sync', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    if (!getStageById(id)) {
+      return reply.status(404).send({ error: 'Stage introuvable.' })
+    }
+    const states = broadcastLiveStages(programManager, stageManager, wsHub, 'stage:state', [id])
+    return { ok: true, state: states[0] ?? null }
+  })
+
+  app.get('/api/stages/:id/theme', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const { themeId } = z.object({ themeId: z.string().min(1).optional() }).parse(request.query ?? {})
+    if (!getStageById(id)) {
+      return reply.status(404).send({ error: 'Stage introuvable.' })
+    }
+    const stage = getStageById(id)!
+    const activeThemeId = themeId ?? stage.themeId
+    return {
+      stageId: id,
+      themeId: activeThemeId,
+      theme: getStageTheme(id, activeThemeId),
+      draft: getStageThemeDraft(id, activeThemeId),
+    }
+  })
+
+  app.post('/api/stages/:id/theme', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const { themeId, theme } = stageThemeBody.parse(request.body ?? {})
+    const stage = applyStageThemeSave(
+      id,
+      themeId,
+      theme ? normalizeThemeConfig(theme) : undefined,
+    )
+    if (!stage) {
+      return reply.status(404).send({ error: 'Stage ou thème introuvable.' })
+    }
+    broadcastStageRegistry(wsHub)
+    const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme', [id])
+    return { ok: true, stage, states }
+  })
+
+  app.post('/api/stages/:id/theme/draft', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const stage = getStageById(id)
+    if (!stage) {
+      return reply.status(404).send({ error: 'Stage introuvable.' })
+    }
+    const { theme, themeId } = stageThemePreviewBody.parse(request.body ?? {})
+    const activeId = themeId ?? stage.themeId
+    const normalized = normalizeThemeConfig(theme)
+    const draft = saveStageThemeDraft(id, activeId, normalized)
+    return { ok: true, draft }
+  })
+
+  app.post('/api/stages/:id/theme/preview', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const stage = getStageById(id)
+    if (!stage) {
+      return reply.status(404).send({ error: 'Stage introuvable.' })
+    }
+    const { theme, themeId } = stageThemePreviewBody.parse(request.body ?? {})
+    const activeId = themeId ?? stage.themeId
+    const normalized = normalizeThemeConfig(theme)
+    const draft = saveStageThemeDraft(id, activeId, normalized)
+    const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme', [id])
+    return { ok: true, draft, states, state: states[0] }
+  })
+
+  app.get('/api/stages/:id/ndi', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    if (!getStageById(id)) {
+      return reply.status(404).send({ error: 'Stage introuvable.' })
+    }
+    return getNdiStateForStage(id)
+  })
+
+  app.patch('/api/stages/:id/ndi', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const { enabled } = stageNdiBody.parse(request.body ?? {})
+    const stage = updateStage(id, {
+      ndi: {
+        ...(getStageById(id)?.ndi ?? { sourceName: 'VerseCast', enabled: false }),
+        enabled,
+      },
+    })
+    if (!stage) {
+      return reply.status(404).send({ error: 'Stage introuvable.' })
+    }
+    const state = getNdiStateForStage(id)
+    wsHub.broadcast({ type: 'ndi:stage:state', stageId: id, payload: state })
+    return { ok: true, stage, ndi: state }
+  })
+}
+
+export { getPreviewStageId }

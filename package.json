@@ -1,0 +1,34 @@
+{
+  "name": "verse-cast",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "predev": "node scripts/free-dev-ports.mjs && npm run build -w @verse-cast/shared",
+    "ports:free": "node scripts/free-dev-ports.mjs",
+    "predev:all": "node scripts/free-dev-ports.mjs && npm run build -w @verse-cast/shared",
+    "dev": "cross-env PORT=3847 VERSE_CAST_MULTI_DEV=1 concurrently -n server,control,renderer -c blue,green,magenta \"npm run dev -w @verse-cast/server\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/control\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/renderer\"",
+    "dev:all": "cross-env PORT=3847 VERSE_CAST_MULTI_DEV=1 concurrently -n server,control,renderer,desktop -c blue,green,magenta,cyan \"npm run dev -w @verse-cast/server\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/control\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/renderer\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health http-get://127.0.0.1:3848 http-get://127.0.0.1:3849/output/ && npm run dev -w @verse-cast/desktop\"",
+    "build": "npm run build -w @verse-cast/shared && npm run build -w @verse-cast/control && npm run build -w @verse-cast/renderer && npm run build -w @verse-cast/server && npm run build -w @verse-cast/desktop",
+    "db:import": "npm run import -w @verse-cast/bible-data",
+    "start": "npm run start -w @verse-cast/server",
+    "dev:desktop": "node scripts/free-dev-ports.mjs && cross-env PORT=3847 VERSE_CAST_MULTI_DEV=1 concurrently -n server,control,renderer,desktop -c blue,green,magenta,cyan \"npm run dev -w @verse-cast/server\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/control\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/renderer\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health http-get://127.0.0.1:3848 http-get://127.0.0.1:3849/output/ && npm run dev -w @verse-cast/desktop\"",
+    "predev:desktop": "node scripts/free-dev-ports.mjs && npm run build -w @verse-cast/shared && npm run build -w @verse-cast/desktop",
+    "dist:desktop": "npm run build && npm run db:import && npm run dist -w @verse-cast/desktop",
+    "bench:search": "node scripts/bench-search.mjs",
+    "lint": "eslint .",
+    "postinstall": "node scripts/rebuild-better-sqlite3.mjs",
+    "rebuild:sqlite": "node scripts/rebuild-better-sqlite3.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "cross-env": "^10.1.0",
+    "typescript": "^5.8.3",
+    "wait-on": "^9.0.10"
+  }
+}

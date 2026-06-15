@@ -1,0 +1,90 @@
+import type { QueuedVerse, HistoryEntry } from '@verse-cast/shared'
+import {
+  isVerseInQueueOrHistory,
+  referencesMatch,
+  verseToQueueItem,
+  versesToHistory,
+} from '@verse-cast/shared'
+import type { VersePayload } from '@verse-cast/shared'
+
+const MAX_QUEUE = 20
+const MAX_HISTORY = 50
+
+export class SessionManager {
+  private queue: QueuedVerse[] = []
+  private history: HistoryEntry[] = []
+
+  getQueue(): QueuedVerse[] {
+    return structuredClone(this.queue)
+  }
+
+  getHistory(): HistoryEntry[] {
+    return structuredClone(this.history)
+  }
+
+  addToQueue(
+    reference: string,
+    translation: string,
+    dual: boolean,
+    secondaryTranslation?: string,
+  ): QueuedVerse[] | null {
+    if (isVerseInQueueOrHistory(reference, this.queue, this.history)) {
+      return null
+    }
+    if (this.queue.length >= MAX_QUEUE) {
+      this.queue.shift()
+    }
+    this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation))
+    return this.getQueue()
+  }
+
+  removeFromQueue(id: string): QueuedVerse[] {
+    this.queue = this.queue.filter((item) => item.id !== id)
+    return this.getQueue()
+  }
+
+  clearQueue(): QueuedVerse[] {
+    this.queue = []
+    return this.getQueue()
+  }
+
+  reorderQueue(ids: string[]): QueuedVerse[] {
+    const byId = new Map(this.queue.map((item) => [item.id, item]))
+    if (ids.length !== this.queue.length || ids.some((id) => !byId.has(id))) {
+      return this.getQueue()
+    }
+    this.queue = ids.map((id) => byId.get(id)!)
+    return this.getQueue()
+  }
+
+  shiftQueue(): QueuedVerse | null {
+    return this.queue.shift() ?? null
+  }
+
+  recordHistory(verses: VersePayload[], reference: string, translation: string): HistoryEntry[] {
+    if (verses.length === 0) return this.getHistory()
+
+    const existingIndex = this.history.findIndex((entry) =>
+      referencesMatch(entry.reference, reference),
+    )
+
+    if (existingIndex !== -1) {
+      const existing = this.history[existingIndex]!
+      const updated: HistoryEntry = {
+        ...existing,
+        translation,
+        text: verses[0]?.text ?? existing.text,
+        displayedAt: Date.now(),
+      }
+      this.history.splice(existingIndex, 1)
+      this.history.unshift(updated)
+      return this.getHistory()
+    }
+
+    this.history.unshift(versesToHistory(verses, reference, translation))
+    if (this.history.length > MAX_HISTORY) {
+      this.history = this.history.slice(0, MAX_HISTORY)
+    }
+    return this.getHistory()
+  }
+}

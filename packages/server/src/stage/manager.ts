@@ -1,0 +1,131 @@
+import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig } from '@verse-cast/shared'
+import { createEmptyDisplayState, resolveStageContentOverride } from '@verse-cast/shared'
+import { programUsesVerses } from '../display/program-manager.js'
+import { resolveDisplayVerses } from '../display/resolve.js'
+import {
+  getLiveStageIds,
+  getStageById,
+  getStageRegistry,
+  getStageTheme,
+  resolveTargetStageIds,
+} from '../settings/stages.js'
+
+type StageModeOverride = 'black' | 'empty'
+
+export class StageManager {
+  private stageModeOverrides = new Map<string, StageModeOverride>()
+
+  getRegistry(): StageRegistry {
+    return getStageRegistry()
+  }
+
+  clearStageOverrides(stageIds?: string[]): void {
+    if (!stageIds || stageIds.length === 0) {
+      this.stageModeOverrides.clear()
+      return
+    }
+    for (const stageId of stageIds) {
+      this.stageModeOverrides.delete(stageId)
+    }
+  }
+
+  setStageBlack(stageIds: string[]): void {
+    for (const stageId of stageIds) {
+      this.stageModeOverrides.set(stageId, 'black')
+    }
+  }
+
+  setStageEmpty(stageIds: string[]): void {
+    for (const stageId of stageIds) {
+      this.stageModeOverrides.set(stageId, 'empty')
+    }
+  }
+
+  composeStageState(stageId: string, program: ProgramState): StageDisplayState {
+    const stage = getStageById(stageId)
+    const theme = applyOutputTransparency(getStageTheme(stageId), stage)
+    const override = this.stageModeOverrides.get(stageId)
+
+    if (program.mode === 'black' || override === 'black') {
+      return {
+        stageId,
+        mode: 'black',
+        layout: 'single',
+        verses: [],
+        theme,
+      }
+    }
+
+    if (program.mode === 'empty' || override === 'empty') {
+      return {
+        stageId,
+        mode: 'empty',
+        layout: 'single',
+        verses: [],
+        theme,
+      }
+    }
+
+    if (!programUsesVerses(program) || !program.reference) {
+      return {
+        stageId,
+        mode: 'empty',
+        layout: 'single',
+        verses: [],
+        theme,
+      }
+    }
+
+    const content = resolveStageContentOverride(program, stage?.contentOverride)
+    const resolved = resolveDisplayVerses(
+      program.reference,
+      content.translation,
+      content.dual,
+      content.secondaryTranslation,
+    )
+
+    if (!resolved) {
+      return {
+        stageId,
+        mode: 'empty',
+        layout: 'single',
+        verses: [],
+        theme,
+      }
+    }
+
+    return {
+      stageId,
+      mode: 'verse',
+      layout: resolved.layout,
+      verses: resolved.verses,
+      theme,
+    }
+  }
+
+  composeAll(program: ProgramState, stageIds?: string[]): StageDisplayState[] {
+    const targets = resolveTargetStageIds(stageIds)
+    return targets.map((stageId) => this.composeStageState(stageId, program))
+  }
+
+  composeLive(program: ProgramState): StageDisplayState[] {
+    return this.composeAll(program, getLiveStageIds())
+  }
+
+  composePreview(program: ProgramState): StageDisplayState {
+    const registry = getStageRegistry()
+    return this.composeStageState(registry.previewStageId, program)
+  }
+
+  composeLegacy(program: ProgramState): StageDisplayState {
+    return this.composeStageState('main', program)
+  }
+}
+
+function applyOutputTransparency(theme: ThemeConfig, stage: StageConfig | null): ThemeConfig {
+  if (!stage?.output.transparent) return theme
+  return {
+    ...theme,
+    outputTransparent: true,
+  }
+}

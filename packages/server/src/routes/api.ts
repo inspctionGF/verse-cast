@@ -1,0 +1,544 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { normalizeThemeConfig } from '@verse-cast/shared'
+import type { ProgramManager } from '../display/program-manager.js'
+import { resolveDisplayVerses } from '../display/resolve.js'
+import type { SessionManager } from '../session/manager.js'
+import type { StageManager } from '../stage/manager.js'
+import type { WsHub } from '../ws/hub.js'
+import {
+  getChapterVerses,
+  listBooks,
+  listTranslations,
+  resolveReference,
+  searchVerses,
+  searchVersesAll,
+} from '../db.js'
+import { getNetworkInfo } from '../network.js'
+import {
+  getActiveTheme,
+  getActiveThemeId,
+  getThemeDraft,
+  listThemePresets,
+  saveCustomTheme,
+  saveThemeDraft,
+  setActiveThemeId,
+  updateCustomTheme,
+} from '../settings/themes.js'
+import { getPreviewStageId, saveStageThemeDraft, setStageThemeId } from '../settings/stages.js'
+import { saveAsset } from '../assets.js'
+import { listGoogleFontFamilies } from '../fonts/google-fonts.js'
+import {
+  getNdiState,
+  getNdiStates,
+  initNdiFromPreferences,
+  setNdiDesktopInfo,
+  setNdiEnabled,
+  setNdiRuntime,
+  refreshNdiPreferences,
+} from '../ndi/state.js'
+import { getAppPreferences, persistNdiEnabled, setAppPreferences } from '../settings/preferences.js'
+import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
+import { registerStageRoutes } from './stages.js'
+import { registerCompanionRoutes } from './companion.js'
+import { stageIdsBody, themeConfigSchema } from './schemas.js'
+
+const translationQuery = z.object({
+  translation: z.string().default('LSG'),
+})
+
+const searchAllQuery = z.object({
+  q: z.string().min(1),
+  limit: z.coerce.number().min(1).max(50).default(30),
+})
+
+const searchQuery = z.object({
+  q: z.string().min(1),
+  translation: z.string().default('LSG'),
+  limit: z.coerce.number().min(1).max(50).default(30),
+})
+
+const verseQuery = z.object({
+  ref: z.string().min(1),
+  translation: z.string().default('LSG'),
+})
+
+const versePreviewQuery = z.object({
+  ref: z.string().min(1),
+  translation: z.string().default('LSG'),
+  dual: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .optional()
+    .transform((value) => value === true || value === 'true'),
+  secondaryTranslation: z.string().optional(),
+})
+
+const chapterQuery = z.object({
+  book: z.coerce.number().min(1).max(66),
+  chapter: z.coerce.number().min(1),
+  translation: z.string().default('LSG'),
+})
+
+const displayBody = stageIdsBody.extend({
+  translation: z.string().default('LSG'),
+  ref: z.string().optional(),
+  dual: z.boolean().default(false),
+  secondaryTranslation: z.string().optional(),
+})
+
+const queueBody = z.object({
+  ref: z.string().min(1),
+  translation: z.string().default('LSG'),
+  dual: z.boolean().default(false),
+  secondaryTranslation: z.string().optional(),
+})
+
+const themeBody = z.object({
+  themeId: z.string().min(1),
+})
+
+const queueReorderBody = z.object({
+  ids: z.array(z.string().min(1)),
+})
+
+const ndiBody = z.object({
+  enabled: z.boolean(),
+})
+
+const ndiRuntimeBody = stageIdsBody.extend({
+  running: z.boolean(),
+  lastError: z.string().nullable().optional(),
+  telemetry: z
+    .object({
+      renderFps: z.number(),
+      sendFps: z.number(),
+      droppedFrames: z.number(),
+      sendFailures: z.number(),
+      avgFrameMs: z.number(),
+      p95FrameMs: z.number(),
+      updatedAt: z.string(),
+    })
+    .nullable()
+    .optional(),
+})
+
+const ndiInfoBody = z.object({
+  installed: z.boolean(),
+  moduleVersion: z.string().nullable().optional(),
+  appVersion: z.string().nullable().optional(),
+  installPath: z.string().nullable().optional(),
+})
+
+const preferencesBody = z.object({
+  ndiAutoStart: z.boolean().optional(),
+})
+
+const saveThemeBody = z.object({
+  name: z.string().min(1),
+  theme: themeConfigSchema,
+})
+
+const previewThemeBody = z.object({
+  theme: themeConfigSchema,
+  themeId: z.string().min(1).optional(),
+  stageId: z.string().optional(),
+})
+
+const updateThemeBody = z.object({
+  name: z.string().min(1),
+  theme: themeConfigSchema,
+})
+
+const assetBody = z.object({
+  filename: z.string().min(1),
+  data: z.string().min(1),
+})
+
+function broadcastSession(wsHub: WsHub, sessionManager: SessionManager): void {
+  wsHub.broadcast({
+    type: 'session:sync',
+    payload: {
+      queue: sessionManager.getQueue(),
+      history: sessionManager.getHistory(),
+    },
+  })
+}
+
+function pushDisplay(
+  programManager: ProgramManager,
+  stageManager: StageManager,
+  sessionManager: SessionManager,
+  wsHub: WsHub,
+  reference: string,
+  translation: string,
+  dual: boolean,
+  secondaryTranslation?: string,
+  stageIds?: string[],
+) {
+  const resolved = resolveDisplayVerses(reference, translation, dual, secondaryTranslation)
+  if (!resolved) return null
+
+  stageManager.clearStageOverrides(stageIds)
+  programManager.showVerses(reference, translation, dual, secondaryTranslation)
+  sessionManager.recordHistory(resolved.verses, reference, translation)
+  const states = broadcastLiveStages(
+    programManager,
+    stageManager,
+    wsHub,
+    'display:verse',
+    stageIds,
+  )
+  broadcastSession(wsHub, sessionManager)
+  return states
+}
+
+function broadcastNdiStates(wsHub: WsHub): void {
+  for (const state of getNdiStates()) {
+    if (state.stageId) {
+      wsHub.broadcast({ type: 'ndi:stage:state', stageId: state.stageId, payload: state })
+    }
+    wsHub.broadcast({ type: 'ndi:state', payload: state })
+  }
+}
+
+export async function registerApiRoutes(
+  app: FastifyInstance,
+  programManager: ProgramManager,
+  stageManager: StageManager,
+  sessionManager: SessionManager,
+  wsHub: WsHub,
+  port: number,
+): Promise<void> {
+  registerStageRoutes(app, programManager, stageManager, wsHub)
+  await registerCompanionRoutes(app, programManager, stageManager, sessionManager, wsHub)
+  initNdiFromPreferences()
+
+  app.get('/api/health', async () => ({ ok: true }))
+
+  app.get('/api/network', async () => getNetworkInfo(port))
+
+  app.get('/api/translations', async () => listTranslations())
+
+  app.get('/api/books', async (request) => {
+    const { translation } = translationQuery.parse(request.query)
+    return listBooks(translation)
+  })
+
+  app.get('/api/search', async (request) => {
+    const { q, translation, limit } = searchQuery.parse(request.query)
+    return searchVerses(translation, q, limit)
+  })
+
+  app.get('/api/search/all', async (request) => {
+    const { q, limit } = searchAllQuery.parse(request.query)
+    return searchVersesAll(q, limit)
+  })
+
+  app.get('/api/verse', async (request, reply) => {
+    const { ref, translation } = verseQuery.parse(request.query)
+    const verses = resolveReference(translation, ref)
+    if (!verses || verses.length === 0) {
+      return reply.status(404).send({ error: 'Référence introuvable.' })
+    }
+    return verses
+  })
+
+  app.get('/api/verse/preview', async (request, reply) => {
+    const { ref, translation, dual, secondaryTranslation } = versePreviewQuery.parse(request.query)
+    const resolved = resolveDisplayVerses(ref, translation, dual ?? false, secondaryTranslation)
+    if (!resolved) {
+      return reply.status(404).send({ error: 'Référence introuvable.' })
+    }
+    return resolved
+  })
+
+  app.get('/api/chapter', async (request) => {
+    const { book, chapter, translation } = chapterQuery.parse(request.query)
+    return getChapterVerses(translation, book, chapter)
+  })
+
+  app.get('/api/fonts/google', async (_request, reply) => {
+    try {
+      const families = await listGoogleFontFamilies()
+      return { families }
+    } catch {
+      return reply.status(502).send({ error: 'Catalogue Google Fonts indisponible.' })
+    }
+  })
+
+  app.get('/api/themes', async () => ({
+    activeThemeId: getActiveThemeId(),
+    presets: listThemePresets(),
+    activeTheme: getActiveTheme(),
+    themeDraft: getThemeDraft(),
+    previewStageId: getPreviewStageId(),
+  }))
+
+  app.post('/api/themes/active', async (request, reply) => {
+    const { themeId } = themeBody.parse(request.body ?? {})
+    const preset = setActiveThemeId(themeId)
+    if (!preset) {
+      return reply.status(404).send({ error: 'Thème introuvable.' })
+    }
+    const previewStageId = getPreviewStageId()
+    setStageThemeId(previewStageId, themeId)
+    const states = broadcastLiveStages(
+      programManager,
+      stageManager,
+      wsHub,
+      'display:theme',
+      [previewStageId],
+    )
+    return { ok: true, preset, state: states[0], states }
+  })
+
+  app.post('/api/themes/draft', async (request) => {
+    const { theme, themeId } = previewThemeBody.parse(request.body ?? {})
+    const activeId = themeId ?? getActiveThemeId()
+    const normalized = normalizeThemeConfig(theme)
+    const draft = saveThemeDraft(activeId, normalized)
+    return { ok: true, draft }
+  })
+
+  app.post('/api/themes/preview', async (request) => {
+    const { theme, themeId, stageId } = previewThemeBody.parse(request.body ?? {})
+    const targetStageId = stageId ?? getPreviewStageId()
+    const activeId = themeId ?? getActiveThemeId()
+    const normalized = normalizeThemeConfig(theme)
+    const draft = saveStageThemeDraft(targetStageId, activeId, normalized)
+    const states = broadcastLiveStages(
+      programManager,
+      stageManager,
+      wsHub,
+      'display:theme',
+      [targetStageId],
+    )
+    return { ok: true, state: states[0], states, draft }
+  })
+
+  app.put('/api/themes/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const body = updateThemeBody.parse(request.body ?? {})
+    const preset = updateCustomTheme(id, body.name, body.theme)
+    if (!preset) {
+      return reply.status(404).send({ error: 'Thème introuvable.' })
+    }
+    const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme')
+    return { ok: true, preset, state: states[0], states }
+  })
+
+  app.post('/api/themes', async (request, reply) => {
+    try {
+      const body = saveThemeBody.parse(request.body ?? {})
+      const preset = saveCustomTheme(body.name, body.theme)
+      return { ok: true, preset }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ThemeNameExistsError') {
+        return reply.status(409).send({ error: error.message })
+      }
+      throw error
+    }
+  })
+
+  app.post('/api/assets', { bodyLimit: 10 * 1024 * 1024 }, async (request, reply) => {
+    try {
+      const body = assetBody.parse(request.body ?? {})
+      const asset = saveAsset(body.filename, body.data)
+      return { ok: true, ...asset }
+    } catch (error) {
+      return reply.status(400).send({
+        error: error instanceof Error ? error.message : 'Erreur upload.',
+      })
+    }
+  })
+
+  app.get('/api/queue', async () => ({ queue: sessionManager.getQueue() }))
+
+  app.post('/api/queue', async (request, reply) => {
+    const body = queueBody.parse(request.body ?? {})
+    const queue = sessionManager.addToQueue(
+      body.ref,
+      body.translation,
+      body.dual,
+      body.secondaryTranslation,
+    )
+    if (!queue) {
+      return reply.status(409).send({
+        ok: false,
+        duplicate: true,
+        error: 'Ce verset est déjà dans la file ou l\'historique.',
+      })
+    }
+    broadcastSession(wsHub, sessionManager)
+    return { ok: true, queue }
+  })
+
+  app.delete('/api/queue/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const queue = sessionManager.removeFromQueue(id)
+    broadcastSession(wsHub, sessionManager)
+    return { ok: true, queue }
+  })
+
+  app.delete('/api/queue', async () => {
+    const queue = sessionManager.clearQueue()
+    broadcastSession(wsHub, sessionManager)
+    return { ok: true, queue }
+  })
+
+  app.patch('/api/queue/reorder', async (request, reply) => {
+    const { ids } = queueReorderBody.parse(request.body ?? {})
+    const current = sessionManager.getQueue()
+    if (ids.length !== current.length) {
+      return reply.status(400).send({ error: 'Ordre de file invalide.' })
+    }
+    const queue = sessionManager.reorderQueue(ids)
+    broadcastSession(wsHub, sessionManager)
+    return { ok: true, queue }
+  })
+
+  app.post('/api/queue/next', async (request) => {
+    const next = sessionManager.shiftQueue()
+    if (!next) {
+      return { ok: false, error: 'File d\'attente vide.' }
+    }
+    const states = pushDisplay(
+      programManager,
+      stageManager,
+      sessionManager,
+      wsHub,
+      next.reference,
+      next.translation,
+      next.dual,
+      next.secondaryTranslation,
+    )
+    return { ok: true, states, state: states?.[0], queue: sessionManager.getQueue() }
+  })
+
+  app.get('/api/history', async () => ({ history: sessionManager.getHistory() }))
+
+  app.post('/api/display', async (request, reply) => {
+    const body = displayBody.parse(request.body ?? {})
+    if (!body.ref) {
+      return reply.status(400).send({ error: 'Référence requise.' })
+    }
+
+    const states = pushDisplay(
+      programManager,
+      stageManager,
+      sessionManager,
+      wsHub,
+      body.ref,
+      body.translation,
+      body.dual,
+      body.secondaryTranslation,
+      body.stageIds,
+    )
+
+    if (!states) {
+      return reply.status(404).send({ error: 'Référence introuvable.' })
+    }
+
+    return { ok: true, states, state: states[0] }
+  })
+
+  app.post('/api/clear', async (request) => {
+    const { stageIds } = stageIdsBody.parse(request.body ?? {})
+    if (stageIds && stageIds.length > 0) {
+      stageManager.setStageBlack(stageIds)
+    } else {
+      stageManager.clearStageOverrides()
+      programManager.setBlack()
+    }
+    const states = broadcastLiveStages(
+      programManager,
+      stageManager,
+      wsHub,
+      'display:black',
+      stageIds,
+    )
+    return { ok: true, states, state: states[0] }
+  })
+
+  app.post('/api/reset', async (request) => {
+    const { stageIds } = stageIdsBody.parse(request.body ?? {})
+    if (stageIds && stageIds.length > 0) {
+      stageManager.setStageEmpty(stageIds)
+    } else {
+      stageManager.clearStageOverrides()
+      programManager.clear()
+    }
+    const states = broadcastLiveStages(
+      programManager,
+      stageManager,
+      wsHub,
+      'display:clear',
+      stageIds,
+    )
+    return { ok: true, states, state: states[0] }
+  })
+
+  app.post('/api/flip', async (request) => {
+    const { stageIds } = stageIdsBody.parse(request.body ?? {})
+    if (!stageIds || stageIds.length === 0) {
+      programManager.flip()
+      stageManager.clearStageOverrides()
+    }
+    const states = broadcastLiveStages(
+      programManager,
+      stageManager,
+      wsHub,
+      'display:flip',
+      stageIds,
+    )
+    return { ok: true, states, state: states[0], program: programManager.getProgram() }
+  })
+
+  app.get('/api/ndi', async () => ({
+    states: getNdiStates(),
+    state: getNdiState(),
+  }))
+
+  app.post('/api/ndi', async (request) => {
+    const { enabled } = ndiBody.parse(request.body ?? {})
+    const states = setNdiEnabled(enabled)
+    persistNdiEnabled(enabled)
+    broadcastNdiStates(wsHub)
+    return { ok: true, states, state: states[0] }
+  })
+
+  app.post('/api/ndi/runtime', async (request) => {
+    const body = ndiRuntimeBody.parse(request.body ?? {})
+    const stageId = body.stageIds?.[0] ?? 'main'
+    const { state, broadcast } = setNdiRuntime(
+      stageId,
+      body.running,
+      body.lastError ?? null,
+      body.telemetry ?? undefined,
+    )
+    if (broadcast) {
+      wsHub.broadcast({ type: 'ndi:stage:state', stageId, payload: state })
+      wsHub.broadcast({ type: 'ndi:state', payload: state })
+    }
+    return { ok: true, state }
+  })
+
+  app.post('/api/ndi/info', async (request) => {
+    const body = ndiInfoBody.parse(request.body ?? {})
+    const states = setNdiDesktopInfo(body)
+    broadcastNdiStates(wsHub)
+    return { ok: true, states, state: states[0] }
+  })
+
+  app.get('/api/preferences', async () => ({ preferences: getAppPreferences() }))
+
+  app.patch('/api/preferences', async (request) => {
+    const body = preferencesBody.parse(request.body ?? {})
+    const preferences = setAppPreferences(body)
+    const states = refreshNdiPreferences()
+    broadcastNdiStates(wsHub)
+    return { ok: true, preferences, ndiState: states[0], ndiStates: states }
+  })
+
+  app.get('/api/runtime', async () => getRuntimeStageResponse(programManager, stageManager))
+}

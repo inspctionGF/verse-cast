@@ -1,0 +1,594 @@
+import { app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
+import {
+  VERSE_CAST_API_PORT,
+  VERSE_CAST_CONTROL_PORT,
+  VERSE_CAST_RENDERER_PORT,
+} from '@verse-cast/shared'
+import { StageOutputController } from './stage-output-controller.js'
+import { PastorMonitorController } from './pastor-monitor-controller.js'
+import { listInstalledFonts } from './system-fonts.js'
+import { hasExternalDisplay, listDesktopDisplays } from './displays.js'
+import { applyNdiAutoStart, getDesktopNdiInfo, reportNdiInfoToServer } from './ndi/desktop-api.js'
+import { installApplicationMenu, getDesktopMenuSections, runDesktopMenuAction } from './menu.js'
+
+const INTEGRATED_TITLE_BAR_HEIGHT = 40
+
+const APP_TITLE_BAR_THEMES = {
+  dark: {
+    backgroundColor: '#0b1529',
+    overlay: {
+      color: '#0a1224',
+      symbolColor: '#e8ecf4',
+    },
+  },
+  light: {
+    backgroundColor: '#f7f2ea',
+    overlay: {
+      color: '#f2ece4',
+      symbolColor: '#1c2438',
+    },
+  },
+} as const
+
+function applyControlTitleBarTheme(theme: 'light' | 'dark'): void {
+  if (!controlWindow || controlWindow.isDestroyed() || !useIntegratedTitleBar) return
+  const palette = APP_TITLE_BAR_THEMES[theme]
+  controlWindow.setBackgroundColor(palette.backgroundColor)
+  controlWindow.setTitleBarOverlay({
+    ...palette.overlay,
+    height: INTEGRATED_TITLE_BAR_HEIGHT,
+  })
+}
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const PORT = Number(process.env.PORT ?? VERSE_CAST_API_PORT)
+const skipServer = process.env.VERSE_CAST_SKIP_SERVER === '1'
+const CONTROL_DEV_PORT = Number(process.env.VERSE_CAST_CONTROL_PORT ?? VERSE_CAST_CONTROL_PORT)
+const RENDERER_DEV_PORT = Number(process.env.VERSE_CAST_RENDERER_PORT ?? VERSE_CAST_RENDERER_PORT)
+const openOutputWindow =
+  process.env.VERSE_CAST_OUTPUT_ONLY === '1' || process.env.VERSE_CAST_OPEN_OUTPUT === '1'
+
+let controlWindow: BrowserWindow | null = null
+let stageOutputs: StageOutputController | null = null
+let pastorMonitor: PastorMonitorController | null = null
+let serverProcess: ChildProcess | null = null
+let isQuitting = false
+let pendingQuitResolver: ((confirmed: boolean) => void) | null = null
+
+const nativeQuitDialogOptions = {
+  type: 'question' as const,
+  title: 'Quitter VerseCast',
+  message: 'Voulez-vous vraiment quitter VerseCast ?',
+  detail: 'La diffusion et le serveur local seront arrêtés.',
+  buttons: ['Annuler', 'Quitter'],
+  defaultId: 0,
+  cancelId: 0,
+  noLink: true,
+}
+
+async function showNativeQuitDialog(parent?: BrowserWindow | null): Promise<boolean> {
+  const parentWindow = parent && !parent.isDestroyed() ? parent : null
+  const { response } = parentWindow
+    ? await dialog.showMessageBox(parentWindow, nativeQuitDialogOptions)
+    : await dialog.showMessageBox(nativeQuitDialogOptions)
+  return response === 1
+}
+
+function getQuitDialogWindow(): BrowserWindow | null {
+  if (controlWindow && !controlWindow.isDestroyed()) return controlWindow
+  return null
+}
+
+async function showCustomQuitDialog(): Promise<boolean> {
+  const win = getQuitDialogWindow()
+  if (!win || win.webContents.isLoading()) {
+    return showNativeQuitDialog(win)
+  }
+
+  return new Promise<boolean>((resolve) => {
+    if (pendingQuitResolver) {
+      pendingQuitResolver(false)
+    }
+    pendingQuitResolver = resolve
+    win.webContents.send('desktop:show-quit-dialog')
+  })
+}
+
+async function requestQuit(parent?: BrowserWindow | null): Promise<void> {
+  const confirmed = getQuitDialogWindow()
+    ? await showCustomQuitDialog()
+    : await showNativeQuitDialog(parent)
+
+  if (confirmed) {
+    isQuitting = true
+    app.quit()
+  }
+}
+
+function forceQuit(): void {
+  isQuitting = true
+  app.quit()
+}
+
+function attachMainWindowCloseGuard(win: BrowserWindow): void {
+  win.on('close', (event) => {
+    if (isQuitting) return
+    event.preventDefault()
+    void requestQuit(win)
+  })
+}
+
+const useIntegratedTitleBar = process.platform !== 'darwin'
+
+ipcMain.handle('desktop:menu-sections', () => getDesktopMenuSections())
+
+ipcMain.handle('desktop:menu-run', (_event, actionId: string) => {
+  runDesktopMenuAction(actionId)
+})
+
+ipcMain.handle('desktop:quit-dialog-result', (_event, confirmed: boolean) => {
+  const resolver = pendingQuitResolver
+  pendingQuitResolver = null
+  resolver?.(confirmed)
+})
+
+ipcMain.handle('desktop:set-app-theme', (_event, theme: unknown) => {
+  if (theme !== 'light' && theme !== 'dark') return
+  applyControlTitleBarTheme(theme)
+})
+
+ipcMain.handle('desktop:ndi-get-info', () => getDesktopNdiInfo())
+
+ipcMain.handle('desktop:ndi-stop', async () => {
+  const apiBase = `http://localhost:${PORT}`
+  try {
+    await fetch(`${apiBase}/api/ndi`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    })
+  } catch {
+    // Ignorer.
+  }
+  const outputs = await ensureStageOutputs().catch(() => null)
+  await outputs?.syncFromServer()
+})
+
+ipcMain.handle('desktop:ndi-restart', async () => {
+  const outputs = await ensureStageOutputs()
+  await outputs.restartNdi()
+})
+
+function notifyDisplaysChanged(): void {
+  if (!controlWindow || controlWindow.isDestroyed()) return
+  controlWindow.webContents.send('desktop:displays-changed', {
+    displays: listDesktopDisplays(),
+    hasExternal: hasExternalDisplay(),
+  })
+}
+
+ipcMain.handle('desktop:displays-list', () => ({
+  displays: listDesktopDisplays(),
+  hasExternal: hasExternalDisplay(),
+}))
+
+ipcMain.handle('desktop:list-installed-fonts', async () => listInstalledFonts())
+
+ipcMain.handle(
+  'desktop:stage-project',
+  async (_event, payload: { stageId?: unknown; displayId?: unknown }) => {
+    if (typeof payload?.stageId !== 'string') {
+      return { ok: false as const }
+    }
+    const outputs = await ensureStageOutputs()
+    const displayId =
+      payload.displayId === null || payload.displayId === undefined
+        ? null
+        : String(payload.displayId)
+    if (displayId) {
+      await outputs.projectStageToDisplay(payload.stageId, displayId)
+    } else {
+      await outputs.stopStageProjection(payload.stageId)
+    }
+    notifyDisplaysChanged()
+    return { ok: true as const }
+  },
+)
+
+function installDisplayListeners(): void {
+  screen.on('display-added', notifyDisplaysChanged)
+  screen.on('display-removed', notifyDisplaysChanged)
+  screen.on('display-metrics-changed', notifyDisplaysChanged)
+}
+
+function getApiBase(): string {
+  return `http://localhost:${PORT}`
+}
+
+function createStageOutputController(): StageOutputController {
+  return new StageOutputController({
+    apiBase: getApiBase(),
+    getOutputBaseUrl: getOutputUrl,
+    getParentWindow: () =>
+      controlWindow && !controlWindow.isDestroyed() ? controlWindow : null,
+    waitForUrl,
+  })
+}
+
+async function clearPersistedStageProjections(apiBase: string): Promise<void> {
+  if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') return
+  try {
+    const response = await fetch(`${apiBase}/api/stages`)
+    if (!response.ok) return
+    const payload = (await response.json()) as {
+      registry?: { stages?: Array<{ id: string; electron?: { displayId?: string | null } }> }
+    }
+    for (const stage of payload.registry?.stages ?? []) {
+      if (!stage.electron?.displayId) continue
+      await fetch(`${apiBase}/api/stages/${stage.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ electron: { displayId: null } }),
+      })
+    }
+  } catch {
+    // Serveur pas encore prêt.
+  }
+}
+
+async function ensureStageOutputs(): Promise<StageOutputController> {
+  if (!stageOutputs) {
+    stageOutputs = createStageOutputController()
+    stageOutputs.start()
+  }
+  await stageOutputs.syncFromServer()
+  return stageOutputs
+}
+
+async function startStageOutputs(): Promise<void> {
+  await ensureStageOutputs()
+  if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') {
+    await stageOutputs!.openStageById('main')
+    const primary = stageOutputs!.getPrimaryWindow()
+    if (primary) attachMainWindowCloseGuard(primary)
+  }
+}
+
+async function ensureOutputWindow(): Promise<void> {
+  const outputs = await ensureStageOutputs()
+  try {
+    const response = await fetch(`${getApiBase()}/api/stages`)
+    if (!response.ok) return
+    const payload = (await response.json()) as {
+      registry?: { stages?: Array<{ id: string }>; previewStageId?: string }
+    }
+    const registry = payload.registry
+    const stageId =
+      registry?.previewStageId ??
+      registry?.stages?.find((stage) => stage.id === 'obs-stream')?.id ??
+      registry?.stages?.[0]?.id
+    if (stageId) {
+      await outputs.openStageById(stageId)
+    }
+  } catch {
+    await outputs.openStageById('main')
+  }
+}
+
+function hideOutputWindow(): void {
+  stageOutputs?.hideAllStages()
+}
+
+function reloadOutputWindows(): void {
+  stageOutputs?.reloadAll()
+}
+
+function openPreferencesModal(section = 'ndi'): void {
+  if (!controlWindow || controlWindow.isDestroyed()) return
+  controlWindow.show()
+  controlWindow.focus()
+  controlWindow.webContents.send('desktop:open-preferences', section)
+}
+
+function getResourcesRoot(): string {
+  if (app.isPackaged) {
+    return process.resourcesPath
+  }
+  return join(__dirname, '..', '..', '..')
+}
+
+function getControlUrl(): string {
+  if (process.env.VERSE_CAST_CONTROL_URL) {
+    return process.env.VERSE_CAST_CONTROL_URL
+  }
+  if (skipServer) {
+    return `http://localhost:${CONTROL_DEV_PORT}/`
+  }
+  return `http://localhost:${PORT}/`
+}
+
+function getOutputUrl(): string {
+  if (process.env.VERSE_CAST_OUTPUT_URL) {
+    return process.env.VERSE_CAST_OUTPUT_URL
+  }
+  if (skipServer) {
+    return `http://localhost:${RENDERER_DEV_PORT}/output/?transparent=1`
+  }
+  return `http://localhost:${PORT}/output/?transparent=1`
+}
+
+function getMonitorUrl(stageId = 'main'): string {
+  const base = getControlUrl()
+  const root = base.replace(/\/?$/, '')
+  return `${root}/monitor?stage=${encodeURIComponent(stageId)}`
+}
+
+function ensurePastorMonitor(): PastorMonitorController {
+  if (!pastorMonitor) {
+    pastorMonitor = new PastorMonitorController({
+      getMonitorUrl,
+      waitForUrl,
+    })
+  }
+  return pastorMonitor
+}
+
+async function showPastorMonitor(stageId = 'main'): Promise<void> {
+  await ensurePastorMonitor().show(stageId)
+}
+
+function hidePastorMonitor(): void {
+  pastorMonitor?.hide()
+}
+
+function reloadPastorMonitor(): void {
+  pastorMonitor?.reload()
+}
+
+async function waitForUrl(url: string, attempts = 60): Promise<boolean> {
+  for (let index = 0; index < attempts; index += 1) {
+    try {
+      const response = await fetch(url, { method: 'GET' })
+      if (response.ok) return true
+    } catch {
+      // Serveur pas encore prêt.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  return false
+}
+
+async function waitForHealth(): Promise<boolean> {
+  return waitForUrl(`http://localhost:${PORT}/api/health`)
+}
+
+function buildServerEnv(): NodeJS.ProcessEnv {
+  const resourcesRoot = getResourcesRoot()
+  const userData = app.getPath('userData')
+  const dbPath = join(resourcesRoot, 'data', 'bible.sqlite')
+
+  return {
+    ...process.env,
+    PORT: String(PORT),
+    HOST: '0.0.0.0',
+    VERSE_CAST_ROOT: resourcesRoot,
+    BIBLE_DB_PATH: dbPath,
+    SETTINGS_PATH: join(userData, 'settings.json'),
+    ASSETS_PATH: join(userData, 'assets'),
+    CONTROL_DIST: join(resourcesRoot, 'control'),
+    RENDERER_DIST: join(resourcesRoot, 'renderer'),
+    NODE_PATH: join(resourcesRoot, 'node_modules'),
+  }
+}
+
+async function startEmbeddedServer(): Promise<void> {
+  if (skipServer) return
+
+  const resourcesRoot = getResourcesRoot()
+  const dbPath = join(resourcesRoot, 'data', 'bible.sqlite')
+
+  if (app.isPackaged && !existsSync(dbPath)) {
+    await dialog.showErrorBox(
+      'VerseCast NDI',
+      'Base biblique introuvable. Réinstallez l\'application ou contactez le support.',
+    )
+    forceQuit()
+    return
+  }
+
+  if (!app.isPackaged) {
+    process.env.PORT = String(PORT)
+    const monorepoRoot = join(__dirname, '..', '..', '..')
+    process.chdir(monorepoRoot)
+    const { startServer } = await import('@verse-cast/server/app')
+    await startServer({ port: PORT, host: '0.0.0.0' })
+    return
+  }
+
+  const serverEntry = join(resourcesRoot, 'server', 'index.js')
+  serverProcess = spawn(process.execPath, [serverEntry], {
+    env: {
+      ...buildServerEnv(),
+      ELECTRON_RUN_AS_NODE: '1',
+    },
+    stdio: 'inherit',
+    windowsHide: true,
+  })
+
+  serverProcess.on('exit', (code) => {
+    if (code && code !== 0) {
+      console.error(`Serveur VerseCast arrêté (code ${code})`)
+    }
+  })
+
+  const ready = await waitForHealth()
+  if (!ready) {
+    throw new Error('Le serveur VerseCast n\'a pas démarré à temps.')
+  }
+}
+
+function getPreloadPath(): string {
+  return join(__dirname, '..', 'preload.cjs')
+}
+
+function reloadControlWindow(): void {
+  controlWindow?.webContents.reload()
+}
+
+async function createControlWindow(): Promise<void> {
+  const controlUrl = getControlUrl()
+  const preloadPath = getPreloadPath()
+
+  if (!existsSync(preloadPath)) {
+    console.error(`Script preload introuvable : ${preloadPath}`)
+  }
+
+  controlWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1100,
+    minHeight: 700,
+    backgroundColor: APP_TITLE_BAR_THEMES.dark.backgroundColor,
+    title: 'VerseCast — Contrôle',
+    show: false,
+    autoHideMenuBar: true,
+    ...(useIntegratedTitleBar
+      ? {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            ...APP_TITLE_BAR_THEMES.dark.overlay,
+            height: INTEGRATED_TITLE_BAR_HEIGHT,
+          },
+        }
+      : {}),
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: false,
+      preload: preloadPath,
+    },
+  })
+
+  if (useIntegratedTitleBar) {
+    controlWindow.setMenuBarVisibility(false)
+  }
+
+  const ready = await waitForUrl(controlUrl)
+  if (!ready) {
+    console.error(`Impossible de joindre le panneau opérateur : ${controlUrl}`)
+  }
+
+  await controlWindow.loadURL(controlUrl)
+
+  if (useIntegratedTitleBar) {
+    await controlWindow.webContents.insertCSS(`
+      :root { --vc-titlebar-height: ${INTEGRATED_TITLE_BAR_HEIGHT}px; }
+    `)
+  }
+
+  controlWindow.show()
+  controlWindow.focus()
+
+  attachMainWindowCloseGuard(controlWindow)
+
+  controlWindow.on('closed', () => {
+    controlWindow = null
+  })
+}
+
+async function createWindows(): Promise<void> {
+  if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') {
+    await startStageOutputs()
+    return
+  }
+
+  await createControlWindow()
+
+  if (openOutputWindow) {
+    await startStageOutputs()
+    controlWindow?.focus()
+  }
+}
+
+app.whenReady().then(async () => {
+  try {
+    installApplicationMenu({
+      apiPort: PORT,
+      getResourcesRoot,
+      getControlWindow: () => controlWindow,
+      getOutputWindow: () => stageOutputs?.getPrimaryWindow() ?? null,
+      getPastorMonitorWindow: () => pastorMonitor?.getWindow() ?? null,
+      showOutputWindow: ensureOutputWindow,
+      hideOutputWindow,
+      showPastorMonitor: () => {
+        void showPastorMonitor()
+      },
+      hidePastorMonitor,
+      reloadPastorMonitor,
+      reloadControl: reloadControlWindow,
+      reloadOutput: reloadOutputWindows,
+      openPreferences: () => openPreferencesModal('general'),
+      requestQuit: () => {
+        void requestQuit(controlWindow ?? BrowserWindow.getFocusedWindow())
+      },
+    })
+
+    await startEmbeddedServer()
+    const apiBase = `http://localhost:${PORT}`
+    if (skipServer) {
+      const ready = await waitForHealth()
+      if (!ready) {
+        console.warn('[verse-cast] API indisponible au démarrage — le NDI sera synchronisé dès que le serveur répondra.')
+      }
+    }
+    await reportNdiInfoToServer(apiBase)
+    await clearPersistedStageProjections(apiBase)
+    await applyNdiAutoStart(apiBase)
+    await createWindows()
+    await startStageOutputs()
+    installDisplayListeners()
+  } catch (error) {
+    console.error('Erreur au démarrage VerseCast Desktop:', error)
+    forceQuit()
+  }
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    if (serverProcess) {
+      serverProcess.kill()
+    }
+    if (!isQuitting) {
+      isQuitting = true
+    }
+    app.quit()
+  }
+})
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    void createWindows()
+  }
+})
+
+app.on('before-quit', (event) => {
+  if (!isQuitting) {
+    event.preventDefault()
+    void requestQuit(controlWindow ?? BrowserWindow.getFocusedWindow())
+    return
+  }
+
+  stageOutputs?.stop()
+  stageOutputs = null
+  if (pastorMonitor?.getWindow() && !pastorMonitor.getWindow()?.isDestroyed()) {
+    pastorMonitor.getWindow()?.destroy()
+  }
+  pastorMonitor = null
+  if (serverProcess) {
+    serverProcess.kill()
+  }
+})

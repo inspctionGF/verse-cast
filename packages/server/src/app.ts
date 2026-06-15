@@ -1,0 +1,193 @@
+import './load-env.js'
+import Fastify from 'fastify'
+import fastifyStatic from '@fastify/static'
+import fastifyWebsocket from '@fastify/websocket'
+import { existsSync } from 'node:fs'
+import { DEFAULT_STAGE_ID, parseWsMessage, VERSE_CAST_UPLOADS_PREFIX } from '@verse-cast/shared'
+import { ProgramManager } from './display/program-manager.js'
+import { StageManager } from './stage/manager.js'
+import { WsHub } from './ws/hub.js'
+import { SessionManager } from './session/manager.js'
+import { registerApiRoutes } from './routes/api.js'
+import {
+  getAssetsPath,
+  getControlDistPath,
+  getRendererDistPath,
+} from './paths.js'
+import {
+  VERSE_CAST_API_PORT,
+  verseCastControlUrl,
+  verseCastMonitorUrl,
+  verseCastRendererUrl,
+} from '@verse-cast/shared'
+import { broadcastStageRegistry, broadcastLiveStages } from './stage/broadcast.js'
+import { getStageRegistry } from './settings/stages.js'
+import { assetsDirectoryReady } from './assets.js'
+
+export interface ServerOptions {
+  port?: number
+  host?: string
+}
+
+export interface VerseCastServer {
+  app: ReturnType<typeof Fastify>
+  programManager: ProgramManager
+  stageManager: StageManager
+  sessionManager: SessionManager
+  wsHub: WsHub
+  port: number
+  host: string
+}
+
+export async function createServer(options: ServerOptions = {}): Promise<VerseCastServer> {
+  const CONTROL_DIST = getControlDistPath()
+  const RENDERER_DIST = getRendererDistPath()
+  const ASSETS_DIR = getAssetsPath()
+  const port = options.port ?? Number(process.env.PORT ?? VERSE_CAST_API_PORT)
+  const host = options.host ?? process.env.HOST ?? '0.0.0.0'
+
+  assetsDirectoryReady()
+
+  const programManager = new ProgramManager()
+  const stageManager = new StageManager()
+  const sessionManager = new SessionManager()
+  const wsHub = new WsHub()
+  const app = Fastify({
+    logger: true,
+    bodyLimit: 10 * 1024 * 1024,
+  })
+
+  await app.register(fastifyWebsocket)
+  await registerApiRoutes(app, programManager, stageManager, sessionManager, wsHub, port)
+
+  if (existsSync(ASSETS_DIR)) {
+    await app.register(fastifyStatic, {
+      root: ASSETS_DIR,
+      prefix: `${VERSE_CAST_UPLOADS_PREFIX}/`,
+      decorateReply: false,
+    })
+  }
+
+  app.get('/ws', { websocket: true }, (socket) => {
+    wsHub.add(socket)
+    const program = programManager.getProgram()
+    const states = stageManager.composeLive(program)
+
+    wsHub.broadcastStageRegistry(getStageRegistry())
+    for (const state of states) {
+      wsHub.sync(socket, state, state.stageId)
+      socket.send(
+        JSON.stringify({
+          type: 'stage:state',
+          stageId: state.stageId,
+          payload: state,
+        }),
+      )
+    }
+
+    socket.send(
+      JSON.stringify({
+        type: 'session:sync',
+        payload: {
+          queue: sessionManager.getQueue(),
+          history: sessionManager.getHistory(),
+        },
+      }),
+    )
+
+    socket.on('message', (raw) => {
+      const message = parseWsMessage(String(raw))
+      if (!message) return
+
+      if (message.type === 'client:hello') {
+        wsHub.setClientMeta(socket, message.payload)
+        broadcastStageRegistry(wsHub)
+        broadcastLiveStages(programManager, stageManager, wsHub)
+
+        const helloStageId = message.payload.stageId ?? DEFAULT_STAGE_ID
+        if (message.payload.role === 'renderer' || message.payload.role === 'monitor') {
+          const state = stageManager.composeStageState(helloStageId, program)
+          wsHub.sync(socket, state, helloStageId)
+          socket.send(
+            JSON.stringify({
+              type: 'stage:state',
+              stageId: helloStageId,
+              payload: state,
+            }),
+          )
+        }
+
+        socket.send(
+          JSON.stringify({
+            type: 'session:sync',
+            payload: {
+              queue: sessionManager.getQueue(),
+              history: sessionManager.getHistory(),
+            },
+          }),
+        )
+      }
+    })
+
+    socket.on('close', () => {
+      wsHub.remove(socket)
+    })
+  })
+
+  if (existsSync(CONTROL_DIST) && existsSync(RENDERER_DIST)) {
+    await app.register(fastifyStatic, {
+      root: RENDERER_DIST,
+      prefix: '/output/',
+      decorateReply: false,
+    })
+
+    await app.register(fastifyStatic, {
+      root: CONTROL_DIST,
+      prefix: '/',
+    })
+
+    app.setNotFoundHandler((request, reply) => {
+      const pathOnly = request.url.split('?')[0] ?? request.url
+      if (pathOnly.startsWith('/api') || pathOnly.startsWith('/ws')) {
+        return reply.status(404).send({ error: 'Route introuvable.' })
+      }
+      if (pathOnly.startsWith('/output')) {
+        return reply.sendFile('index.html', RENDERER_DIST)
+      }
+      if (pathOnly.startsWith(`${VERSE_CAST_UPLOADS_PREFIX}/`)) {
+        return reply.status(404).send({ error: 'Fichier introuvable.' })
+      }
+      return reply.sendFile('index.html', CONTROL_DIST)
+    })
+  } else {
+    app.get('/', async () => ({
+      message: 'VerseCast API — mode développement.',
+      control: verseCastControlUrl(),
+      renderer: verseCastRendererUrl(),
+      monitor: verseCastMonitorUrl(),
+      defaultStage: DEFAULT_STAGE_ID,
+    }))
+  }
+
+  return { app, programManager, stageManager, sessionManager, wsHub, port, host }
+}
+
+export async function startServer(options: ServerOptions = {}): Promise<VerseCastServer> {
+  const server = await createServer(options)
+
+  try {
+    await server.app.listen({ port: server.port, host: server.host })
+  } catch (error) {
+    const nodeError = error as NodeJS.ErrnoException
+    if (nodeError.code === 'EADDRINUSE') {
+      console.error(
+        `\nErreur : le port ${server.port} est déjà utilisé.\n` +
+          'Exécutez "npm run ports:free" puis relancez "npm run dev".\n',
+      )
+    }
+    throw error
+  }
+
+  console.log(`VerseCast serveur : http://localhost:${server.port}`)
+  return server
+}

@@ -1,0 +1,407 @@
+import type {
+  DisplayState,
+  HistoryEntry,
+  NetworkInfo,
+  NdiRuntimeState,
+  AppPreferences,
+  QueuedVerse,
+  SearchResult,
+  StageConfig,
+  StageDisplayState,
+  StageRegistry,
+  StagesRuntimeResponse,
+  ProgramState,
+  ThemeConfig,
+  ThemeDraft,
+  ThemePreset,
+  Translation,
+  VersePayload,
+  VerseResult,
+  BookTreeItem,
+} from '@verse-cast/shared'
+import { normalizeThemeConfig, verseCastWsUrl } from '@verse-cast/shared'
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(url, init)
+  } catch (error) {
+    const hint =
+      error instanceof TypeError
+        ? 'Connexion au serveur impossible. Vérifiez que VerseCast est lancé et que l\'image ne dépasse pas 5 Mo.'
+        : 'Erreur réseau.'
+    throw new Error(hint)
+  }
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Erreur réseau.' }))
+    throw new Error(error.error ?? `Erreur ${response.status}`)
+  }
+  return response.json() as Promise<T>
+}
+
+export function fetchTranslations(): Promise<Translation[]> {
+  return requestJson('/api/translations')
+}
+
+export function fetchBooks(translation: string): Promise<BookTreeItem[]> {
+  return requestJson(`/api/books?translation=${encodeURIComponent(translation)}`)
+}
+
+export function searchVerses(query: string, translation: string): Promise<SearchResult[]> {
+  const params = new URLSearchParams({ q: query, translation })
+  return requestJson(`/api/search?${params}`)
+}
+
+export function searchVersesAll(query: string): Promise<SearchResult[]> {
+  const params = new URLSearchParams({ q: query })
+  return requestJson(`/api/search/all?${params}`)
+}
+
+export function fetchChapter(
+  translation: string,
+  bookOrder: number,
+  chapter: number,
+): Promise<VerseResult[]> {
+  const params = new URLSearchParams({
+    translation,
+    book: String(bookOrder),
+    chapter: String(chapter),
+  })
+  return requestJson(`/api/chapter?${params}`)
+}
+
+export async function fetchGoogleFonts(): Promise<string[]> {
+  const data = await requestJson<{ families: string[] }>('/api/fonts/google')
+  return data.families
+}
+
+export function fetchNetworkInfo(): Promise<NetworkInfo> {
+  return requestJson('/api/network')
+}
+
+export function fetchThemes(): Promise<{
+  activeThemeId: string
+  presets: ThemePreset[]
+  activeTheme: ThemePreset['theme']
+  themeDraft: ThemeDraft | null
+}> {
+  return requestJson('/api/themes')
+}
+
+export function setActiveTheme(themeId: string): Promise<{ ok: boolean; state: DisplayState }> {
+  return requestJson('/api/themes/active', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ themeId }),
+  })
+}
+
+export function previewTheme(
+  theme: ThemeConfig,
+  themeId?: string,
+  stageId?: string,
+): Promise<{ ok: boolean; state: DisplayState; draft: ThemeDraft }> {
+  const normalized = normalizeThemeConfig(theme)
+  return requestJson('/api/themes/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ theme: normalized, themeId, stageId }),
+  })
+}
+
+export function persistThemeDraft(
+  theme: ThemeConfig,
+  themeId?: string,
+): Promise<{ ok: boolean; draft: ThemeDraft }> {
+  const normalized = normalizeThemeConfig(theme)
+  return requestJson('/api/themes/draft', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ theme: normalized, themeId }),
+  })
+}
+
+export function fetchStageTheme(
+  stageId: string,
+  themeId?: string,
+): Promise<{
+  stageId: string
+  themeId: string
+  theme: ThemeConfig
+  draft: ThemeDraft | null
+}> {
+  const params = themeId ? `?themeId=${encodeURIComponent(themeId)}` : ''
+  return requestJson(`/api/stages/${stageId}/theme${params}`)
+}
+
+export function persistStageThemeDraft(
+  stageId: string,
+  theme: ThemeConfig,
+  themeId?: string,
+): Promise<{ ok: boolean; draft: ThemeDraft }> {
+  const normalized = normalizeThemeConfig(theme)
+  return requestJson(`/api/stages/${stageId}/theme/draft`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ theme: normalized, themeId }),
+  })
+}
+
+export function updateCustomTheme(
+  id: string,
+  name: string,
+  theme: ThemeConfig,
+): Promise<{ ok: boolean; preset: ThemePreset; state: DisplayState }> {
+  return requestJson(`/api/themes/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, theme }),
+  })
+}
+
+export function saveCustomTheme(
+  name: string,
+  theme: ThemeConfig,
+): Promise<{ ok: boolean; preset: ThemePreset }> {
+  return requestJson('/api/themes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, theme }),
+  })
+}
+
+export function uploadAsset(
+  filename: string,
+  data: string,
+): Promise<{ ok: boolean; url: string; filename: string }> {
+  return requestJson('/api/assets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename, data }),
+  })
+}
+
+export function fetchVersePreview(
+  ref: string,
+  translation: string,
+  options: DisplayOptions = {},
+): Promise<{ verses: VersePayload[]; layout: 'single' | 'dual' }> {
+  const params = new URLSearchParams({ ref, translation })
+  if (options.dual) params.set('dual', 'true')
+  if (options.secondaryTranslation) {
+    params.set('secondaryTranslation', options.secondaryTranslation)
+  }
+  return requestJson(`/api/verse/preview?${params}`)
+}
+
+export function fetchQueue(): Promise<{ queue: QueuedVerse[] }> {
+  return requestJson('/api/queue')
+}
+
+export function addToQueue(
+  ref: string,
+  translation: string,
+  dual: boolean,
+  secondaryTranslation?: string,
+): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
+  return requestJson('/api/queue', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref, translation, dual, secondaryTranslation }),
+  })
+}
+
+export function removeFromQueue(id: string): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
+  return requestJson(`/api/queue/${id}`, { method: 'DELETE' })
+}
+
+export function clearQueue(): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
+  return requestJson('/api/queue', { method: 'DELETE' })
+}
+
+export function reorderQueue(ids: string[]): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
+  return requestJson('/api/queue/reorder', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+}
+
+export function displayNextInQueue(): Promise<{ ok: boolean; state?: DisplayState; queue: QueuedVerse[] }> {
+  return requestJson('/api/queue/next', { method: 'POST' })
+}
+
+export function fetchHistory(): Promise<{ history: HistoryEntry[] }> {
+  return requestJson('/api/history')
+}
+
+export interface DisplayOptions {
+  dual?: boolean
+  secondaryTranslation?: string
+  stageIds?: string[]
+}
+
+export function fetchStagesRuntime(): Promise<StagesRuntimeResponse> {
+  return requestJson('/api/stages')
+}
+
+export interface MonitorStateResponse {
+  registry: StageRegistry
+  program: ProgramState
+  state: StageDisplayState
+}
+
+export function fetchMonitorState(stageId: string): Promise<MonitorStateResponse> {
+  const query = new URLSearchParams({ stage: stageId })
+  return requestJson(`/api/monitor/state?${query.toString()}`)
+}
+
+export function createStage(
+  name: string,
+  templateStageId?: string,
+): Promise<StagesRuntimeResponse & { ok: boolean; stage: StageConfig }> {
+  return requestJson('/api/stages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, templateStageId }),
+  })
+}
+
+export function updateStage(
+  stageId: string,
+  patch: Partial<StageConfig>,
+): Promise<StagesRuntimeResponse & { ok: boolean; stage: StageConfig }> {
+  return requestJson(`/api/stages/${stageId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  })
+}
+
+export function deleteStage(stageId: string): Promise<StagesRuntimeResponse & { ok: boolean }> {
+  return requestJson(`/api/stages/${stageId}`, { method: 'DELETE' })
+}
+
+export function setPreviewStage(stageId: string): Promise<{ ok: boolean; registry: StageRegistry }> {
+  return requestJson('/api/stages/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ stageId }),
+  })
+}
+
+export function setLiveStageIds(stageIds: string[]): Promise<{ ok: boolean; registry: StageRegistry }> {
+  return requestJson('/api/stages/live', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ stageIds }),
+  })
+}
+
+export function previewStageTheme(
+  stageId: string,
+  theme: ThemeConfig,
+  themeId?: string,
+): Promise<{ ok: boolean; state?: DisplayState; draft: ThemeDraft }> {
+  const normalized = normalizeThemeConfig(theme)
+  return requestJson(`/api/stages/${stageId}/theme/preview`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ theme: normalized, themeId }),
+  })
+}
+
+export function setStageTheme(
+  stageId: string,
+  themeId: string,
+  theme?: ThemeConfig,
+): Promise<{ ok: boolean; stage: StageConfig }> {
+  const body: { themeId: string; theme?: ThemeConfig } = { themeId }
+  if (theme) {
+    body.theme = normalizeThemeConfig(theme)
+  }
+  return requestJson(`/api/stages/${stageId}/theme`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function setBlackMode(stageIds?: string[]): Promise<{ ok: boolean; state: DisplayState }> {
+  return requestJson('/api/clear', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(stageIds ? { stageIds } : {}),
+  })
+}
+
+export function resetDisplay(stageIds?: string[]): Promise<{ ok: boolean; state: DisplayState }> {
+  return requestJson('/api/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(stageIds ? { stageIds } : {}),
+  })
+}
+
+export function flipDisplay(stageIds?: string[]): Promise<{ ok: boolean; state: DisplayState }> {
+  return requestJson('/api/flip', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(stageIds ? { stageIds } : {}),
+  })
+}
+
+export function fetchNdiState(): Promise<{ state: NdiRuntimeState; states: NdiRuntimeState[] }> {
+  return requestJson('/api/ndi')
+}
+
+export function displayReference(
+  ref: string,
+  translation: string,
+  options: DisplayOptions = {},
+): Promise<{ ok: boolean; state: DisplayState }> {
+  return requestJson('/api/display', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref, translation, ...options }),
+  })
+}
+
+export function displayVerses(
+  verses: VerseResult[],
+  translation: string,
+  options: DisplayOptions = {},
+): Promise<{ ok: boolean; state: DisplayState }> {
+  const ref = verses.length >= 1 ? verses[0].reference : undefined
+  return requestJson('/api/display', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref, translation, ...options }),
+  })
+}
+
+export function setNdiEnabled(enabled: boolean): Promise<NdiRuntimeState> {
+  return requestJson<{ ok: boolean; state: NdiRuntimeState }>('/api/ndi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  }).then((result) => result.state)
+}
+
+export function fetchPreferences(): Promise<{ preferences: AppPreferences }> {
+  return requestJson('/api/preferences')
+}
+
+export function updatePreferences(
+  partial: Partial<AppPreferences>,
+): Promise<{ ok: boolean; preferences: AppPreferences; ndiState: NdiRuntimeState }> {
+  return requestJson('/api/preferences', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(partial),
+  })
+}
+
+export function getWsUrl(): string {
+  return verseCastWsUrl()
+}

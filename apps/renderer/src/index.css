@@ -1,0 +1,25 @@
+@import url("https://fonts.bunny.net/css?family=dm-sans:300,400,500,600,700,800|jetbrains-mono:400,500,600,700|space-grotesk:300,400,500,600,700,800|playfair-display:400,600,700,800");
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: #000;
+}
+
+html.renderer-transparent,
+html.renderer-transparent body,
+html.renderer-transparent #root {
+  background: transparent !important;
+}

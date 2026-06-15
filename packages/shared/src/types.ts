@@ -1,0 +1,204 @@
+export type TextAlignOption = 'left' | 'center' | 'right'
+export type BackgroundImageFit = 'cover' | 'contain' | 'fill' | 'none'
+export type WatermarkPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+export type FontPresetId = 'dm-sans' | 'space-grotesk' | 'jetbrains-mono' | 'playfair' | 'custom'
+export type VersePlacement =
+  | 'center'
+  | 'lower-third'
+  | 'upper-third'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'top-left'
+  | 'top-right'
+  | 'lower-bar'
+
+export type ContentPaneType =
+  | 'reference'
+  | 'verse-body'
+  | 'translation-badge'
+  | 'watermark'
+  | 'static-text'
+  | 'custom-html'
+
+export type ContentPaneVerseSlot = 0 | 1 | 'all'
+
+export interface ContentPaneLayout {
+  top: number
+  left: number
+  width: number
+  height: number
+  zIndex?: number
+}
+
+export interface ContentPaneStyle {
+  fontSize?: number
+  fontWeight?: number
+  color?: string
+  textAlign?: TextAlignOption
+  lineHeight?: number
+  letterSpacing?: number
+  textShadow?: string
+  padding?: number
+  opacity?: number
+}
+
+export interface VerseContentBoxStyle {
+  enabled?: boolean
+  backgroundColor?: string
+  backgroundOpacity?: number
+  borderColor?: string
+  borderWidth?: number
+  borderRadius?: number
+  paddingX?: number
+  paddingY?: number
+  backdropBlur?: number
+  layout?: ContentPaneLayout
+}
+
+export interface ContentPane {
+  id: string
+  name: string
+  type: ContentPaneType
+  visible: boolean
+  layout: ContentPaneLayout
+  style?: ContentPaneStyle
+  box?: VerseContentBoxStyle
+  staticText?: string
+  customHtml?: string
+  customCss?: string
+  verseSlot?: ContentPaneVerseSlot
+}
+
+export interface BackgroundVariant {
+  id: string
+  name: string
+  backgroundColor: string
+  backgroundGradient?: string | null
+  backgroundImage?: string | null
+  backgroundImageFit?: BackgroundImageFit
+  backgroundImageOpacity?: number
+  lowerThirdBar?: boolean
+  lowerThirdBarOpacity?: number
+  lowerThirdBarColor?: string
+  customCss?: string
+}
+
+export interface ThemeConfig {
+  fontFamily: string
+  fontSize: number
+  fontWeight: number
+  lineHeight: number
+  textColor: string
+  referenceColor: string
+  backgroundColor: string
+  textShadow: string
+  transitionMs: number
+  transitionType?: 'fade' | 'slide'
+  backgroundGradient?: string | null
+  backgroundImage?: string | null
+  backgroundImageFit?: BackgroundImageFit
+  backgroundImageOpacity?: number
+  watermarkUrl?: string | null
+  watermarkOpacity?: number
+  textAlign?: TextAlignOption
+  watermarkPosition?: WatermarkPosition
+  outputTransparent?: boolean
+  fontPreset?: FontPresetId
+  versePlacement?: VersePlacement
+  contentMaxWidth?: number
+  safePaddingX?: number
+  safePaddingY?: number
+  lowerThirdBar?: boolean
+  lowerThirdBarOpacity?: number
+  lowerThirdBarColor?: string
+  referenceScale?: number
+  letterSpacing?: number
+  textShadowOffsetX?: number
+  textShadowOffsetY?: number
+  textShadowBlur?: number
+  textShadowOpacity?: number
+  textShadowColor?: string
+  showTranslationBadge?: boolean
+  backgroundVariants?: BackgroundVariant[]
+  activeBackgroundVariantId?: string
+  contentPanes?: ContentPane[]
+  customCss?: string
+  referenceBox?: VerseContentBoxStyle
+  verseBodyBox?: VerseContentBoxStyle
+}
+
+export interface ThemeDraft {
+  themeId: string
+  theme: ThemeConfig
+  updatedAt: string
+}
+
+export interface VersePayload {
+  reference: string
+  text: string
+  translationCode: string
+  bookId: number
+  chapter: number
+  verse: number
+}
+
+export interface DisplayState {
+  mode: 'verse' | 'black' | 'empty'
+  layout: 'single' | 'dual'
+  verses: VersePayload[]
+  theme: ThemeConfig
+}
+
+export interface Translation {
+  id: number
+  code: string
+  name: string
+  language: string
+}
+
+export interface Book {
+  id: number
+  translationId: number
+  order: number
+  nameFr: string
+  nameEn: string
+  nameHt: string
+  abbrFr: string
+  abbrEn: string
+  abbrHt: string
+  chapterCount: number
+}
+
+export interface VerseResult {
+  id: number
+  bookId: number
+  chapter: number
+  verse: number
+  text: string
+  reference: string
+  translationCode: string
+  bookName: string
+}
+
+export interface ParsedReference {
+  bookOrder: number
+  chapter: number
+  verseStart: number
+  verseEnd: number
+}
+
+export interface SearchResult extends VerseResult {
+  snippet: string
+}
+
+export interface BookTreeItem {
+  id: number
+  order: number
+  nameFr: string
+  nameEn: string
+  nameHt: string
+  abbrFr: string
+  abbrEn: string
+  abbrHt: string
+  chapterCount: number
+}

@@ -1,0 +1,59 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+const INTEGRATED_TITLE_BAR_HEIGHT = 40
+const showIntegratedTitleBar = process.platform !== 'darwin'
+
+contextBridge.exposeInMainWorld('verseCastDesktop', {
+  isDesktop: true,
+  platform: process.platform,
+  titleBarHeight: INTEGRATED_TITLE_BAR_HEIGHT,
+  showIntegratedTitleBar,
+  getMenuSections() {
+    return ipcRenderer.invoke('desktop:menu-sections')
+  },
+  runMenuAction(actionId) {
+    return ipcRenderer.invoke('desktop:menu-run', actionId)
+  },
+  onQuitDialogRequest(callback) {
+    const handler = () => callback()
+    ipcRenderer.on('desktop:show-quit-dialog', handler)
+    return () => ipcRenderer.removeListener('desktop:show-quit-dialog', handler)
+  },
+  respondQuitDialog(confirmed) {
+    return ipcRenderer.invoke('desktop:quit-dialog-result', confirmed)
+  },
+  setAppTheme(theme) {
+    return ipcRenderer.invoke('desktop:set-app-theme', theme)
+  },
+  getNdiInfo() {
+    return ipcRenderer.invoke('desktop:ndi-get-info')
+  },
+  stopNdi() {
+    return ipcRenderer.invoke('desktop:ndi-stop')
+  },
+  restartNdi() {
+    return ipcRenderer.invoke('desktop:ndi-restart')
+  },
+  listDisplays() {
+    return ipcRenderer.invoke('desktop:displays-list')
+  },
+  listInstalledFonts() {
+    return ipcRenderer.invoke('desktop:list-installed-fonts')
+  },
+  projectStage(stageId, displayId) {
+    return ipcRenderer.invoke('desktop:stage-project', { stageId, displayId })
+  },
+  stopStageProjection(stageId) {
+    return ipcRenderer.invoke('desktop:stage-project', { stageId, displayId: null })
+  },
+  onDisplaysChanged(callback) {
+    const handler = (_event, payload) => callback(payload)
+    ipcRenderer.on('desktop:displays-changed', handler)
+    return () => ipcRenderer.removeListener('desktop:displays-changed', handler)
+  },
+  onOpenPreferences(callback) {
+    const handler = (_event, section) => callback(section ?? 'general')
+    ipcRenderer.on('desktop:open-preferences', handler)
+    return () => ipcRenderer.removeListener('desktop:open-preferences', handler)
+  },
+})

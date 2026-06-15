@@ -1,0 +1,32 @@
+.renderer-shell {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  overflow: hidden;
+}
+
+.renderer-shell-transparent {
+  background: transparent;
+}
+
+html.renderer-transparent .renderer-shell {
+  background: transparent;
+}
+
+html.renderer-transparent .verse-overlay-root {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+.renderer-shell > div {
+  transform-origin: center center;
+  transform: scale(min(calc(100vw / 1920), calc(100vh / 1080)));
+  backface-visibility: hidden;
+  width: 1920px;
+  height: 1080px;
+  aspect-ratio: 16 / 9;
+  flex-shrink: 0;
+}

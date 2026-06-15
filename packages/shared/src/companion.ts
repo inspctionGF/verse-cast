@@ -1,0 +1,24 @@
+/** Configuration publique du module compagnon téléphone. */
+export interface CompanionStatus {
+  enabled: boolean
+  /** Nombre de sessions actives côté serveur. */
+  activeSessions: number
+}
+
+/** Réponse après activation ou régénération du code PIN. */
+export interface CompanionSetupResult {
+  ok: boolean
+  enabled: boolean
+  /** Code à 6 chiffres — affiché une seule fois à l'opérateur. */
+  pin?: string
+}
+
+/** Réponse après authentification compagnon. */
+export interface CompanionLoginResult {
+  ok: boolean
+  token: string
+  expiresAt: string
+}
+
+export const COMPANION_TOKEN_HEADER = 'x-companion-token'
+export const COMPANION_SESSION_STORAGE_KEY = 'verse-cast-companion-token'
