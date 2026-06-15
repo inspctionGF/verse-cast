@@ -256,9 +256,9 @@ export function DesignerBadgeControls({
             />
             <DesignerSlider
               label="Rayon des coins"
-              value={box.borderRadius ?? DEFAULT_REFERENCE_BOX.borderRadius ?? 12}
+              value={Math.min(box.borderRadius ?? DEFAULT_REFERENCE_BOX.borderRadius ?? 12, 999)}
               min={0}
-              max={80}
+              max={999}
               step={1}
               unit="px"
               onChange={(value) => onChange({ borderRadius: value })}

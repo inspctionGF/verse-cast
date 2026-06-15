@@ -38,6 +38,14 @@ import {
   refreshNdiPreferences,
 } from '../ndi/state.js'
 import { getAppPreferences, persistNdiEnabled, setAppPreferences } from '../settings/preferences.js'
+import {
+  deleteAgenda,
+  getAgenda,
+  importAgenda,
+  listAgendas,
+  saveAgenda,
+  updateAgenda,
+} from '../settings/agendas.js'
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import { registerStageRoutes } from './stages.js'
 import { registerCompanionRoutes } from './companion.js'
@@ -152,6 +160,26 @@ const updateThemeBody = z.object({
 const assetBody = z.object({
   filename: z.string().min(1),
   data: z.string().min(1),
+})
+
+const agendaVerseItemBody = z.object({
+  reference: z.string().min(1),
+  translation: z.string().default('LSG'),
+  dual: z.boolean().default(false),
+  secondaryTranslation: z.string().optional(),
+  note: z.string().optional(),
+})
+
+const saveAgendaBody = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  items: z.array(agendaVerseItemBody).default([]),
+})
+
+const updateAgendaBody = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().optional(),
+  items: z.array(agendaVerseItemBody).optional(),
 })
 
 function broadcastSession(wsHub: WsHub, sessionManager: SessionManager): void {
@@ -366,7 +394,7 @@ export async function registerApiRoutes(
       return reply.status(409).send({
         ok: false,
         duplicate: true,
-        error: 'Ce verset est déjà dans la file ou l\'historique.',
+        error: 'Ce verset est déjà dans la file d\'attente.',
       })
     }
     broadcastSession(wsHub, sessionManager)
@@ -416,6 +444,93 @@ export async function registerApiRoutes(
   })
 
   app.get('/api/history', async () => ({ history: sessionManager.getHistory() }))
+
+  app.get('/api/agendas', async () => ({ agendas: listAgendas() }))
+
+  app.get('/api/agendas/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const agenda = getAgenda(id)
+    if (!agenda) {
+      return reply.status(404).send({ error: 'Agenda introuvable.' })
+    }
+    return { agenda }
+  })
+
+  app.post('/api/agendas', async (request, reply) => {
+    try {
+      const body = saveAgendaBody.parse(request.body ?? {})
+      const agenda = saveAgenda(body.name, body.items, body.description)
+      return { ok: true, agenda }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AgendaNameExistsError') {
+        return reply.status(409).send({ error: error.message })
+      }
+      if (error instanceof Error && error.name === 'AgendaNameRequiredError') {
+        return reply.status(400).send({ error: error.message })
+      }
+      throw error
+    }
+  })
+
+  app.put('/api/agendas/:id', async (request, reply) => {
+    try {
+      const { id } = request.params as { id: string }
+      const body = updateAgendaBody.parse(request.body ?? {})
+      const agenda = updateAgenda(id, body)
+      if (!agenda) {
+        return reply.status(404).send({ error: 'Agenda introuvable.' })
+      }
+      return { ok: true, agenda }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AgendaNameExistsError') {
+        return reply.status(409).send({ error: error.message })
+      }
+      if (error instanceof Error && error.name === 'AgendaNameRequiredError') {
+        return reply.status(400).send({ error: error.message })
+      }
+      throw error
+    }
+  })
+
+  app.delete('/api/agendas/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const deleted = deleteAgenda(id)
+    if (!deleted) {
+      return reply.status(404).send({ error: 'Agenda introuvable.' })
+    }
+    return { ok: true }
+  })
+
+  app.post('/api/agendas/import', async (request, reply) => {
+    try {
+      const agenda = importAgenda(request.body ?? {})
+      return { ok: true, agenda }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AgendaInvalidError') {
+        return reply.status(400).send({ error: error.message })
+      }
+      throw error
+    }
+  })
+
+  app.post('/api/agendas/:id/load', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const agenda = getAgenda(id)
+    if (!agenda) {
+      return reply.status(404).send({ error: 'Agenda introuvable.' })
+    }
+    const { queue, truncated } = sessionManager.replaceQueueFromAgenda(agenda.items)
+    broadcastSession(wsHub, sessionManager)
+    return {
+      ok: true,
+      queue,
+      truncated,
+      message:
+        truncated > 0
+          ? `${truncated} verset(s) non chargé(s) — la file est limitée à 20.`
+          : undefined,
+    }
+  })
 
   app.post('/api/display', async (request, reply) => {
     const body = displayBody.parse(request.body ?? {})

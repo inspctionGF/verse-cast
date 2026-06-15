@@ -52,10 +52,11 @@ export function resolveOverlayBackgroundOpacity(
 }
 
 export function resolveVerseTransition(theme: ThemeConfig): string {
+  const duration = Math.max(0, theme.transitionMs ?? 0)
   if (theme.transitionType === 'slide') {
-    return `transform ${theme.transitionMs}ms ease, opacity ${theme.transitionMs}ms ease`
+    return `transform ${duration}ms ease, opacity ${duration}ms ease`
   }
-  return `opacity ${theme.transitionMs}ms ease`
+  return `opacity ${duration}ms ease`
 }
 
 export function resolveVerseInitialTransform(theme: ThemeConfig): string {
@@ -64,6 +65,26 @@ export function resolveVerseInitialTransform(theme: ThemeConfig): string {
 
 export function resolveVerseVisibleTransform(): string {
   return 'translateY(0)'
+}
+
+export interface VerseLayerMotion {
+  opacity: number
+  transform: string
+  transition?: string
+}
+
+export function resolveVerseLayerMotion(
+  theme: ThemeConfig,
+  opacity: number,
+  options: { incoming: boolean; transitioning: boolean },
+): VerseLayerMotion {
+  const entering = options.incoming && opacity < 1
+  const animate = options.transitioning
+  return {
+    opacity,
+    transform: entering ? resolveVerseInitialTransform(theme) : resolveVerseVisibleTransform(),
+    transition: animate ? resolveVerseTransition(theme) : undefined,
+  }
 }
 
 export function resolveWatermarkStyle(

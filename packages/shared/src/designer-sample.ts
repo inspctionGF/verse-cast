@@ -30,17 +30,36 @@ export const DESIGNER_SAMPLE_VERSES_DUAL: VersePayload[] = [
   },
 ]
 
+export const DESIGNER_TRANSITION_ALT_VERSES: VersePayload[] = [
+  {
+    reference: 'Psaume 23:1',
+    text: 'L\'Éternel est mon berger : je ne manque de rien.',
+    translationCode: 'LSG',
+    bookId: 19,
+    chapter: 23,
+    verse: 1,
+  },
+]
+
+export function pickDesignerPreviewVerses(alternateSample: boolean, layout: DisplayState['layout']): VersePayload[] {
+  if (layout === 'dual') {
+    return alternateSample
+      ? [...DESIGNER_TRANSITION_ALT_VERSES, ...DESIGNER_SAMPLE_VERSES_DUAL.slice(1)]
+      : DESIGNER_SAMPLE_VERSES_DUAL
+  }
+  return alternateSample ? DESIGNER_TRANSITION_ALT_VERSES : DESIGNER_SAMPLE_VERSES
+}
+
 export function buildDesignerPreviewState(
   baseState: Pick<DisplayState, 'layout' | 'mode' | 'verses'>,
   theme: ThemeConfig,
+  options?: { alternateSample?: boolean },
 ): DisplayState {
   const layout = baseState.layout === 'dual' ? 'dual' : 'single'
   const hasLiveContent = baseState.mode === 'verse' && baseState.verses.length > 0
   const verses = hasLiveContent
     ? baseState.verses
-    : layout === 'dual'
-      ? DESIGNER_SAMPLE_VERSES_DUAL
-      : DESIGNER_SAMPLE_VERSES
+    : pickDesignerPreviewVerses(Boolean(options?.alternateSample), layout)
 
   return {
     mode: 'verse',

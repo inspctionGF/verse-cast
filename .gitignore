@@ -18,6 +18,7 @@ data/bible.sqlite
 data/bible.sqlite-journal
 data/cache/
 data/settings.json
+data/agendas/
 data/assets/
 apps/desktop/.pack/
 apps/desktop/release/

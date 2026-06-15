@@ -12,6 +12,7 @@ export interface VerseCrossfadeState {
   active: VerseSnapshot
   incoming: VerseSnapshot | null
   incomingOpacity: number
+  isTransitioning: boolean
 }
 
 function buildSnapshot(state: DisplayState, verseKey: string): VerseSnapshot {
@@ -20,6 +21,28 @@ function buildSnapshot(state: DisplayState, verseKey: string): VerseSnapshot {
     verses: state.verses,
     layout: state.layout,
   }
+}
+
+function commitSnapshot(
+  nextSnapshot: VerseSnapshot,
+  verseKey: string,
+  refs: {
+    activeKeyRef: { current: string }
+    incomingKeyRef: { current: string | null }
+    comingFromHiddenRef: { current: boolean }
+  },
+  setters: {
+    setActive: (snapshot: VerseSnapshot) => void
+    setIncoming: (snapshot: VerseSnapshot | null) => void
+    setIncomingOpacity: (opacity: number) => void
+  },
+) {
+  setters.setActive(nextSnapshot)
+  setters.setIncoming(null)
+  setters.setIncomingOpacity(0)
+  refs.incomingKeyRef.current = null
+  refs.activeKeyRef.current = verseKey
+  refs.comingFromHiddenRef.current = false
 }
 
 export function useVerseCrossfade(
@@ -43,6 +66,7 @@ export function useVerseCrossfade(
 
   useEffect(() => {
     const nextSnapshot = buildSnapshot(stateRef.current, verseKey)
+    const duration = Math.max(0, transitionMs)
 
     if (cleanupTimerRef.current !== null) {
       window.clearTimeout(cleanupTimerRef.current)
@@ -73,12 +97,22 @@ export function useVerseCrossfade(
     }
 
     if (comingFromHiddenRef.current) {
-      setActive(nextSnapshot)
-      setIncoming(null)
-      setIncomingOpacity(0)
-      incomingKeyRef.current = null
-      activeKeyRef.current = verseKey
-      comingFromHiddenRef.current = false
+      commitSnapshot(
+        nextSnapshot,
+        verseKey,
+        { activeKeyRef, incomingKeyRef, comingFromHiddenRef },
+        { setActive, setIncoming, setIncomingOpacity },
+      )
+      return
+    }
+
+    if (duration <= 0) {
+      commitSnapshot(
+        nextSnapshot,
+        verseKey,
+        { activeKeyRef, incomingKeyRef, comingFromHiddenRef },
+        { setActive, setIncoming, setIncomingOpacity },
+      )
       return
     }
 
@@ -94,13 +128,14 @@ export function useVerseCrossfade(
     })
 
     cleanupTimerRef.current = window.setTimeout(() => {
-      setActive(nextSnapshot)
-      activeKeyRef.current = verseKey
-      incomingKeyRef.current = null
-      setIncoming(null)
-      setIncomingOpacity(0)
+      commitSnapshot(
+        nextSnapshot,
+        verseKey,
+        { activeKeyRef, incomingKeyRef, comingFromHiddenRef },
+        { setActive, setIncoming, setIncomingOpacity },
+      )
       cleanupTimerRef.current = null
-    }, transitionMs)
+    }, duration)
 
     return () => {
       if (rafRef.current !== null) {
@@ -119,5 +154,6 @@ export function useVerseCrossfade(
     active,
     incoming,
     incomingOpacity,
+    isTransitioning: incoming !== null,
   }
 }

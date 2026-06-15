@@ -17,6 +17,7 @@ export function mergeDesignerPreviewTheme(
       ...editorTheme,
       referenceBox: editorTheme.referenceBox ?? base.referenceBox,
       verseBodyBox: editorTheme.verseBodyBox ?? base.verseBodyBox,
+      verseContainer: editorTheme.verseContainer ?? base.verseContainer,
       backgroundVariants: editorTheme.backgroundVariants ?? base.backgroundVariants,
       activeBackgroundVariantId:
         editorTheme.activeBackgroundVariantId ?? base.activeBackgroundVariantId,

@@ -1,10 +1,11 @@
 import type { QueuedVerse, HistoryEntry } from '@verse-cast/shared'
 import {
-  isVerseInQueueOrHistory,
+  isVerseInQueue,
   referencesMatch,
   verseToQueueItem,
   versesToHistory,
 } from '@verse-cast/shared'
+import type { AgendaVerseItem } from '@verse-cast/shared'
 import type { VersePayload } from '@verse-cast/shared'
 
 const MAX_QUEUE = 20
@@ -28,7 +29,7 @@ export class SessionManager {
     dual: boolean,
     secondaryTranslation?: string,
   ): QueuedVerse[] | null {
-    if (isVerseInQueueOrHistory(reference, this.queue, this.history)) {
+    if (isVerseInQueue(reference, this.queue)) {
       return null
     }
     if (this.queue.length >= MAX_QUEUE) {
@@ -59,6 +60,21 @@ export class SessionManager {
 
   shiftQueue(): QueuedVerse | null {
     return this.queue.shift() ?? null
+  }
+
+  replaceQueueFromAgenda(items: AgendaVerseItem[]): { queue: QueuedVerse[]; truncated: number } {
+    this.queue = []
+    const limit = MAX_QUEUE
+    const accepted = items.slice(0, limit)
+    for (const item of accepted) {
+      this.queue.push(
+        verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation),
+      )
+    }
+    return {
+      queue: this.getQueue(),
+      truncated: Math.max(0, items.length - limit),
+    }
   }
 
   recordHistory(verses: VersePayload[], reference: string, translation: string): HistoryEntry[] {

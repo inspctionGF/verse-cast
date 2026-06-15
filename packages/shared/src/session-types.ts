@@ -87,13 +87,19 @@ export function referencesMatch(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
 
+export function isVerseInQueue(reference: string, queue: QueuedVerse[]): boolean {
+  return queue.some((item) => referencesMatch(item.reference, reference))
+}
+
+export function isVerseInHistory(reference: string, history: HistoryEntry[]): boolean {
+  return history.some((entry) => referencesMatch(entry.reference, reference))
+}
+
+/** @deprecated Préférez isVerseInQueue ou isVerseInHistory selon le contexte. */
 export function isVerseInQueueOrHistory(
   reference: string,
   queue: QueuedVerse[],
   history: HistoryEntry[],
 ): boolean {
-  return (
-    queue.some((item) => referencesMatch(item.reference, reference)) ||
-    history.some((entry) => referencesMatch(entry.reference, reference))
-  )
+  return isVerseInQueue(reference, queue) || isVerseInHistory(reference, history)
 }

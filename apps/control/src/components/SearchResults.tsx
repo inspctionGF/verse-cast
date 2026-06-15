@@ -54,8 +54,8 @@ export function SearchResults({
     <>
       <p className="vc-search-results-hint">
         {liveOutputEnabled
-          ? 'Live actif — un clic diffuse à l\'antenne · Q pour ajouter à la file'
-          : 'Prévisualisation seule — activez Live pour diffuser · Q pour la file'}
+          ? 'Live actif — clic gauche : diffuser · clic droit ou + : file d\'attente'
+          : 'Prévisualisation seule — clic gauche : aperçu · clic droit ou + : file d\'attente'}
       </p>
       <ul className="vc-search-results-list">
         {results.map((result, index) => {
@@ -69,6 +69,10 @@ export function SearchResults({
                 className={`vc-search-result-row${
                   isSelected ? ' vc-search-result-row-selected' : ''
                 }${isPending ? ' vc-search-result-row-pending' : ''}`}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  onQueue(result)
+                }}
               >
                 <button
                   type="button"
@@ -132,7 +136,10 @@ function SearchResultQueueButton({
         className={`vc-btn vc-btn-ghost vc-btn-icon vc-search-result-action vc-queue-add-btn ${queueShakeClass}`.trim()}
         disabled={busy}
         aria-label={`Ajouter ${reference} à la file`}
-        onClick={onQueue}
+        onClick={(event) => {
+          event.stopPropagation()
+          onQueue()
+        }}
       >
         <ListPlus className="h-3.5 w-3.5" strokeWidth={2} />
       </button>

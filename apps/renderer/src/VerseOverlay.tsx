@@ -18,14 +18,19 @@ import {
   resolveTextShadow,
   resolveThemeForRender,
   resolveVerseBlockLayout,
-  resolveVerseInitialTransform,
+  resolveVerseLayerMotion,
   resolveVerseTransition,
   resolveVerseTypography,
-  resolveVerseVisibleTransform,
   resolveVerseContentBoxStyle,
   resolveVerseContentBoxPanelStyle,
+  resolveVerseContainerPanelStyle,
+  resolveVerseContainerInlineStyle,
+  getVerseContainerContents,
   verseContentBoxClassName,
+  verseContainerClassName,
   usesVerseContentBoxLayout,
+  usesVerseContainerFreeLayout,
+  isVerseContainerEnabled,
   type ContentPane,
   type VersePaneContext,
   type VerseContentBoxKind,
@@ -46,6 +51,8 @@ interface LegacyVerseTextLayerProps {
   layout: ReturnType<typeof resolveVerseBlockLayout>
   opacity: number
   animateIn: boolean
+  transitioning: boolean
+  stackIndex: number
 }
 
 function wrapVerseContentBox(
@@ -54,6 +61,9 @@ function wrapVerseContentBox(
   compact: boolean,
   children: ReactNode,
 ) {
+  if (kind === 'verse-body' && isVerseContainerEnabled(theme)) {
+    return children
+  }
   const box = kind === 'reference' ? theme.referenceBox : theme.verseBodyBox
   const boxStyle = resolveVerseContentBoxStyle(box, compact, kind)
   if (!boxStyle) return children
@@ -64,12 +74,214 @@ function wrapVerseContentBox(
   )
 }
 
+interface VerseContentPartsProps {
+  snapshot: VerseSnapshot
+  theme: ThemeConfig
+  compact: boolean
+  container?: ThemeConfig['verseContainer']
+}
+
+function VerseContentParts({ snapshot, theme, compact, container }: VerseContentPartsProps) {
+  const isDual = snapshot.layout === 'dual' && snapshot.verses.length >= 2
+  const typography = resolveVerseTypography(theme, { compact, dual: isDual })
+  const textShadow = resolveTextShadow(theme)
+  const textAlign = theme.textAlign ?? 'left'
+  const letterSpacing =
+    theme.letterSpacing !== undefined && theme.letterSpacing !== null
+      ? `${theme.letterSpacing}em`
+      : undefined
+  const referenceLetterSpacing = letterSpacing ?? '0.04em'
+  const referenceFontWeight = Math.min(800, theme.fontWeight + 100)
+  const contents = getVerseContainerContents(container)
+  const includeReference = !container?.enabled || contents.includes('reference')
+  const includeBody = !container?.enabled || contents.includes('verse-body')
+  const includeBadge = Boolean(container?.enabled && contents.includes('translation-badge'))
+  const primaryReference = snapshot.verses[0]?.reference ?? ''
+  const alignSelf =
+    textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start'
+
+  return (
+    <>
+      {includeReference && primaryReference ? (
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            justifyContent: alignSelf,
+          }}
+        >
+          {wrapVerseContentBox(
+            theme,
+            'reference',
+            compact,
+            <p
+              style={{
+                color: theme.referenceColor,
+                fontSize: typography.referenceFontSize,
+                fontWeight: referenceFontWeight,
+                letterSpacing: referenceLetterSpacing,
+                margin: 0,
+                textShadow,
+                textAlign,
+                width: 'auto',
+                maxWidth: '100%',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {primaryReference}
+            </p>,
+          )}
+        </div>
+      ) : null}
+
+      {includeBody ? (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: isDual ? (compact ? 10 : 28) : 0,
+            width: '100%',
+            maxWidth: '100%',
+          }}
+        >
+          {snapshot.verses.map((verse, index) => (
+            <p
+              key={`${snapshot.key}-body-${verse.translationCode}-${index}`}
+              style={{
+                fontSize: typography.verseFontSize,
+                fontWeight: theme.fontWeight,
+                lineHeight: theme.lineHeight,
+                textShadow,
+                letterSpacing,
+                margin: 0,
+                textAlign,
+                width: 'auto',
+                maxWidth: '100%',
+                paddingBottom: isDual && index === 0 ? (compact ? 8 : 16) : 0,
+                borderBottom:
+                  isDual && index === 0 ? '1px solid rgba(255,255,255,0.12)' : undefined,
+              }}
+            >
+              {normalizeVerseText(verse.text)}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
+      {includeBadge && snapshot.verses.length > 0 ? (
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <span
+            style={{
+              fontSize: typography.badgeFontSize,
+              letterSpacing: '0.14em',
+              fontWeight: 700,
+              opacity: 0.7,
+              textTransform: 'uppercase',
+              textShadow,
+            }}
+          >
+            {snapshot.verses.map((verse) => verse.translationCode).join(' · ')}
+          </span>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+function resolveTransitionShellStyle(
+  theme: ThemeConfig,
+  opacity: number,
+  animateIn: boolean,
+  transitioning: boolean,
+  stackIndex: number,
+  extra?: CSSProperties,
+): CSSProperties {
+  const motion = resolveVerseLayerMotion(theme, opacity, { incoming: animateIn, transitioning })
+  return {
+    position: 'absolute',
+    inset: 0,
+    pointerEvents: 'none',
+    zIndex: stackIndex,
+    opacity: motion.opacity,
+    transform: motion.transform,
+    transition: motion.transition,
+    ...extra,
+  }
+}
+
+function VerseContainerFreeLayoutLayer({
+  snapshot,
+  theme,
+  compact,
+  opacity,
+  animateIn,
+  transitioning,
+  stackIndex,
+}: LegacyVerseTextLayerProps) {
+  const textAlign = theme.textAlign ?? 'left'
+  const containerStyle = resolveVerseContainerPanelStyle(theme.verseContainer, compact, textAlign)
+
+  return (
+    <div
+      style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex)}
+    >
+      <div className={verseContainerClassName()} style={containerStyle as CSSProperties}>
+        <VerseContentParts snapshot={snapshot} theme={theme} compact={compact} container={theme.verseContainer} />
+      </div>
+    </div>
+  )
+}
+
+function VerseContainerPlacementLayer({
+  snapshot,
+  theme,
+  compact,
+  layout,
+  opacity,
+  animateIn,
+  transitioning,
+  stackIndex,
+}: LegacyVerseTextLayerProps) {
+  const isDual = snapshot.layout === 'dual' && snapshot.verses.length >= 2
+  const containerStyle = resolveVerseContainerInlineStyle(theme.verseContainer, compact)
+
+  return (
+    <div
+      style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex, {
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: layout.justifyContent,
+        alignItems: layout.alignItems,
+        gap: isDual ? (compact ? 12 : 40) : 0,
+      })}
+    >
+      <div
+        className={verseContainerClassName()}
+        style={{
+          ...(containerStyle as CSSProperties),
+          maxWidth: `${layout.maxWidthPercent}%`,
+        }}
+      >
+        <VerseContentParts snapshot={snapshot} theme={theme} compact={compact} container={theme.verseContainer} />
+      </div>
+    </div>
+  )
+}
+
 function VerseBoxLayoutLayer({
   snapshot,
   theme,
   compact,
   opacity,
   animateIn,
+  transitioning,
+  stackIndex,
 }: LegacyVerseTextLayerProps) {
   const isDual = snapshot.layout === 'dual' && snapshot.verses.length >= 2
   const typography = resolveVerseTypography(theme, { compact, dual: isDual })
@@ -81,10 +293,6 @@ function VerseBoxLayoutLayer({
       : undefined
   const referenceLetterSpacing = letterSpacing ?? '0.04em'
   const referenceFontWeight = Math.min(800, theme.fontWeight + 100)
-  const entering = animateIn && opacity < 1
-  const transform = entering
-    ? resolveVerseInitialTransform(theme)
-    : resolveVerseVisibleTransform()
   const refPanelStyle = resolveVerseContentBoxPanelStyle(
     theme.referenceBox,
     compact,
@@ -100,16 +308,7 @@ function VerseBoxLayoutLayer({
   const primaryReference = snapshot.verses[0]?.reference ?? ''
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        opacity,
-        transform,
-        transition: animateIn ? resolveVerseTransition(theme) : undefined,
-        pointerEvents: 'none',
-      }}
-    >
+    <div style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex)}>
       {primaryReference ? (
         <div className={verseContentBoxClassName('reference')} style={refPanelStyle as CSSProperties}>
           <p
@@ -175,6 +374,8 @@ function LegacyVerseTextLayer({
   layout,
   opacity,
   animateIn,
+  transitioning,
+  stackIndex,
 }: LegacyVerseTextLayerProps) {
   const isDual = snapshot.layout === 'dual' && snapshot.verses.length >= 2
   const typography = resolveVerseTypography(theme, { compact, dual: isDual })
@@ -185,26 +386,16 @@ function LegacyVerseTextLayer({
       : undefined
   const referenceLetterSpacing = letterSpacing ?? '0.04em'
   const referenceFontWeight = Math.min(800, theme.fontWeight + 100)
-  const entering = animateIn && opacity < 1
-  const transform = entering
-    ? resolveVerseInitialTransform(theme)
-    : resolveVerseVisibleTransform()
 
   return (
     <div
-      style={{
-        position: 'absolute',
-        inset: 0,
+      style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex, {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: layout.justifyContent,
         alignItems: layout.alignItems,
         gap: isDual ? (compact ? 12 : 40) : 0,
-        opacity,
-        transform,
-        transition: animateIn ? resolveVerseTransition(theme) : undefined,
-        pointerEvents: 'none',
-      }}
+      })}
     >
       {snapshot.verses.map((verse, index) => (
         <div
@@ -278,10 +469,21 @@ interface PaneLayerProps {
   compact: boolean
   opacity: number
   animateIn: boolean
+  transitioning: boolean
+  stackIndex: number
   overlayPanes: ContentPane[]
 }
 
-function PaneLayer({ snapshot, theme, compact, opacity, animateIn, overlayPanes }: PaneLayerProps) {
+function PaneLayer({
+  snapshot,
+  theme,
+  compact,
+  opacity,
+  animateIn,
+  transitioning,
+  stackIndex,
+  overlayPanes,
+}: PaneLayerProps) {
   const isDual = snapshot.layout === 'dual' && snapshot.verses.length >= 2
   const context: VersePaneContext = {
     verses: snapshot.verses,
@@ -289,23 +491,10 @@ function PaneLayer({ snapshot, theme, compact, opacity, animateIn, overlayPanes 
     isDual,
     compact,
   }
-  const entering = animateIn && opacity < 1
-  const transform = entering
-    ? resolveVerseInitialTransform(theme)
-    : resolveVerseVisibleTransform()
   const panes = resolveSortedContentPanes(overlayPanes)
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        opacity,
-        transform,
-        transition: animateIn ? resolveVerseTransition(theme) : undefined,
-        pointerEvents: 'none',
-      }}
-    >
+    <div style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex)}>
       {panes.flatMap((pane) =>
         resolvePaneRenderItems(pane, theme, context).map((item) => {
           const { content } = item
@@ -364,8 +553,14 @@ function PaneLayer({ snapshot, theme, compact, opacity, animateIn, overlayPanes 
 function renderTextLayer(
   props: LegacyVerseTextLayerProps & { normalized: ThemeConfig },
 ) {
+  if (usesVerseContainerFreeLayout(props.normalized)) {
+    return <VerseContainerFreeLayoutLayer {...props} theme={props.normalized} />
+  }
   if (usesVerseContentBoxLayout(props.normalized)) {
     return <VerseBoxLayoutLayer {...props} theme={props.normalized} />
+  }
+  if (isVerseContainerEnabled(props.normalized)) {
+    return <VerseContainerPlacementLayer {...props} theme={props.normalized} />
   }
   return <LegacyVerseTextLayer {...props} />
 }
@@ -377,14 +572,22 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
   useThemeWebFont(normalized)
   const overlayPanes = getOverlayContentPanes(normalized.contentPanes)
   const useOverlayPanes = overlayPanes.length > 0
-  const useBoxLayout = usesVerseContentBoxLayout(normalized)
+  const useBoxLayout =
+    usesVerseContentBoxLayout(normalized) || usesVerseContainerFreeLayout(normalized)
+  const containerIncludesBadge =
+    isVerseContainerEnabled(normalized) &&
+    getVerseContainerContents(normalized.verseContainer).includes('translation-badge')
   const activeVariant = getActiveBackgroundVariant(normalized)
   const variantClass = backgroundVariantCssClass(activeVariant.id)
   const customStyles = buildOverlayCustomStyles(normalized)
 
   const isBlack = state.mode === 'black'
   const isEmpty = state.mode === 'empty' || state.verses.length === 0
-  const { hidden, active, incoming, incomingOpacity } = useVerseCrossfade(state, theme.transitionMs)
+  const { hidden, active, incoming, incomingOpacity, isTransitioning } = useVerseCrossfade(
+    state,
+    theme.transitionMs,
+  )
+  const activeOpacity = incoming ? 1 - incomingOpacity : 1
   const layout = resolveVerseBlockLayout(theme, compact)
   const badgeSnapshot = incoming ?? active
   const textAlign = theme.textAlign ?? 'center'
@@ -476,8 +679,10 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
                   normalized,
                   compact,
                   layout,
-                  opacity: 1,
+                  opacity: activeOpacity,
                   animateIn: false,
+                  transitioning: isTransitioning,
+                  stackIndex: 1,
                 })}
                 {incoming
                   ? renderTextLayer({
@@ -488,6 +693,8 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
                       layout,
                       opacity: incomingOpacity,
                       animateIn: true,
+                      transitioning: isTransitioning,
+                      stackIndex: 2,
                     })
                   : null}
               </>
@@ -513,8 +720,10 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
                 normalized,
                 compact,
                 layout,
-                opacity: 1,
+                opacity: activeOpacity,
                 animateIn: false,
+                transitioning: isTransitioning,
+                stackIndex: 1,
               })}
               {incoming
                 ? renderTextLayer({
@@ -525,6 +734,8 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
                     layout,
                     opacity: incomingOpacity,
                     animateIn: true,
+                    transitioning: isTransitioning,
+                    stackIndex: 2,
                   })
                 : null}
             </>
@@ -538,8 +749,10 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
             snapshot={active}
             theme={theme}
             compact={compact}
-            opacity={1}
+            opacity={activeOpacity}
             animateIn={false}
+            transitioning={isTransitioning}
+            stackIndex={1}
             overlayPanes={overlayPanes}
           />
           {incoming ? (
@@ -549,13 +762,19 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
               compact={compact}
               opacity={incomingOpacity}
               animateIn
+              transitioning={isTransitioning}
+              stackIndex={2}
               overlayPanes={overlayPanes}
             />
           ) : null}
         </>
       )}
 
-      {!hasOverlayTranslationBadge && !hidden && showBadge && badgeSnapshot.verses.length > 0 && (
+      {!hasOverlayTranslationBadge &&
+        !containerIncludesBadge &&
+        !hidden &&
+        showBadge &&
+        badgeSnapshot.verses.length > 0 && (
         <div
           style={{
             position: 'absolute',
@@ -565,6 +784,12 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
             letterSpacing: '0.14em',
             fontWeight: 700,
             opacity: (incoming ? incomingOpacity : 1) * 0.7,
+            transform: isTransitioning
+              ? resolveVerseLayerMotion(theme, incoming ? incomingOpacity : 1, {
+                  incoming: Boolean(incoming),
+                  transitioning: isTransitioning,
+                }).transform
+              : undefined,
             textTransform: 'uppercase',
             textShadow,
             transition: resolveVerseTransition(theme),

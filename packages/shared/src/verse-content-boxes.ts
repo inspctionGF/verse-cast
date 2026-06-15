@@ -1,4 +1,10 @@
-import type { ContentPaneLayout, ThemeConfig, VerseContentBoxStyle } from './types.js'
+import type {
+  ContentPaneLayout,
+  ThemeConfig,
+  VerseContainerContent,
+  VerseContainerStyle,
+  VerseContentBoxStyle,
+} from './types.js'
 import type { OverlayStyle } from './content-panes.js'
 
 export type VerseContentBoxKind = 'reference' | 'verse-body'
@@ -263,5 +269,124 @@ export function createDefaultVerseContentBoxes(): {
       enabled: true,
       layout: { ...DEFAULT_VERSE_BODY_BOX_LAYOUT },
     },
+  }
+}
+
+export const DEFAULT_VERSE_CONTAINER_LAYOUT: ContentPaneLayout = {
+  top: 58,
+  left: 6,
+  width: 88,
+  height: 0,
+  zIndex: 3,
+}
+
+export const DEFAULT_VERSE_CONTAINER: VerseContainerStyle = {
+  enabled: false,
+  backgroundColor: '#000000',
+  backgroundOpacity: 0.65,
+  borderColor: 'rgba(255,255,255,0.12)',
+  borderWidth: 0,
+  borderRadius: 8,
+  paddingX: 32,
+  paddingY: 24,
+  backdropBlur: 8,
+  gap: 12,
+  contents: ['reference', 'verse-body'],
+}
+
+export function getVerseContainerContents(
+  container: VerseContainerStyle | undefined,
+): VerseContainerContent[] {
+  if (container?.contents?.length) return container.contents
+  return ['reference', 'verse-body']
+}
+
+export function isVerseContainerEnabled(theme: ThemeConfig): boolean {
+  return Boolean(theme.verseContainer?.enabled)
+}
+
+export function usesVerseContainerFreeLayout(theme: ThemeConfig): boolean {
+  return Boolean(theme.verseContainer?.enabled && theme.verseContainer.layout)
+}
+
+export function verseContainerClassName(): string {
+  return 'vc-verse-container'
+}
+
+export function resolveVerseContainerPanelStyle(
+  container: VerseContainerStyle | undefined,
+  compact: boolean,
+  textAlign: ThemeConfig['textAlign'] = 'left',
+): OverlayStyle {
+  const layout = container?.layout ?? DEFAULT_VERSE_CONTAINER_LAYOUT
+  const scale = compact ? 0.5 : 1
+  const gap = (container?.gap ?? DEFAULT_VERSE_CONTAINER.gap ?? 12) * scale
+
+  const position: OverlayStyle = {
+    position: 'absolute',
+    top: `${layout.top}%`,
+    left: `${layout.left}%`,
+    zIndex: layout.zIndex ?? 3,
+    boxSizing: 'border-box',
+    display: 'inline-flex',
+    flexDirection: 'column',
+    justifyContent: 'flex-start',
+    alignItems:
+      textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start',
+    pointerEvents: 'none',
+    overflow: 'visible',
+    width: 'fit-content',
+    maxWidth: `${layout.width || 88}%`,
+    height: 'auto',
+    gap: `${gap}px`,
+  }
+
+  if (layout.height > 0) {
+    position.maxHeight = `${layout.height}%`
+    position.overflow = 'auto'
+  }
+
+  if (!container?.enabled) return position
+
+  const chrome = resolveBoxChromeStyle(
+    { ...DEFAULT_VERSE_CONTAINER, ...container },
+    compact,
+    'verse-body',
+  )
+
+  return {
+    ...position,
+    ...chrome,
+    width: 'fit-content',
+    maxWidth: `${layout.width || 88}%`,
+    height: 'auto',
+    display: 'inline-flex',
+    flexDirection: 'column',
+    gap: `${gap}px`,
+  }
+}
+
+/** Style inline du conteneur (sans placement absolu, suit la position du verset). */
+export function resolveVerseContainerInlineStyle(
+  container: VerseContainerStyle | undefined,
+  compact: boolean,
+): OverlayStyle | null {
+  if (!container?.enabled) return null
+  const scale = compact ? 0.5 : 1
+  const gap = (container.gap ?? DEFAULT_VERSE_CONTAINER.gap ?? 12) * scale
+  const chrome = resolveBoxChromeStyle(
+    { ...DEFAULT_VERSE_CONTAINER, ...container },
+    compact,
+    'verse-body',
+  )
+  return {
+    ...chrome,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: `${gap}px`,
+    width: '100%',
+    maxWidth: '100%',
+    height: 'auto',
+    boxSizing: 'border-box',
   }
 }

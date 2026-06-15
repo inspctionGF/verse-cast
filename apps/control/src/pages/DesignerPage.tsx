@@ -31,6 +31,7 @@ export function DesignerPage() {
   const [activeThemeId, setActiveThemeId] = useState('default')
   const [themeDraft, setThemeDraft] = useState<ThemeDraft | null>(null)
   const [editorTheme, setEditorTheme] = useState<ThemeConfig | null>(null)
+  const [transitionPreviewAlternate, setTransitionPreviewAlternate] = useState(false)
 
   const stageParam = searchParams.get('stage')
 
@@ -57,6 +58,7 @@ export function DesignerPage() {
     stages,
     previewStageId,
     editorTheme,
+    transitionPreviewAlternate,
   })
 
   async function reloadThemes() {
@@ -147,6 +149,7 @@ export function DesignerPage() {
               await refreshStages()
             }}
             onDraftChange={setEditorTheme}
+            onPreviewTransition={() => setTransitionPreviewAlternate((value) => !value)}
           />
         </DesignerThemeProvider>
       </main>

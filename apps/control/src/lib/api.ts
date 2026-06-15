@@ -6,6 +6,9 @@ import type {
   AppPreferences,
   QueuedVerse,
   SearchResult,
+  ServiceAgenda,
+  ServiceAgendaSummary,
+  AgendaVerseItem,
   StageConfig,
   StageDisplayState,
   StageRegistry,
@@ -404,4 +407,68 @@ export function updatePreferences(
 
 export function getWsUrl(): string {
   return verseCastWsUrl()
+}
+
+export function fetchAgendas(): Promise<{ agendas: ServiceAgendaSummary[] }> {
+  return requestJson('/api/agendas')
+}
+
+export function fetchAgenda(id: string): Promise<{ agenda: ServiceAgenda }> {
+  return requestJson(`/api/agendas/${encodeURIComponent(id)}`)
+}
+
+export function saveAgenda(
+  name: string,
+  items: AgendaVerseItem[],
+  description?: string,
+): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
+  return requestJson('/api/agendas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, items, description }),
+  })
+}
+
+export function updateAgenda(
+  id: string,
+  patch: { name?: string; description?: string; items?: AgendaVerseItem[] },
+): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
+  return requestJson(`/api/agendas/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  })
+}
+
+export function deleteAgenda(id: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/agendas/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export function importAgendaFile(
+  payload: unknown,
+): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
+  return requestJson('/api/agendas/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function loadAgendaIntoQueue(id: string): Promise<{
+  ok: boolean
+  queue: QueuedVerse[]
+  truncated?: number
+  message?: string
+}> {
+  return requestJson(`/api/agendas/${encodeURIComponent(id)}/load`, { method: 'POST' })
+}
+
+export function downloadAgendaFile(agenda: ServiceAgenda, filename?: string): void {
+  const blob = new Blob([JSON.stringify(agenda, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename ?? `${agenda.name.replace(/[^\w\-]+/g, '_')}.versecast-agenda.json`
+  anchor.click()
+  URL.revokeObjectURL(url)
 }

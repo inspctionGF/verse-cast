@@ -55,6 +55,15 @@ export interface VerseContentBoxStyle {
   layout?: ContentPaneLayout
 }
 
+export type VerseContainerContent = 'reference' | 'verse-body' | 'translation-badge'
+
+export interface VerseContainerStyle extends VerseContentBoxStyle {
+  /** Éléments inclus dans le conteneur (défaut : référence + corps du verset). */
+  contents?: VerseContainerContent[]
+  /** Espacement vertical entre les éléments internes (px). */
+  gap?: number
+}
+
 export interface ContentPane {
   id: string
   name: string
@@ -125,6 +134,7 @@ export interface ThemeConfig {
   customCss?: string
   referenceBox?: VerseContentBoxStyle
   verseBodyBox?: VerseContentBoxStyle
+  verseContainer?: VerseContainerStyle
 }
 
 export interface ThemeDraft {

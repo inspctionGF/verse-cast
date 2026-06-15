@@ -45,6 +45,16 @@ export function getAssetsPath(): string {
   return process.env.ASSETS_PATH ?? join(getMonorepoRoot(), 'data/assets')
 }
 
+export function getAgendasPath(): string {
+  if (process.env.AGENDAS_PATH) {
+    return process.env.AGENDAS_PATH
+  }
+  if (process.env.SETTINGS_PATH) {
+    return join(dirname(process.env.SETTINGS_PATH), 'agendas')
+  }
+  return join(getMonorepoRoot(), 'data/agendas')
+}
+
 export function getControlDistPath(): string {
   if (process.env.CONTROL_DIST) {
     return process.env.CONTROL_DIST

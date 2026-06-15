@@ -8,6 +8,7 @@ interface UseDesignerPreviewOptions {
   stages: StageConfig[]
   previewStageId?: string
   editorTheme?: ThemeConfig | null
+  transitionPreviewAlternate?: boolean
 }
 
 export function useDesignerPreview({
@@ -16,6 +17,7 @@ export function useDesignerPreview({
   stages,
   previewStageId,
   editorTheme = null,
+  transitionPreviewAlternate = false,
 }: UseDesignerPreviewOptions) {
   const activePreviewStageId = previewStageId ?? stages[0]?.id
   const activePreviewStage = stages.find((stage) => stage.id === activePreviewStageId)
@@ -24,8 +26,10 @@ export function useDesignerPreview({
 
   const previewState = useMemo(() => {
     const mergedTheme = mergeDesignerPreviewTheme(baseState.theme, editorTheme)
-    return buildDesignerPreviewState(baseState, mergedTheme)
-  }, [baseState, editorTheme])
+    return buildDesignerPreviewState(baseState, mergedTheme, {
+      alternateSample: transitionPreviewAlternate,
+    })
+  }, [baseState, editorTheme, transitionPreviewAlternate])
 
   const forceTransparent = Boolean(
     editorTheme?.outputTransparent ?? previewState.theme?.outputTransparent,

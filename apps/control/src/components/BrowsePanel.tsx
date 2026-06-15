@@ -5,10 +5,13 @@ import {
   BookOpen,
   Grid3x3,
   List,
+  ListPlus,
   Search,
 } from 'lucide-react'
 import type { BookTreeItem, VerseResult } from '@verse-cast/shared'
 import { CollapsiblePane } from './CollapsiblePane'
+import { Tooltip } from './Tooltip'
+import { useShakeClass } from '../hooks/useShakeClass'
 
 interface BrowsePanelProps {
   books: BookTreeItem[]
@@ -19,6 +22,9 @@ interface BrowsePanelProps {
   onSelectBook: (book: BookTreeItem) => void
   onSelectChapter: (chapter: number) => void
   onSelectVerse: (verse: VerseResult) => void
+  onQueueVerse: (verse: VerseResult) => void
+  busy?: boolean
+  queueDuplicateShake?: { source: string; token: number } | null
   onBack: () => void
   onNavigateBooks: () => void
   onNavigateBook: () => void
@@ -48,6 +54,46 @@ function isActiveVerse(verse: VerseResult, activeVerseRef: string | null): boole
   return verse.reference.toLowerCase() === activeVerseRef.toLowerCase()
 }
 
+function BrowseVerseQueueButton({
+  reference,
+  busy,
+  shakeToken,
+  onQueue,
+}: {
+  reference: string
+  busy: boolean
+  shakeToken?: number
+  onQueue: () => void
+}) {
+  const queueShakeClass = useShakeClass(shakeToken)
+
+  return (
+    <Tooltip label="Ajouter à la file">
+      <button
+        type="button"
+        className={`vc-btn vc-btn-ghost vc-btn-icon vc-nav-verse-queue-btn vc-queue-add-btn ${queueShakeClass}`.trim()}
+        disabled={busy}
+        aria-label={`Ajouter ${reference} à la file`}
+        onClick={(event) => {
+          event.stopPropagation()
+          onQueue()
+        }}
+      >
+        <ListPlus className="h-3 w-3" strokeWidth={2} />
+      </button>
+    </Tooltip>
+  )
+}
+
+function handleVerseQueueContextMenu(
+  event: React.MouseEvent,
+  onQueue: () => void,
+) {
+  event.preventDefault()
+  event.stopPropagation()
+  onQueue()
+}
+
 export function BrowsePanel({
   books,
   selectedBook,
@@ -57,6 +103,9 @@ export function BrowsePanel({
   onSelectBook,
   onSelectChapter,
   onSelectVerse,
+  onQueueVerse,
+  busy = false,
+  queueDuplicateShake = null,
   onBack,
   onNavigateBooks,
   onNavigateBook,
@@ -334,38 +383,81 @@ export function BrowsePanel({
               <p className="vc-nav-hint">Chargement des versets…</p>
             )}
 
+            {chapterVerses.length > 0 && (
+              <p className="vc-nav-hint vc-nav-verse-hint">
+                Clic gauche : prévisualiser · Clic droit ou + : ajouter à la file
+              </p>
+            )}
+
             {verseView === 'grid' ? (
               <div className={`vc-nav-grid vc-nav-grid-verses vc-nav-grid-${density}`}>
-                {chapterVerses.map((verse) => (
-                  <button
-                    key={verse.id}
-                    type="button"
-                    title={verse.text}
-                    onClick={() => onSelectVerse(verse)}
-                    className={`vc-nav-cell vc-nav-cell-num${
-                      isActiveVerse(verse, activeVerseRef) ? ' vc-nav-cell-active' : ''
-                    }`}
-                  >
-                    {verse.verse}
-                  </button>
-                ))}
+                {chapterVerses.map((verse) => {
+                  const active = isActiveVerse(verse, activeVerseRef)
+                  const queueShakeToken =
+                    queueDuplicateShake?.source === verse.reference
+                      ? queueDuplicateShake.token
+                      : undefined
+
+                  return (
+                    <div
+                      key={verse.id}
+                      className={`vc-nav-verse-cell${active ? ' vc-nav-verse-cell-active' : ''}`}
+                      onContextMenu={(event) =>
+                        handleVerseQueueContextMenu(event, () => onQueueVerse(verse))
+                      }
+                    >
+                      <button
+                        type="button"
+                        title={verse.text}
+                        onClick={() => onSelectVerse(verse)}
+                        className={`vc-nav-cell vc-nav-cell-num${active ? ' vc-nav-cell-active' : ''}`}
+                      >
+                        {verse.verse}
+                      </button>
+                      <BrowseVerseQueueButton
+                        reference={verse.reference}
+                        busy={busy}
+                        shakeToken={queueShakeToken}
+                        onQueue={() => onQueueVerse(verse)}
+                      />
+                    </div>
+                  )
+                })}
               </div>
             ) : (
               <ul className="vc-nav-verse-list">
-                {chapterVerses.map((verse) => (
-                  <li key={verse.id}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectVerse(verse)}
-                      className={`vc-nav-verse-row${
-                        isActiveVerse(verse, activeVerseRef) ? ' vc-nav-verse-row-active' : ''
-                      }`}
+                {chapterVerses.map((verse) => {
+                  const active = isActiveVerse(verse, activeVerseRef)
+                  const queueShakeToken =
+                    queueDuplicateShake?.source === verse.reference
+                      ? queueDuplicateShake.token
+                      : undefined
+
+                  return (
+                    <li
+                      key={verse.id}
+                      className={`vc-nav-verse-list-item${active ? ' vc-nav-verse-list-item-active' : ''}`}
+                      onContextMenu={(event) =>
+                        handleVerseQueueContextMenu(event, () => onQueueVerse(verse))
+                      }
                     >
-                      <span className="vc-nav-verse-num">{verse.verse}</span>
-                      <span className="vc-nav-verse-text">{verse.text}</span>
-                    </button>
-                  </li>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => onSelectVerse(verse)}
+                        className={`vc-nav-verse-row${active ? ' vc-nav-verse-row-active' : ''}`}
+                      >
+                        <span className="vc-nav-verse-num">{verse.verse}</span>
+                        <span className="vc-nav-verse-text">{verse.text}</span>
+                      </button>
+                      <BrowseVerseQueueButton
+                        reference={verse.reference}
+                        busy={busy}
+                        shakeToken={queueShakeToken}
+                        onQueue={() => onQueueVerse(verse)}
+                      />
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </div>

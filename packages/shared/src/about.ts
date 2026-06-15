@@ -14,7 +14,7 @@ export const VERSECAST_OVERVIEW =
 export const VERSECAST_KEY_FEATURES = [
   'Recherche full-text et navigation livre / chapitre / verset',
   'Traductions LSG, KJV et KWK (créole haïtien complet)',
-  'Mode bilingue, file d\'attente (20 versets) et historique (50)',
+  'Mode bilingue, file d\'attente (20 versets), agendas et historique (50)',
   'Thèmes visuels et éditeur personnalisé (fond, dégradé, filigrane)',
   'Panneau opérateur web, moniteur pasteur et sortie overlay OBS/NDI',
   'Application bureau Windows avec installateur NSIS',

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Languages, Radio, Search } from 'lucide-react'
-import type { BookTreeItem, DisplayState, HistoryEntry, QueuedVerse, SearchResult, ThemeDraft, ThemePreset, VerseResult } from '@verse-cast/shared'
-import { isVerseInQueueOrHistory, looksLikeReference, parseReference, VERSE_CAST_API_PORT } from '@verse-cast/shared'
+import type { BookTreeItem, DisplayState, HistoryEntry, QueuedVerse, SearchResult, ServiceAgenda, ServiceAgendaSummary, ThemeDraft, ThemePreset, VerseResult } from '@verse-cast/shared'
+import { isVerseInQueue, looksLikeReference, parseReference, queueToAgendaItems, VERSE_CAST_API_PORT } from '@verse-cast/shared'
 import { ActionBar } from '../components/ActionBar'
+import { AgendaPanel } from '../components/AgendaPanel'
 import { BrowsePanel } from '../components/BrowsePanel'
 import { CollapsiblePane } from '../components/CollapsiblePane'
 import { Combobox } from '../components/Combobox'
@@ -24,6 +25,7 @@ import { SearchResults } from '../components/SearchResults'
 import { ThemeSwitcher } from '../components/ThemeSwitcher'
 import { StagesPanel } from '../components/StagesPanel'
 import { StageProjectionModal } from '../components/StageProjectionModal'
+import { Toast } from '../components/Toast'
 import { useLiveOutputGate } from '../hooks/useLiveOutputGate'
 import { useDesktopDisplays } from '../hooks/useDesktopDisplays'
 import { useDisplayState } from '../hooks/useDisplayState'
@@ -39,8 +41,12 @@ import {
 import {
   addToQueue,
   clearQueue,
+  deleteAgenda,
   displayNextInQueue,
   displayReference,
+  downloadAgendaFile,
+  fetchAgenda,
+  fetchAgendas,
   fetchBooks,
   fetchChapter,
   fetchHistory,
@@ -48,13 +54,17 @@ import {
   fetchThemes,
   fetchTranslations,
   flipDisplay,
+  importAgendaFile,
+  loadAgendaIntoQueue,
   removeFromQueue,
   reorderQueue,
   resetDisplay,
+  saveAgenda,
   searchVerses,
   searchVersesAll,
   setActiveTheme,
   setBlackMode,
+  updateAgenda,
 } from '../lib/api'
 
 function displayOptions(dual: boolean, secondaryTranslation: string) {
@@ -121,6 +131,21 @@ export function ControlPage() {
     source: 'toolbar' | 'pending' | string
     token: number
   } | null>(null)
+  const [agendas, setAgendas] = useState<ServiceAgendaSummary[]>([])
+  const [selectedAgenda, setSelectedAgenda] = useState<ServiceAgenda | null>(null)
+  const [agendaToast, setAgendaToast] = useState<{ message: string; tone: 'success' | 'error' | 'info' } | null>(
+    null,
+  )
+
+  async function reloadAgendas() {
+    const data = await fetchAgendas()
+    setAgendas(data.agendas)
+  }
+
+  function showAgendaToast(message: string, tone: 'success' | 'error' | 'info' = 'info') {
+    setAgendaToast({ message, tone })
+    window.setTimeout(() => setAgendaToast(null), 4000)
+  }
 
   async function reloadThemes() {
     const data = await fetchThemes()
@@ -143,6 +168,7 @@ export function ControlPage() {
     reloadThemes().catch(console.error)
     fetchQueue().then((data) => setQueue(data.queue)).catch(console.error)
     fetchHistory().then((data) => setHistory(data.history)).catch(console.error)
+    reloadAgendas().catch(console.error)
   }, [setQueue, setHistory])
 
   useEffect(() => {
@@ -314,14 +340,12 @@ export function ControlPage() {
       reference: string,
       translationCode: string,
       source: 'toolbar' | 'pending' | string,
-      verse?: SearchResult | VerseResult,
     ) => {
-      if (isVerseInQueueOrHistory(reference, queue, history)) {
+      if (isVerseInQueue(reference, queue)) {
         setQueueDuplicateShake({ source, token: Date.now() })
         return
       }
 
-      if (verse) setSelectedVerse(verse)
       setBusy(true)
       try {
         const data = await addToQueue(
@@ -332,7 +356,7 @@ export function ControlPage() {
         )
         setQueue(data.queue)
       } catch (error) {
-        if (error instanceof Error && error.message.includes('historique')) {
+        if (error instanceof Error && error.message.includes('déjà dans la file')) {
           setQueueDuplicateShake({ source, token: Date.now() })
           return
         }
@@ -341,13 +365,13 @@ export function ControlPage() {
         setBusy(false)
       }
     },
-    [dualMode, secondaryTranslation, setQueue, queue, history],
+    [dualMode, secondaryTranslation, setQueue, queue],
   )
 
   const handleQueueForVerse = useCallback(
     async (verse: SearchResult | VerseResult) => {
       const code = verseTranslationCode(verse, translation)
-      await attemptAddVerseToQueue(verse.reference, code, verse.reference, verse)
+      await attemptAddVerseToQueue(verse.reference, code, verse.reference)
     },
     [translation, attemptAddVerseToQueue],
   )
@@ -362,7 +386,8 @@ export function ControlPage() {
   const handleAddToQueue = useCallback(
     async (source: 'toolbar' | 'pending' = 'toolbar') => {
       if (!selectedVerse) return
-      await attemptAddVerseToQueue(selectedVerse.reference, translation, source, selectedVerse)
+      const code = verseTranslationCode(selectedVerse, translation)
+      await attemptAddVerseToQueue(selectedVerse.reference, code, source)
     },
     [selectedVerse, translation, attemptAddVerseToQueue],
   )
@@ -477,6 +502,121 @@ export function ControlPage() {
     },
     [setQueue],
   )
+
+  const handleSelectAgenda = useCallback(async (id: string) => {
+    try {
+      const data = await fetchAgenda(id)
+      setSelectedAgenda(data.agenda)
+    } catch (error) {
+      console.error(error)
+      showAgendaToast('Impossible de charger cet agenda.', 'error')
+    }
+  }, [])
+
+  const handleSaveAgenda = useCallback(
+    async (name: string, items: ReturnType<typeof queueToAgendaItems>, description?: string) => {
+      setBusy(true)
+      try {
+        const data = await saveAgenda(name, items, description)
+        await reloadAgendas()
+        setSelectedAgenda(data.agenda)
+        showAgendaToast(`Agenda « ${data.agenda.name} » enregistré.`, 'success')
+      } catch (error) {
+        console.error(error)
+        showAgendaToast(
+          error instanceof Error ? error.message : 'Erreur lors de l\'enregistrement.',
+          'error',
+        )
+      } finally {
+        setBusy(false)
+      }
+    },
+    [],
+  )
+
+  const handleUpdateAgenda = useCallback(
+    async (
+      id: string,
+      patch: { name?: string; description?: string; items?: ReturnType<typeof queueToAgendaItems> },
+    ) => {
+      setBusy(true)
+      try {
+        const data = await updateAgenda(id, patch)
+        await reloadAgendas()
+        setSelectedAgenda(data.agenda)
+        showAgendaToast(`Agenda « ${data.agenda.name} » mis à jour.`, 'success')
+      } catch (error) {
+        console.error(error)
+        showAgendaToast(
+          error instanceof Error ? error.message : 'Erreur lors de la mise à jour.',
+          'error',
+        )
+      } finally {
+        setBusy(false)
+      }
+    },
+    [],
+  )
+
+  const handleDeleteAgenda = useCallback(async (id: string) => {
+    setBusy(true)
+    try {
+      await deleteAgenda(id)
+      await reloadAgendas()
+      setSelectedAgenda((current) => (current?.id === id ? null : current))
+      showAgendaToast('Agenda supprimé.', 'success')
+    } catch (error) {
+      console.error(error)
+      showAgendaToast('Impossible de supprimer cet agenda.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const handleLoadAgenda = useCallback(
+    async (id: string) => {
+      setBusy(true)
+      try {
+        const data = await loadAgendaIntoQueue(id)
+        setQueue(data.queue)
+        setSelectedQueueId(null)
+        if (data.message) {
+          showAgendaToast(data.message, 'info')
+        } else {
+          showAgendaToast('Agenda chargé dans la file d\'attente.', 'success')
+        }
+      } catch (error) {
+        console.error(error)
+        showAgendaToast('Impossible de charger cet agenda.', 'error')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [setQueue],
+  )
+
+  const handleImportAgenda = useCallback(async (payload: unknown) => {
+    setBusy(true)
+    try {
+      const data = await importAgendaFile(payload)
+      await reloadAgendas()
+      setSelectedAgenda(data.agenda)
+      showAgendaToast(`Agenda « ${data.agenda.name} » importé.`, 'success')
+    } catch (error) {
+      console.error(error)
+      showAgendaToast(
+        error instanceof Error ? error.message : 'Fichier d\'agenda invalide.',
+        'error',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const handleExportAgenda = useCallback((agenda: ServiceAgenda) => {
+    downloadAgendaFile(agenda)
+    showAgendaToast(`Agenda exporté : ${agenda.name}.versecast-agenda.json`, 'success')
+  }, [])
 
   const activeVerseRef = useMemo(
     () => (state.mode === 'verse' && state.verses[0] ? state.verses[0].reference : null),
@@ -746,6 +886,9 @@ export function ControlPage() {
             onSelectBook={(book) => void handleSelectBook(book)}
             onSelectChapter={(chapter) => void handleSelectChapter(chapter)}
             onSelectVerse={(verse) => void handleSelectBrowseVerse(verse)}
+            onQueueVerse={(verse) => void handleQueueForVerse(verse)}
+            busy={busy}
+            queueDuplicateShake={queueDuplicateShake}
             onBack={handleBrowseBack}
             onNavigateBooks={handleNavigateBooks}
             onNavigateBook={handleNavigateBook}
@@ -842,6 +985,20 @@ export function ControlPage() {
               </div>
             </CollapsiblePane.Body>
           </CollapsiblePane>
+          <AgendaPanel
+            agendas={agendas}
+            selectedAgenda={selectedAgenda}
+            queue={queue}
+            busy={busy}
+            onRefresh={() => void reloadAgendas()}
+            onSelect={(id) => void handleSelectAgenda(id)}
+            onSaveNew={(name, items, description) => handleSaveAgenda(name, items, description)}
+            onUpdate={(id, patch) => handleUpdateAgenda(id, patch)}
+            onDelete={(id) => handleDeleteAgenda(id)}
+            onLoad={(id) => handleLoadAgenda(id)}
+            onImport={(payload) => handleImportAgenda(payload)}
+            onExport={handleExportAgenda}
+          />
           <QueuePanel
             queue={queue}
             selectedId={selectedQueueId}
@@ -882,6 +1039,8 @@ export function ControlPage() {
           <kbd>Ctrl+K</kbd> Recherche
         </span>
       </footer>
+
+      {agendaToast ? <Toast message={agendaToast.message} tone={agendaToast.tone} /> : null}
     </div>
     </div>
   )

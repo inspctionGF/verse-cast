@@ -4,6 +4,8 @@ import type {
   ThemeConfig,
   ThemeDraft,
   ThemePreset,
+  VerseContainerContent,
+  VerseContainerStyle,
   VerseContentBoxStyle,
   VersePlacement,
 } from '@verse-cast/shared'
@@ -12,6 +14,8 @@ import {
   DEFAULT_REFERENCE_BOX,
   DEFAULT_REFERENCE_BOX_LAYOUT,
   DEFAULT_THEME,
+  DEFAULT_VERSE_CONTAINER,
+  DEFAULT_VERSE_CONTAINER_LAYOUT,
   FONT_PRESET_OPTIONS,
   FONT_PICKER_INSTALLED_PREFIX,
   FONT_PICKER_GOOGLE_PREFIX,
@@ -26,6 +30,7 @@ import {
   formatInstalledFontFamily,
   getActiveBackgroundVariant,
   getTextShadowParams,
+  getVerseContainerContents,
   normalizeThemeConfig,
   resolveTextShadow,
   updateActiveVariantField,
@@ -36,10 +41,12 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  Box,
   Image,
   Layers,
   LayoutGrid,
   Palette,
+  Play,
   Save,
   Sparkles,
   Tag,
@@ -77,6 +84,7 @@ interface ThemeEditorPanelProps {
   previewStageRuntimeTheme?: ThemeConfig | null
   onSaved: () => void | Promise<void>
   onDraftChange: (theme: ThemeConfig | null) => void
+  onPreviewTransition?: () => void
 }
 
 function DesignerSlider({
@@ -131,6 +139,7 @@ type DesignerFeatureId =
   | 'position'
   | 'typography'
   | 'reference-badge'
+  | 'verse-container'
   | 'elements'
   | 'background'
   | 'shadows'
@@ -144,6 +153,7 @@ const DESIGNER_FEATURES: Array<{
   { id: 'position', label: 'Position', icon: Layers },
   { id: 'typography', label: 'Police', icon: Type },
   { id: 'reference-badge', label: 'Badge référence', icon: Tag },
+  { id: 'verse-container', label: 'Conteneur', icon: Box },
   { id: 'elements', label: 'Éléments', icon: LayoutGrid },
   { id: 'background', label: 'Fond', icon: Image },
   { id: 'shadows', label: 'Ombres', icon: Sparkles },
@@ -154,11 +164,18 @@ const DESIGNER_FEATURE_LABELS: Record<DesignerFeatureId, string> = {
   position: 'Position du verset',
   typography: 'Police & couleurs',
   'reference-badge': 'Badge référence',
+  'verse-container': 'Conteneur verset',
   elements: 'Éléments de scène',
   background: 'Fond de scène',
   shadows: 'Ombres texte',
   transition: 'Transition',
 }
+
+const VERSE_CONTAINER_CONTENT_OPTIONS: Array<{ id: VerseContainerContent; label: string }> = [
+  { id: 'reference', label: 'Référence biblique' },
+  { id: 'verse-body', label: 'Corps du verset' },
+  { id: 'translation-badge', label: 'Badge traduction' },
+]
 
 export function ThemeEditorPanel({
   presets,
@@ -170,6 +187,7 @@ export function ThemeEditorPanel({
   previewStageRuntimeTheme,
   onSaved,
   onDraftChange,
+  onPreviewTransition,
 }: ThemeEditorPanelProps) {
   const editingStageId = previewStageId
   const effectiveThemeId = previewStageThemeId ?? activeThemeId
@@ -543,6 +561,45 @@ export function ThemeEditorPanel({
     ({ ...verseContentBoxWithoutLayout(DEFAULT_REFERENCE_BOX), enabled: false } as VerseContentBoxStyle)
   const referenceBadgeEnabled = Boolean(referenceBox.enabled)
   const referenceFreePosition = referenceBadgeEnabled && Boolean(referenceBox.layout)
+
+  function updateVerseContainer(partial: Partial<VerseContainerStyle>) {
+    const current =
+      theme.verseContainer ??
+      ({ ...DEFAULT_VERSE_CONTAINER, enabled: false } as VerseContainerStyle)
+    publish({ ...theme, verseContainer: { ...current, ...partial } })
+  }
+
+  function setVerseContainerEnabled(enabled: boolean) {
+    if (enabled) {
+      updateVerseContainer({
+        ...DEFAULT_VERSE_CONTAINER,
+        enabled: true,
+        layout: undefined,
+      })
+      return
+    }
+    updateVerseContainer({ enabled: false, layout: undefined })
+  }
+
+  function setVerseContainerFreePosition(enabled: boolean) {
+    updateVerseContainer({
+      layout: enabled ? { ...(theme.verseContainer?.layout ?? DEFAULT_VERSE_CONTAINER_LAYOUT) } : undefined,
+    })
+  }
+
+  function toggleVerseContainerContent(content: VerseContainerContent, checked: boolean) {
+    const current = getVerseContainerContents(theme.verseContainer)
+    const next = checked ? [...new Set([...current, content])] : current.filter((item) => item !== content)
+    if (next.length === 0) return
+    updateVerseContainer({ contents: next })
+  }
+
+  const verseContainer =
+    theme.verseContainer ??
+    ({ ...DEFAULT_VERSE_CONTAINER, enabled: false } as VerseContainerStyle)
+  const verseContainerEnabled = Boolean(verseContainer.enabled)
+  const verseContainerFreePosition = verseContainerEnabled && Boolean(verseContainer.layout)
+  const verseContainerContents = getVerseContainerContents(verseContainer)
 
   function updateShadow(partial: Parameters<typeof applyTextShadowParams>[1]) {
     publish(applyTextShadowParams(theme, partial))
@@ -968,6 +1025,127 @@ export function ThemeEditorPanel({
     </>
   )
 
+  const verseContainerPanel = (
+    <>
+      <p className="vc-designer-hint">
+        Regroupez la référence, le texte du verset et éventuellement le badge de traduction dans un
+        même conteneur visuel (fond, bordure, padding). Le badge référence interne reste configurable
+        séparément.
+      </p>
+
+      <DesignerBadgeControls
+        box={verseContainer}
+        enabled={verseContainerEnabled}
+        onEnabledChange={setVerseContainerEnabled}
+        onChange={updateVerseContainer}
+        previewLabel="Conteneur verset"
+        previewTextStyle={{
+          color: theme.textColor,
+          fontWeight: theme.fontWeight,
+          fontSize: '0.85rem',
+        }}
+      />
+
+      {verseContainerEnabled ? (
+        <>
+          <div className="vc-designer-field">
+            <span>Éléments inclus dans le conteneur</span>
+            <div className="vc-designer-check-list">
+              {VERSE_CONTAINER_CONTENT_OPTIONS.map((option) => (
+                <label key={option.id} className="vc-designer-check">
+                  <input
+                    type="checkbox"
+                    checked={verseContainerContents.includes(option.id)}
+                    onChange={(event) =>
+                      toggleVerseContainerContent(option.id, event.target.checked)
+                    }
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <DesignerSlider
+            label="Espacement interne"
+            value={verseContainer.gap ?? DEFAULT_VERSE_CONTAINER.gap ?? 12}
+            min={0}
+            max={48}
+            step={2}
+            unit="px"
+            onChange={(value) => updateVerseContainer({ gap: value })}
+          />
+
+          <label className="vc-designer-check">
+            <input
+              type="checkbox"
+              checked={verseContainerFreePosition}
+              onChange={(event) => setVerseContainerFreePosition(event.target.checked)}
+            />
+            <span>Position libre sur la scène (indépendante du panneau Position)</span>
+          </label>
+
+          {verseContainerFreePosition ? (
+            <div className="vc-designer-grid-compact vc-designer-grid-compact-3">
+              <DesignerSlider
+                label="Position haut"
+                value={verseContainer.layout?.top ?? DEFAULT_VERSE_CONTAINER_LAYOUT.top}
+                min={0}
+                max={90}
+                step={1}
+                unit="%"
+                onChange={(value) =>
+                  updateVerseContainer({
+                    layout: {
+                      ...(verseContainer.layout ?? DEFAULT_VERSE_CONTAINER_LAYOUT),
+                      top: value,
+                    },
+                  })
+                }
+              />
+              <DesignerSlider
+                label="Position gauche"
+                value={verseContainer.layout?.left ?? DEFAULT_VERSE_CONTAINER_LAYOUT.left}
+                min={0}
+                max={90}
+                step={1}
+                unit="%"
+                onChange={(value) =>
+                  updateVerseContainer({
+                    layout: {
+                      ...(verseContainer.layout ?? DEFAULT_VERSE_CONTAINER_LAYOUT),
+                      left: value,
+                    },
+                  })
+                }
+              />
+              <DesignerSlider
+                label="Largeur max."
+                value={verseContainer.layout?.width ?? DEFAULT_VERSE_CONTAINER_LAYOUT.width}
+                min={10}
+                max={100}
+                step={1}
+                unit="%"
+                onChange={(value) =>
+                  updateVerseContainer({
+                    layout: {
+                      ...(verseContainer.layout ?? DEFAULT_VERSE_CONTAINER_LAYOUT),
+                      width: value,
+                    },
+                  })
+                }
+              />
+            </div>
+          ) : (
+            <p className="vc-designer-hint">
+              Le conteneur suit la position du verset définie dans le panneau Position.
+            </p>
+          )}
+        </>
+      ) : null}
+    </>
+  )
+
   const elementsPanel = <DesignerElementsPanel theme={theme} onThemeChange={publish} />
 
   const shadowsPanel = (
@@ -1183,6 +1361,11 @@ export function ThemeEditorPanel({
 
   const transitionPanel = (
     <>
+      <p className="vc-designer-hint">
+        Animation lors du changement de verset à l&apos;antenne ou dans l&apos;aperçu designer.
+        Réglez la durée sur 0 ms pour un changement instantané.
+      </p>
+
       <DesignerSlider
         label="Durée transition"
         value={theme.transitionMs}
@@ -1206,6 +1389,17 @@ export function ThemeEditorPanel({
           ]}
         />
       </label>
+
+      {onPreviewTransition ? (
+        <button
+          type="button"
+          className="vc-btn vc-btn-primary text-xs"
+          onClick={onPreviewTransition}
+        >
+          <Play className="h-3.5 w-3.5" strokeWidth={2} />
+          Voir la transition
+        </button>
+      ) : null}
     </>
   )
 
@@ -1213,6 +1407,7 @@ export function ThemeEditorPanel({
     position: positionPanel,
     typography: typographyPanel,
     'reference-badge': referenceBadgePanel,
+    'verse-container': verseContainerPanel,
     elements: elementsPanel,
     background: backgroundPanel,
     shadows: shadowsPanel,
@@ -1247,7 +1442,7 @@ export function ThemeEditorPanel({
         <div className="vc-designer-page-panel-lead">
           {designerHeader}
           <p className="vc-designer-page-panel-subtitle">
-            Sept panneaux : position, police, badge référence, éléments, fond, ombres et transition.
+            Huit panneaux : position, police, badge référence, conteneur, éléments, fond, ombres et transition.
           </p>
           <label className="vc-designer-field vc-designer-field-inline vc-designer-page-theme-name">
             <span>Nom du thème</span>

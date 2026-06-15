@@ -20,17 +20,33 @@ const contentPaneStyleSchema = z.object({
   opacity: z.number().min(0).max(1).optional(),
 })
 
+const verseContentBoxLayoutSchema = z.object({
+  top: z.number().min(0).max(100),
+  left: z.number().min(0).max(100),
+  width: z.number().min(1).max(100),
+  /** 0 = hauteur automatique (badge référence). */
+  height: z.number().min(0).max(100),
+  zIndex: z.number().optional(),
+})
+
 const verseContentBoxSchema = z.object({
   enabled: z.boolean().optional(),
   backgroundColor: z.string().optional(),
   backgroundOpacity: z.number().min(0).max(1).optional(),
   borderColor: z.string().optional(),
   borderWidth: z.number().min(0).max(16).optional(),
-  borderRadius: z.number().min(0).max(80).optional(),
+  borderRadius: z.number().min(0).max(999).optional(),
   paddingX: z.number().min(0).max(120).optional(),
   paddingY: z.number().min(0).max(120).optional(),
   backdropBlur: z.number().min(0).max(40).optional(),
-  layout: contentPaneLayoutSchema.optional(),
+  layout: verseContentBoxLayoutSchema.optional(),
+})
+
+const verseContainerSchema = verseContentBoxSchema.extend({
+  contents: z
+    .array(z.enum(['reference', 'verse-body', 'translation-badge']))
+    .optional(),
+  gap: z.number().min(0).max(80).optional(),
 })
 
 const contentPaneSchema = z.object({
@@ -125,6 +141,7 @@ export const themeConfigSchema = z.object({
   customCss: z.string().optional(),
   referenceBox: verseContentBoxSchema.optional(),
   verseBodyBox: verseContentBoxSchema.optional(),
+  verseContainer: verseContainerSchema.optional(),
 })
 
 export const stageIdsBody = z.object({

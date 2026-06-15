@@ -70,6 +70,8 @@ export function themeRenderSignature(theme: ThemeConfig): string {
     theme.referenceColor,
     theme.textShadow,
     theme.outputTransparent,
+    theme.transitionMs,
+    theme.transitionType,
     normalized.activeBackgroundVariantId,
     activeVariant.backgroundColor,
     activeVariant.backgroundGradient,
@@ -86,6 +88,7 @@ export function themeRenderSignature(theme: ThemeConfig): string {
     theme.customCss,
     JSON.stringify(theme.referenceBox ?? {}),
     JSON.stringify(theme.verseBodyBox ?? {}),
+    JSON.stringify(theme.verseContainer ?? {}),
     panesSig,
   ].join('|')
 }
