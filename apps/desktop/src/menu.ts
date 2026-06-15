@@ -26,6 +26,7 @@ export interface ApplicationMenuOptions {
   reloadControl: () => void
   reloadOutput: () => void
   openPreferences: () => void
+  openAbout: () => void
   requestQuit: () => void
 }
 
@@ -104,25 +105,6 @@ function openObsGuide(resourcesRoot: string): void {
   })
 }
 
-async function showAbout(apiPort: number): Promise<void> {
-  await dialog.showMessageBox({
-    type: 'info',
-    title: 'À propos de VerseCast NDI',
-    message: 'VerseCast NDI',
-    detail: [
-      `Version ${app.getVersion()}`,
-      '',
-      'Projection de versets bibliques 1080p pour régie, OBS et NDI.',
-      '',
-      `Serveur local : http://localhost:${apiPort}`,
-      '',
-      '© 2026 IGF Digital',
-      'Licence : MIT ou Apache 2.0 (au choix).',
-    ].join('\n'),
-    buttons: ['OK'],
-  })
-}
-
 function buildActionHandlers(options: ApplicationMenuOptions): Record<string, () => void> {
   return {
     'file.preferences': () => options.openPreferences(),
@@ -171,9 +153,7 @@ function buildActionHandlers(options: ApplicationMenuOptions): Record<string, ()
     'help.user-data': () => {
       void shell.openPath(app.getPath('userData'))
     },
-    'help.about': () => {
-      void showAbout(options.apiPort)
-    },
+    'help.about': () => options.openAbout(),
   }
 }
 
@@ -325,9 +305,7 @@ export function installApplicationMenu(options: ApplicationMenuOptions): void {
       submenu: [
         {
           label: 'À propos de VerseCast NDI',
-          click: () => {
-            void showAbout(options.apiPort)
-          },
+          click: () => options.openAbout(),
         },
         { type: 'separator' },
         { label: 'Services', role: 'services' },

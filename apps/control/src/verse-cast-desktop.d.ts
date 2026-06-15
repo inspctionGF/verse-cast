@@ -5,6 +5,7 @@ export type PreferencesSection =
   | 'ndi'
   | 'obs'
   | 'advanced'
+  | 'about'
 
 export interface DesktopNdiInfo {
   installed: boolean

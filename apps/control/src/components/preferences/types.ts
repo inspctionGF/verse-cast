@@ -5,6 +5,7 @@ export type PreferencesSection =
   | 'ndi'
   | 'obs'
   | 'advanced'
+  | 'about'
 
 export interface PreferencesNavItem {
   id: PreferencesSection
@@ -18,4 +19,5 @@ export const PREFERENCES_NAV: PreferencesNavItem[] = [
   { id: 'ndi', label: 'NDI' },
   { id: 'obs', label: 'OBS' },
   { id: 'advanced', label: 'Avancé' },
+  { id: 'about', label: 'À propos' },
 ]

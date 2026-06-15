@@ -1,0 +1,72 @@
+/** Contenu « À propos » partagé entre l'interface web et VerseCast Desktop. */
+
+export const VERSECAST_APP_NAME = 'VerseCast NDI'
+
+export const VERSECAST_COPYRIGHT = '© 2026 IGF Digital'
+
+export const VERSECAST_LICENSE_LABEL = 'MIT ou Apache 2.0'
+
+export const VERSECAST_REPO_URL = 'https://github.com/inspctionGF/verse-cast'
+
+export const VERSECAST_OVERVIEW =
+  'VerseCast NDI est une plateforme locale de projection de versets bibliques en 1080p, conçue pour les églises haïtiennes et francophones. Elle diffuse les versets en temps réel vers OBS, NDI et les écrans de scène, sans dépendance Internet pendant le culte.'
+
+export const VERSECAST_KEY_FEATURES = [
+  'Recherche full-text et navigation livre / chapitre / verset',
+  'Traductions LSG, KJV et KWK (créole haïtien complet)',
+  'Mode bilingue, file d\'attente (20 versets) et historique (50)',
+  'Thèmes visuels et éditeur personnalisé (fond, dégradé, filigrane)',
+  'Panneau opérateur web, moniteur pasteur et sortie overlay OBS/NDI',
+  'Application bureau Windows avec installateur NSIS',
+  'Fonctionnement 100 % hors ligne après installation',
+] as const
+
+export const VERSECAST_CREDITS = [
+  {
+    role: 'Développement',
+    name: 'IGF Digital',
+    detail: 'Conception, développement et maintenance de VerseCast NDI.',
+  },
+  {
+    role: 'Textes bibliques',
+    name: 'LSG, KJV, KWK',
+    detail: 'Traductions soumises aux droits respectifs de leurs éditeurs et diffuseurs.',
+  },
+  {
+    role: 'Composants open source',
+    name: 'React, Electron, Fastify, SQLite…',
+    detail: 'Voir package.json et package-lock.json pour la liste complète des dépendances.',
+  },
+  {
+    role: 'Licence logicielle',
+    name: VERSECAST_LICENSE_LABEL,
+    detail: 'Double licence au choix — MIT ou Apache 2.0.',
+  },
+] as const
+
+export const VERSECAST_SUPPORT = {
+  intro:
+    'Pour l\'installation, la configuration OBS/NDI ou le dépannage réseau, consultez la documentation incluse ou contactez l\'équipe IGF Digital.',
+  channels: [
+    {
+      label: 'Documentation',
+      value: 'docs/INSTALLATION.fr.md · docs/OBS.fr.md',
+      href: `${VERSECAST_REPO_URL}/tree/main/docs`,
+    },
+    {
+      label: 'Dépôt GitHub',
+      value: 'inspctionGF/verse-cast',
+      href: VERSECAST_REPO_URL,
+    },
+    {
+      label: 'Signaler un problème',
+      value: 'Issues GitHub',
+      href: `${VERSECAST_REPO_URL}/issues`,
+    },
+    {
+      label: 'Assistance',
+      value: 'Équipe IGF Digital',
+      href: null,
+    },
+  ],
+} as const

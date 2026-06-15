@@ -4622,6 +4622,147 @@ button:active:not(:disabled) {
   word-break: break-all;
 }
 
+.vc-prefs-about-block {
+  margin-bottom: 1.25rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--vc-radius);
+  border: 1px solid var(--vc-border);
+  background: var(--vc-fill-subtle);
+  text-align: left;
+}
+
+.vc-prefs-about-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.65rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--vc-text);
+  text-align: left;
+}
+
+.vc-prefs-about-text {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--vc-text-muted);
+  text-align: justify;
+}
+
+.vc-prefs-about-version {
+  margin: 0.65rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--vc-accent);
+  text-align: left;
+}
+
+.vc-prefs-about-features {
+  margin: 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+  text-align: left;
+}
+
+.vc-prefs-about-features li {
+  margin-bottom: 0.35rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--vc-text-muted);
+  text-align: justify;
+}
+
+.vc-prefs-about-credits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.vc-prefs-about-credit {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--vc-border);
+}
+
+.vc-prefs-about-credit:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.vc-prefs-about-credit-role {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vc-text-faint);
+  text-align: left;
+}
+
+.vc-prefs-about-credit-name {
+  margin: 0.2rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--vc-text);
+  text-align: left;
+}
+
+.vc-prefs-about-credit-detail {
+  margin: 0.2rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--vc-text-muted);
+  text-align: justify;
+}
+
+.vc-prefs-about-support {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.vc-prefs-about-support-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 9rem) 1fr;
+  gap: 0.65rem;
+  align-items: baseline;
+  text-align: left;
+}
+
+.vc-prefs-about-support-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--vc-text-faint);
+}
+
+.vc-prefs-about-support-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--vc-accent);
+  text-decoration: none;
+  text-align: left;
+}
+
+.vc-prefs-about-support-link:hover {
+  text-decoration: underline;
+}
+
+.vc-prefs-about-support-value {
+  font-size: 0.8125rem;
+  color: var(--vc-text-muted);
+  text-align: left;
+}
+
+.vc-prefs-about-footer {
+  margin-top: 0.25rem;
+}
+
 .vc-prefs-ndi-actions {
   display: flex;
   align-items: center;

@@ -17,6 +17,7 @@ import {
   Wifi,
   Wrench,
   X,
+  Info,
 } from 'lucide-react'
 import type { NetworkInfo, ThemePreset } from '@verse-cast/shared'
 import { VERSE_CAST_API_PORT, VERSE_CAST_CONTROL_PORT, VERSE_CAST_RENDERER_PORT } from '@verse-cast/shared'
@@ -28,6 +29,7 @@ import { Combobox } from '../Combobox'
 import { DualModeToggle } from '../DualModeToggle'
 import { ThemeSelector } from '../ThemeSelector'
 import { NdiSection } from './NdiSection'
+import { AboutSection } from './AboutSection'
 import { PREFERENCES_NAV, type PreferencesSection } from './types'
 
 async function copyText(value: string): Promise<boolean> {
@@ -46,6 +48,7 @@ const NAV_ICONS: Record<PreferencesSection, typeof Settings2> = {
   ndi: Radio,
   obs: MonitorPlay,
   advanced: Wrench,
+  about: Info,
 }
 
 export interface PreferencesModalProps {
@@ -388,20 +391,17 @@ export function PreferencesModal({
                   <dt>Version app</dt>
                   <dd>{ndiState?.appVersion ?? '—'}</dd>
                 </div>
-                <div>
-                  <dt>Licence</dt>
-                  <dd>MIT ou Apache 2.0</dd>
-                </div>
               </dl>
-              <p className="vc-prefs-note">
-                © 2026 IGF Digital. VerseCast NDI est distribué sous double licence MIT ou Apache 2.0, au choix.
-              </p>
               {desktop ? (
                 <p className="vc-prefs-note">
                   Données utilisateur : consultez le menu Aide → Dossier de données dans VerseCast Desktop.
                 </p>
               ) : null}
             </div>
+          ) : null}
+
+          {section === 'about' ? (
+            <AboutSection appVersion={ndiState?.appVersion} />
           ) : null}
 
           <footer className="vc-prefs-footer">

@@ -532,6 +532,7 @@ app.whenReady().then(async () => {
       reloadControl: reloadControlWindow,
       reloadOutput: reloadOutputWindows,
       openPreferences: () => openPreferencesModal('general'),
+      openAbout: () => openPreferencesModal('about'),
       requestQuit: () => {
         void requestQuit(controlWindow ?? BrowserWindow.getFocusedWindow())
       },
