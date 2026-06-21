@@ -14,6 +14,12 @@ import { listInstalledFonts } from './system-fonts.js'
 import { hasExternalDisplay, listDesktopDisplays } from './displays.js'
 import { applyNdiAutoStart, getDesktopNdiInfo, reportNdiInfoToServer } from './ndi/desktop-api.js'
 import { installApplicationMenu, getDesktopMenuSections, runDesktopMenuAction } from './menu.js'
+import { resolveAppIconPath } from './app-icon.js'
+import {
+  initDesktopUpdater,
+  registerDesktopUpdaterIpc,
+  checkForAppUpdates,
+} from './updater.js'
 
 const INTEGRATED_TITLE_BAR_HEIGHT = 40
 
@@ -123,6 +129,8 @@ function attachMainWindowCloseGuard(win: BrowserWindow): void {
 }
 
 const useIntegratedTitleBar = process.platform !== 'darwin'
+
+registerDesktopUpdaterIpc(() => controlWindow)
 
 ipcMain.handle('desktop:menu-sections', () => getDesktopMenuSections())
 
@@ -447,6 +455,8 @@ async function createControlWindow(): Promise<void> {
     console.error(`Script preload introuvable : ${preloadPath}`)
   }
 
+  const appIcon = resolveAppIconPath()
+
   controlWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -454,6 +464,7 @@ async function createControlWindow(): Promise<void> {
     minHeight: 700,
     backgroundColor: APP_TITLE_BAR_THEMES.dark.backgroundColor,
     title: 'VerseCast — Contrôle',
+    ...(appIcon ? { icon: appIcon } : {}),
     show: false,
     autoHideMenuBar: true,
     ...(useIntegratedTitleBar
@@ -533,6 +544,10 @@ app.whenReady().then(async () => {
       reloadOutput: reloadOutputWindows,
       openPreferences: () => openPreferencesModal('general'),
       openAbout: () => openPreferencesModal('about'),
+      checkForUpdates: () => {
+        openPreferencesModal('about')
+        void checkForAppUpdates()
+      },
       requestQuit: () => {
         void requestQuit(controlWindow ?? BrowserWindow.getFocusedWindow())
       },
@@ -550,6 +565,7 @@ app.whenReady().then(async () => {
     await clearPersistedStageProjections(apiBase)
     await applyNdiAutoStart(apiBase)
     await createWindows()
+    initDesktopUpdater(() => controlWindow)
     await startStageOutputs()
     installDisplayListeners()
   } catch (error) {

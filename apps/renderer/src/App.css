@@ -21,6 +21,10 @@ html.renderer-transparent .verse-overlay-root {
   background-image: none !important;
 }
 
+html.renderer-transparent .verse-overlay-root .vc-overlay-background-image {
+  background-color: transparent;
+}
+
 .renderer-shell > div {
   transform-origin: center center;
   transform: scale(min(calc(100vw / 1920), calc(100vh / 1080)));

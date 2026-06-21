@@ -34,6 +34,7 @@ import {
   normalizeThemeConfig,
   resolveTextShadow,
   updateActiveVariantField,
+  verseCastAssetUrl,
   verseContentBoxWithoutLayout,
   type ThemeSavePromptContext,
 } from '@verse-cast/shared'
@@ -1305,6 +1306,12 @@ export function ThemeEditorPanel({
 
         {activeBackground.backgroundImage ? (
           <div className="vc-designer-background-active">
+            <div className="vc-designer-background-preview">
+              <img
+                src={verseCastAssetUrl(activeBackground.backgroundImage)}
+                alt="Aperçu de l'image de fond"
+              />
+            </div>
             <p className="vc-designer-background-name">
               {backgroundImageFileLabel(activeBackground.backgroundImage) ??
                 activeBackground.backgroundImage}

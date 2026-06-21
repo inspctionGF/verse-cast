@@ -27,6 +27,7 @@ export interface ApplicationMenuOptions {
   reloadOutput: () => void
   openPreferences: () => void
   openAbout: () => void
+  checkForUpdates: () => void
   requestQuit: () => void
 }
 
@@ -154,6 +155,7 @@ function buildActionHandlers(options: ApplicationMenuOptions): Record<string, ()
       void shell.openPath(app.getPath('userData'))
     },
     'help.about': () => options.openAbout(),
+    'help.check-updates': () => options.checkForUpdates(),
   }
 }
 
@@ -223,6 +225,8 @@ function buildMenuSections(options: ApplicationMenuOptions): MenuSectionDef[] {
   ]
 
   const helpItems: MenuSectionDef['items'] = [
+    { id: 'help.check-updates', label: 'Rechercher les mises à jour…' },
+    'separator',
     { id: 'help.obs-guide', label: 'Guide OBS' },
     { id: 'help.user-data', label: 'Ouvrir le dossier de données' },
     'separator',

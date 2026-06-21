@@ -8,6 +8,8 @@ export const VERSECAST_LICENSE_LABEL = 'MIT ou Apache 2.0'
 
 export const VERSECAST_REPO_URL = 'https://github.com/inspctionGF/verse-cast'
 
+export const VERSECAST_RELEASES_URL = `${VERSECAST_REPO_URL}/releases`
+
 export const VERSECAST_OVERVIEW =
   'VerseCast NDI est une plateforme locale de projection de versets bibliques en 1080p, conçue pour les églises haïtiennes et francophones. Elle diffuse les versets en temps réel vers OBS, NDI et les écrans de scène, sans dépendance Internet pendant le culte.'
 

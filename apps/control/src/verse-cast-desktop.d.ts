@@ -7,6 +7,29 @@ export type PreferencesSection =
   | 'advanced'
   | 'about'
 
+export type DesktopUpdatePhase =
+  | 'unsupported'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+
+export interface DesktopUpdateStatus {
+  phase: DesktopUpdatePhase
+  currentVersion: string
+  availableVersion: string | null
+  percent: number | null
+  bytesPerSecond: number | null
+  transferred: number | null
+  total: number | null
+  errorMessage: string | null
+  releaseNotes: string | null
+  releaseDate: string | null
+}
+
 export interface DesktopNdiInfo {
   installed: boolean
   moduleVersion: string | null
@@ -49,6 +72,10 @@ export interface VerseCastDesktopBridge {
   stopStageProjection: (stageId: string) => Promise<{ ok: boolean }>
   onDisplaysChanged: (callback: (payload: DesktopDisplaysPayload) => void) => () => void
   onOpenPreferences: (callback: (section: PreferencesSection) => void) => () => void
+  getUpdateStatus: () => Promise<DesktopUpdateStatus>
+  checkForUpdates: () => Promise<DesktopUpdateStatus>
+  installUpdate: () => Promise<{ ok: boolean }>
+  onUpdateStatus: (callback: (status: DesktopUpdateStatus) => void) => () => void
 }
 
 export interface DesktopMenuItemDto {

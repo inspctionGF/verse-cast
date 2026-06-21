@@ -30,6 +30,7 @@ import { DualModeToggle } from '../DualModeToggle'
 import { ThemeSelector } from '../ThemeSelector'
 import { NdiSection } from './NdiSection'
 import { AboutSection } from './AboutSection'
+import { UpdatesSection } from './UpdatesSection'
 import { PREFERENCES_NAV, type PreferencesSection } from './types'
 
 async function copyText(value: string): Promise<boolean> {
@@ -401,7 +402,10 @@ export function PreferencesModal({
           ) : null}
 
           {section === 'about' ? (
-            <AboutSection appVersion={ndiState?.appVersion} />
+            <>
+              <UpdatesSection />
+              <AboutSection appVersion={ndiState?.appVersion} />
+            </>
           ) : null}
 
           <footer className="vc-prefs-footer">

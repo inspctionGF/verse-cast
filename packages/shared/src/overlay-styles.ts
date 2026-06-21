@@ -22,10 +22,9 @@ export function resolveOverlayBackground(
 export function resolveOverlayBackgroundImage(
   theme: ThemeConfig,
   isBlack: boolean,
-  forceTransparent = false,
+  _forceTransparent = false,
 ): string | undefined {
   if (isBlack || !theme.backgroundImage) return undefined
-  if (forceTransparent || theme.outputTransparent) return undefined
   const src = verseCastAssetUrl(theme.backgroundImage)
   if (!src) return undefined
   return `url(${src})`
@@ -34,20 +33,18 @@ export function resolveOverlayBackgroundImage(
 export function resolveOverlayBackgroundSize(
   theme: ThemeConfig,
   isBlack: boolean,
-  forceTransparent = false,
+  _forceTransparent = false,
 ): string | undefined {
   if (isBlack || !theme.backgroundImage) return undefined
-  if (forceTransparent || theme.outputTransparent) return undefined
   return theme.backgroundImageFit ?? 'cover'
 }
 
 export function resolveOverlayBackgroundOpacity(
   theme: ThemeConfig,
   isBlack: boolean,
-  forceTransparent = false,
+  _forceTransparent = false,
 ): number | undefined {
   if (isBlack || !theme.backgroundImage) return undefined
-  if (forceTransparent || theme.outputTransparent) return undefined
   return theme.backgroundImageOpacity ?? 1
 }
 

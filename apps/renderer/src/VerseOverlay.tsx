@@ -627,6 +627,7 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
 
       {backgroundImage ? (
         <div
+          className="vc-overlay-background-image"
           aria-hidden
           style={{
             position: 'absolute',

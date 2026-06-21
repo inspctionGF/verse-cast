@@ -9,16 +9,20 @@
     "build": "tsc",
     "dev": "wait-on -t 60000 http-get://127.0.0.1:3848 http-get://127.0.0.1:3849/output/ http-get://127.0.0.1:3847/api/health && cross-env PORT=3847 VERSE_CAST_SKIP_SERVER=1 VERSE_CAST_CONTROL_URL=http://127.0.0.1:3848/ VERSE_CAST_OUTPUT_URL=http://127.0.0.1:3849/output/ electron .",
     "start": "electron .",
-    "prepare-pack": "node ../../scripts/prepare-desktop-pack.mjs",
+    "prepare-pack": "node ../../scripts/generate-app-icons.mjs && node ../../scripts/prepare-desktop-pack.mjs",
     "rebuild:ndi": "node ../../node_modules/@electron/rebuild/lib/cli.js -f -w @stagetimerio/grandiose",
     "pack": "npm run build && npm run prepare-pack && electron-builder --dir",
-    "dist": "npm run build && npm run prepare-pack && electron-builder"
+    "dist": "npm run build && npm run prepare-pack && electron-builder",
+    "dist:publish": "npm run build && npm run prepare-pack && electron-builder --publish always"
   },
+  "author": "IGF Digital",
   "build": {
     "appId": "com.igfdigital.versecast",
     "productName": "VerseCast NDI",
+    "icon": "build/icon.png",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "dist/**/*",
@@ -63,6 +67,10 @@
         "to": "data/bible.sqlite"
       },
       {
+        "from": "build/icon.png",
+        "to": "icons/icon.png"
+      },
+      {
         "from": "../../LICENSE",
         "to": "licenses/LICENSE"
       },
@@ -80,6 +88,7 @@
       }
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis"
       ],
@@ -90,16 +99,26 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
       "installerLanguages": [
         "fr",
         "en"
       ]
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "inspctionGF",
+        "repo": "verse-cast"
+      }
+    ]
   },
   "dependencies": {
     "@stagetimerio/grandiose": "^0.2.0",
     "@verse-cast/server": "*",
     "@verse-cast/shared": "*",
+    "electron-updater": "^6.8.9",
     "koffi": "^2.16.2"
   },
   "devDependencies": {
@@ -108,6 +127,8 @@
     "cross-env": "^7.0.3",
     "electron": "35.7.5",
     "electron-builder": "^26.0.12",
+    "sharp": "^0.34.5",
+    "to-ico": "^1.1.5",
     "typescript": "^5.8.3",
     "wait-on": "^9.0.10"
   }
