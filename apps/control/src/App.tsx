@@ -3,11 +3,18 @@ import { QuitConfirmDialog } from './components/QuitConfirmDialog'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { AppThemeProvider } from './hooks/useAppTheme'
 import { NdiStateProvider } from './hooks/useNdiState'
+import { useDesktopPreferencesNavigation } from './hooks/useDesktopPreferencesNavigation'
 import { useDesktopQuitDialog } from './hooks/useDesktopQuitDialog'
 import { ControlPage } from './pages/ControlPage'
 import { CompanionPage } from './pages/CompanionPage'
 import { DesignerPage } from './pages/DesignerPage'
 import { MonitorPage } from './pages/MonitorPage'
+import { PreferencesPage } from './pages/PreferencesPage'
+
+function DesktopPreferencesNavigation() {
+  useDesktopPreferencesNavigation()
+  return null
+}
 
 export default function App() {
   const quitDialog = useDesktopQuitDialog()
@@ -16,6 +23,7 @@ export default function App() {
     <AppThemeProvider>
     <NdiStateProvider>
     <BrowserRouter>
+      <DesktopPreferencesNavigation />
       <QuitConfirmDialog
         open={quitDialog.open}
         onCancel={() => quitDialog.respond(false)}
@@ -51,6 +59,14 @@ export default function App() {
           element={
             <AppErrorBoundary>
               <MonitorPage />
+            </AppErrorBoundary>
+          }
+        />
+        <Route
+          path="/preferences"
+          element={
+            <AppErrorBoundary>
+              <PreferencesPage />
             </AppErrorBoundary>
           }
         />

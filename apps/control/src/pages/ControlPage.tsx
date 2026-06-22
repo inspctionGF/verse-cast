@@ -15,7 +15,7 @@ import { BroadcastLinksPanel } from '../components/BroadcastLinksPanel'
 import { NdiStatusBadge } from '../components/NdiStatusBadge'
 import { PendingVersePanel } from '../components/PendingVersePanel'
 import { PreferencesButton } from '../components/PreferencesButton'
-import { PreferencesModal } from '../components/preferences/PreferencesModal'
+import { useDeckSettings } from '../hooks/useDeckSettings'
 import type { PreferencesSection } from '../components/preferences/types'
 import { useVerseCastDesktop } from '../hooks/useVerseCastDesktop'
 import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
@@ -62,7 +62,6 @@ import {
   saveAgenda,
   searchVerses,
   searchVersesAll,
-  setActiveTheme,
   setBlackMode,
   updateAgenda,
 } from '../lib/api'
@@ -97,14 +96,16 @@ export function ControlPage() {
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const [translations, setTranslations] = useState<Array<{ code: string; name: string }>>([])
-  const [translation, setTranslation] = useState('LSG')
-  const [dualMode, setDualMode] = useState(false)
-  const [secondaryTranslation, setSecondaryTranslation] = useState('KWK')
+  const {
+    translation,
+    setTranslation,
+    dualMode,
+    secondaryTranslation,
+    searchAllTranslations,
+  } = useDeckSettings()
   const [themePresets, setThemePresets] = useState<ThemePreset[]>([])
   const [activeThemeId, setActiveThemeId] = useState('default')
   const [themeDraft, setThemeDraft] = useState<ThemeDraft | null>(null)
-
-  const [searchAllTranslations, setSearchAllTranslations] = useState(false)
 
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
@@ -118,8 +119,6 @@ export function ControlPage() {
   const [selectedBook, setSelectedBook] = useState<BookTreeItem | null>(null)
   const [selectedChapter, setSelectedChapter] = useState<number | null>(null)
   const [chapterVerses, setChapterVerses] = useState<VerseResult[]>([])
-  const [prefsOpen, setPrefsOpen] = useState(false)
-  const [prefsSection, setPrefsSection] = useState<PreferencesSection>('general')
   const [selectedQueueId, setSelectedQueueId] = useState<string | null>(null)
   const [selectionOptions, setSelectionOptions] = useState<VerseSelectionOptions | null>(null)
   const { liveOutputEnabled, toggleLiveOutput } = useLiveOutputGate(false)
@@ -160,9 +159,15 @@ export function ControlPage() {
         setTranslations(data)
         setApiError(null)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        const detail =
+          error instanceof Error && error.message
+            ? error.message
+            : 'Connexion au serveur impossible.'
         setApiError(
-          'Serveur API indisponible. Fermez les autres instances VerseCast, exécutez npm run ports:free, puis relancez npm run dev:desktop.',
+          desktop
+            ? `Serveur API indisponible. ${detail} Consultez le journal dans le dossier de données VerseCast.`
+            : `Serveur API indisponible. Fermez les autres instances VerseCast, exécutez npm run ports:free, puis relancez npm run dev:desktop. (${detail})`,
         )
       })
     reloadThemes().catch(console.error)
@@ -171,13 +176,30 @@ export function ControlPage() {
     reloadAgendas().catch(console.error)
   }, [setQueue, setHistory])
 
+  function openPreferences(section: PreferencesSection = 'general') {
+    navigate(`/preferences?section=${encodeURIComponent(section)}`)
+  }
+
   useEffect(() => {
-    if (!desktop?.onOpenPreferences) return
-    return desktop.onOpenPreferences((section) => {
-      setPrefsSection(section)
-      setPrefsOpen(true)
-    })
-  }, [desktop])
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== ',') return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return
+      }
+      event.preventDefault()
+      navigate('/preferences?section=general')
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate])
 
   function openProjectionModal(stageId?: string) {
     setProjectionStageId(stageId ?? previewStageId)
@@ -190,11 +212,13 @@ export function ControlPage() {
         setBooks(data)
         if (data.length > 0) setApiError(null)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         setBooks([])
-        setApiError(
-          `Impossible de charger les livres et versets. Le serveur sur le port ${VERSE_CAST_API_PORT} ne répond pas.`,
-        )
+        const detail =
+          error instanceof Error && error.message && !error.message.includes('Erreur réseau')
+            ? error.message
+            : `Le serveur sur le port ${VERSE_CAST_API_PORT} ne répond pas.`
+        setApiError(`Impossible de charger les livres et versets. ${detail}`)
       })
     setSelectedBook(null)
     setSelectedChapter(null)
@@ -444,16 +468,6 @@ export function ControlPage() {
     },
     [],
   )
-
-  const handleThemeChange = useCallback(async (themeId: string) => {
-    try {
-      await setActiveTheme(themeId)
-      setActiveThemeId(themeId)
-      await reloadThemes()
-    } catch (error) {
-      console.error(error)
-    }
-  }, [])
 
   const handleBlack = useCallback(async () => {
     setBusy(true)
@@ -773,12 +787,7 @@ export function ControlPage() {
 
           <div className="vc-deck-find">
             <NdiStatusBadge />
-            <BroadcastLinksPanel
-              onOpenPreferences={(section) => {
-                setPrefsSection(section)
-                setPrefsOpen(true)
-              }}
-            />
+            <BroadcastLinksPanel onOpenPreferences={openPreferences} />
             <div className="vc-deck-search">
             <SearchBar
               value={query}
@@ -831,37 +840,11 @@ export function ControlPage() {
 
             <ThemeSwitcher />
 
-            <PreferencesButton
-              active={prefsOpen}
-              onClick={(section) => {
-                setPrefsSection(section ?? 'general')
-                setPrefsOpen(true)
-              }}
-            />
+            <PreferencesButton onClick={() => openPreferences('general')} />
             </div>
           </div>
         </div>
       </header>
-
-      {prefsOpen ? (
-        <PreferencesModal
-          open={prefsOpen}
-          initialSection={prefsSection}
-          onClose={() => setPrefsOpen(false)}
-          dualMode={dualMode}
-          secondaryTranslation={secondaryTranslation}
-          translations={translations}
-          onDualToggle={setDualMode}
-          onSecondaryChange={setSecondaryTranslation}
-          themePresets={themePresets}
-          activeThemeId={activeThemeId}
-          onThemeChange={(themeId) => void handleThemeChange(themeId)}
-          searchAllTranslations={searchAllTranslations}
-          onSearchAllChange={setSearchAllTranslations}
-          translation={translation}
-          onTranslationChange={setTranslation}
-        />
-      ) : null}
 
       {projectionModalOpen ? (
         <StageProjectionModal

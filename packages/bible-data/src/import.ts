@@ -226,6 +226,10 @@ async function main(): Promise<void> {
     console.log(`  ${row.code}: ${row.verse_count} versets`)
   }
 
+  // La base est livrée en lecture seule (Program Files non inscriptible).
+  // Le mode WAL exigerait des fichiers -wal/-shm impossibles à créer ; on force
+  // donc un journal rollback (DELETE) persistant dans l'en-tête du fichier.
+  db.pragma('journal_mode = DELETE')
   db.close()
 }
 

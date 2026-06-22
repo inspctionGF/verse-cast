@@ -571,7 +571,14 @@ export class StageOutputController {
         if (!ready) {
           console.error(`Impossible de joindre la sortie stage ${stage.id} : ${outputUrl}`)
         }
-        await win.loadURL(outputUrl)
+        try {
+          await win.loadURL(outputUrl)
+        } catch (error) {
+          console.error(
+            `Échec du rechargement de la sortie stage ${stage.id} (${outputUrl}) :`,
+            error,
+          )
+        }
       }
       if (urlChanged || modeChanged || options.forceReload) {
         this.appliedVisibilityKeys.delete(stage.id)
@@ -612,12 +619,8 @@ export class StageOutputController {
       this.attachProjectionKeyboard(created, stage.id)
     }
 
-    const ready = await this.options.waitForUrl(outputUrl)
-    if (!ready) {
-      console.error(`Impossible de joindre la sortie stage ${stage.id} : ${outputUrl}`)
-    }
-
-    await created.loadURL(outputUrl)
+    this.windows.set(stage.id, created)
+    this.windowModes.set(stage.id, nextMode)
 
     if (isBackground) {
       created.webContents.on('did-finish-load', () => {
@@ -627,9 +630,23 @@ export class StageOutputController {
       })
     }
 
-    this.windows.set(stage.id, created)
-    this.windowModes.set(stage.id, nextMode)
+    const ready = await this.options.waitForUrl(outputUrl)
+    if (!ready) {
+      console.error(`Impossible de joindre la sortie stage ${stage.id} : ${outputUrl}`)
+    }
 
+    try {
+      await created.loadURL(outputUrl)
+    } catch (error) {
+      console.error(
+        `Échec du chargement de la sortie stage ${stage.id} (${outputUrl}) :`,
+        error,
+      )
+    }
+
+    // L'émetteur NDI doit démarrer même si le chargement de la sortie échoue,
+    // afin de remonter un état réel (actif ou erreur explicite) au lieu de
+    // laisser le badge figé sur « NDI en attente ».
     this.attachNdiSender(stage, created)
 
     created.on('closed', () => {

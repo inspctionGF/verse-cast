@@ -1,5 +1,8 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
-import { autoUpdater } from 'electron-updater'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+const { autoUpdater } = require('electron-updater') as typeof import('electron-updater')
 
 export type DesktopUpdatePhase =
   | 'unsupported'
@@ -106,6 +109,29 @@ function showUpdateDownloadedDialog(): void {
   })
 }
 
+function formatUpdaterError(raw: string): string {
+  const text = raw.trim()
+  if (!text) return 'Impossible de vérifier les mises à jour pour le moment.'
+
+  if (text.includes('404') && (text.includes('releases') || text.includes('releases.atom'))) {
+    return (
+      'Aucune release GitHub accessible (404). Publiez une version sur GitHub Releases avec l\'installateur Windows et le fichier latest.yml. Tant qu\'aucune release n\'existe, la vérification échouera.'
+    )
+  }
+
+  if (text.includes('403') || text.toLowerCase().includes('authentication token')) {
+    return (
+      'Accès refusé au dépôt GitHub (403). Vérifiez les droits du token de publication (scope repo ou Contents en écriture).'
+    )
+  }
+
+  const firstLine = text.split('\n').find((line) => line.trim())?.trim() ?? text
+  if (firstLine.length > 240) {
+    return `${firstLine.slice(0, 237)}…`
+  }
+  return firstLine
+}
+
 function wireAutoUpdaterEvents(): void {
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
@@ -166,7 +192,7 @@ function wireAutoUpdaterEvents(): void {
   autoUpdater.on('error', (error) => {
     patchStatus({
       phase: 'error',
-      errorMessage: error.message || 'Impossible de vérifier les mises à jour.',
+      errorMessage: formatUpdaterError(error.message || 'Impossible de vérifier les mises à jour.'),
     })
   })
 }
@@ -187,7 +213,7 @@ async function runUpdateCheck(): Promise<DesktopUpdateStatus> {
     .catch((error: unknown) => {
       const message =
         error instanceof Error ? error.message : 'Impossible de vérifier les mises à jour.'
-      return patchStatus({ phase: 'error', errorMessage: message })
+      return patchStatus({ phase: 'error', errorMessage: formatUpdaterError(message) })
     })
     .finally(() => {
       checkInFlight = null

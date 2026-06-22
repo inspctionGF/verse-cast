@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, createWriteStream } from 'node:fs'
 import {
   VERSE_CAST_API_PORT,
   VERSE_CAST_CONTROL_PORT,
@@ -378,6 +378,11 @@ function buildServerEnv(): NodeJS.ProcessEnv {
   const resourcesRoot = getResourcesRoot()
   const userData = app.getPath('userData')
   const dbPath = join(resourcesRoot, 'data', 'bible.sqlite')
+  const agendasPath = join(userData, 'agendas')
+  const assetsPath = join(userData, 'assets')
+
+  mkdirSync(agendasPath, { recursive: true })
+  mkdirSync(assetsPath, { recursive: true })
 
   return {
     ...process.env,
@@ -386,11 +391,60 @@ function buildServerEnv(): NodeJS.ProcessEnv {
     VERSE_CAST_ROOT: resourcesRoot,
     BIBLE_DB_PATH: dbPath,
     SETTINGS_PATH: join(userData, 'settings.json'),
-    ASSETS_PATH: join(userData, 'assets'),
+    ASSETS_PATH: assetsPath,
+    AGENDAS_PATH: agendasPath,
     CONTROL_DIST: join(resourcesRoot, 'control'),
     RENDERER_DIST: join(resourcesRoot, 'renderer'),
     NODE_PATH: join(resourcesRoot, 'node_modules'),
   }
+}
+
+function getServerLogPath(): string {
+  try {
+    const userData = app.getPath('userData')
+    return join(userData, 'server.log')
+  } catch {
+    return join(app.getPath('temp'), 'versecast-server.log')
+  }
+}
+
+function appendServerLog(line: string): void {
+  const logPath = getServerLogPath()
+  try {
+    mkdirSync(dirname(logPath), { recursive: true })
+    const stream = createWriteStream(logPath, { flags: 'a' })
+    stream.write(`[${new Date().toISOString()}] ${line}\n`)
+    stream.end()
+  } catch {
+    // Ignorer les erreurs de journalisation.
+  }
+}
+
+function pipeServerOutput(output: NodeJS.ReadableStream | null, label: 'stdout' | 'stderr'): void {
+  output?.on('data', (chunk: Buffer | string) => {
+    const text = String(chunk).trimEnd()
+    if (!text) return
+    for (const line of text.split('\n')) {
+      console.log(`[verse-cast:server:${label}] ${line}`)
+      appendServerLog(`${label}: ${line}`)
+    }
+  })
+}
+
+async function notifyServerFailure(message: string, detail?: string): Promise<void> {
+  appendServerLog(`failure: ${message}${detail ? ` — ${detail}` : ''}`)
+  const parent = controlWindow && !controlWindow.isDestroyed() ? controlWindow : null
+  if (parent) {
+    await dialog.showMessageBox(parent, {
+      type: 'error',
+      title: 'Serveur VerseCast indisponible',
+      message,
+      detail,
+      buttons: ['OK'],
+    })
+    return
+  }
+  dialog.showErrorBox('Serveur VerseCast indisponible', detail ? `${message}\n\n${detail}` : message)
 }
 
 async function startEmbeddedServer(): Promise<void> {
@@ -398,6 +452,8 @@ async function startEmbeddedServer(): Promise<void> {
 
   const resourcesRoot = getResourcesRoot()
   const dbPath = join(resourcesRoot, 'data', 'bible.sqlite')
+  const logPath = getServerLogPath()
+  appendServerLog(`startup: userData=${app.getPath('userData')} resourcesRoot=${resourcesRoot} dbPath=${dbPath} dbExists=${existsSync(dbPath)} logPath=${logPath}`)
 
   if (app.isPackaged && !existsSync(dbPath)) {
     await dialog.showErrorBox(
@@ -423,18 +479,30 @@ async function startEmbeddedServer(): Promise<void> {
       ...buildServerEnv(),
       ELECTRON_RUN_AS_NODE: '1',
     },
-    stdio: 'inherit',
+    stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   })
 
+  pipeServerOutput(serverProcess.stdout, 'stdout')
+  pipeServerOutput(serverProcess.stderr, 'stderr')
+
   serverProcess.on('exit', (code) => {
-    if (code && code !== 0) {
-      console.error(`Serveur VerseCast arrêté (code ${code})`)
-    }
+    if (!code || isQuitting) return
+    console.error(`Serveur VerseCast arrêté (code ${code})`)
+    appendServerLog(`exit: code ${code}`)
+    void notifyServerFailure(
+      'Le serveur local VerseCast s\'est arrêté de façon inattendue.',
+      `Consultez le journal : ${getServerLogPath()}`,
+    )
   })
 
   const ready = await waitForHealth()
   if (!ready) {
+    const logPath = getServerLogPath()
+    await notifyServerFailure(
+      'Le serveur VerseCast n\'a pas démarré à temps.',
+      `Vérifiez que le port ${PORT} est libre. Journal : ${logPath}`,
+    )
     throw new Error('Le serveur VerseCast n\'a pas démarré à temps.')
   }
 }

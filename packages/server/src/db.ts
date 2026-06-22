@@ -24,8 +24,16 @@ export function getDb(): Database.Database {
         `Base biblique introuvable : ${DB_PATH}. Exécutez "npm run db:import" d'abord.`,
       )
     }
-    dbInstance = new Database(DB_PATH, { readonly: true })
-    dbInstance.pragma('journal_mode = WAL')
+    dbInstance = new Database(DB_PATH, { readonly: true, fileMustExist: true })
+    // La base biblique est en lecture seule (souvent dans Program Files, non
+    // inscriptible). Le mode WAL exigerait d'y créer des fichiers -wal/-shm et
+    // provoquerait « unable to open database file ». On reste donc en lecture
+    // pure, sans journal d'écriture.
+    try {
+      dbInstance.pragma('query_only = ON')
+    } catch {
+      // Pragma optionnel — ignorer si indisponible.
+    }
   }
   return dbInstance
 }

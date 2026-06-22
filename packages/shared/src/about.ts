@@ -2,7 +2,7 @@
 
 export const VERSECAST_APP_NAME = 'VerseCast NDI'
 
-export const VERSECAST_COPYRIGHT = '© 2026 IGF Digital'
+export const VERSECAST_COPYRIGHT = '© 2026 Jean Kemy Morose'
 
 export const VERSECAST_LICENSE_LABEL = 'MIT ou Apache 2.0'
 
@@ -26,7 +26,7 @@ export const VERSECAST_KEY_FEATURES = [
 export const VERSECAST_CREDITS = [
   {
     role: 'Développement',
-    name: 'IGF Digital',
+    name: 'Jean Kemy Morose',
     detail: 'Conception, développement et maintenance de VerseCast NDI.',
   },
   {
@@ -48,7 +48,7 @@ export const VERSECAST_CREDITS = [
 
 export const VERSECAST_SUPPORT = {
   intro:
-    'Pour l\'installation, la configuration OBS/NDI ou le dépannage réseau, consultez la documentation incluse ou contactez l\'équipe IGF Digital.',
+    'Pour l\'installation, la configuration OBS/NDI ou le dépannage réseau, consultez la documentation incluse ou contactez Jean Kemy Morose.',
   channels: [
     {
       label: 'Documentation',
@@ -67,7 +67,7 @@ export const VERSECAST_SUPPORT = {
     },
     {
       label: 'Assistance',
-      value: 'Équipe IGF Digital',
+      value: 'Jean Kemy Morose',
       href: null,
     },
   ],

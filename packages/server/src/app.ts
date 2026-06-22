@@ -57,6 +57,22 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
     bodyLimit: 10 * 1024 * 1024,
   })
 
+  app.setErrorHandler((error: { statusCode?: number; name?: string; message?: string; code?: string }, request, reply) => {
+    const statusCode = error.statusCode ?? 500
+    request.log.error(
+      { err: error, route: request.url, method: request.method },
+      'API error',
+    )
+    const exposeDetails = statusCode >= 500
+    reply.status(statusCode).send({
+      error: exposeDetails
+        ? `${error.name || 'Error'}: ${error.message || 'Erreur interne du serveur.'}`
+        : error.message || 'Erreur interne du serveur.',
+      code: error.code,
+      route: request.url,
+    })
+  })
+
   await app.register(fastifyWebsocket)
   await registerApiRoutes(app, programManager, stageManager, sessionManager, wsHub, port)
 

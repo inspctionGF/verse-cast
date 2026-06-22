@@ -1,4 +1,4 @@
-import { Download, ExternalLink, RefreshCw, Rocket } from 'lucide-react'
+import { AlertCircle, Download, ExternalLink, RefreshCw, Rocket } from 'lucide-react'
 import { VERSECAST_RELEASES_URL } from '@verse-cast/shared'
 import type { DesktopUpdateStatus } from '../../verse-cast-desktop'
 import { useDesktopUpdater } from '../../hooks/useDesktopUpdater'
@@ -42,19 +42,42 @@ function statusMessage(status: DesktopUpdateStatus | null): string {
   }
 }
 
+function isReleaseMissingError(status: DesktopUpdateStatus | null): boolean {
+  const message = status?.errorMessage ?? ''
+  return status?.phase === 'error' && message.includes('404')
+}
+
+function statusTone(status: DesktopUpdateStatus | null): 'idle' | 'progress' | 'ready' | 'error' {
+  if (!status) return 'idle'
+  if (status.phase === 'error' || status.phase === 'unsupported') return 'error'
+  if (status.phase === 'checking' || status.phase === 'available' || status.phase === 'downloading') {
+    return 'progress'
+  }
+  if (status.phase === 'downloaded' || status.phase === 'not-available') return 'ready'
+  return 'idle'
+}
+
 export function UpdatesSection() {
   const { isDesktop, status, checkForUpdates, installUpdate } = useDesktopUpdater()
 
   if (!isDesktop) {
     return (
-      <section className="vc-prefs-about-block">
-        <h3 className="vc-prefs-about-heading">
-          <Download className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
-          Mises à jour
-        </h3>
-        <p className="vc-prefs-about-text">
-          Les mises à jour automatiques sont gérées par l&apos;application bureau VerseCast NDI.
-          Installez la version Windows pour recevoir les nouvelles versions depuis GitHub Releases.
+      <section className="vc-prefs-about-block vc-prefs-update-card">
+        <div className="vc-prefs-update-head">
+          <div className="vc-prefs-update-title">
+            <span className="vc-prefs-update-icon">
+              <Download className="h-3.5 w-3.5" strokeWidth={2} />
+            </span>
+            <div>
+              <h3 className="vc-prefs-update-heading">Mises à jour</h3>
+              <p className="vc-prefs-update-subtitle">
+                Disponible dans l&apos;application bureau Windows.
+              </p>
+            </div>
+          </div>
+        </div>
+        <p className="vc-prefs-about-text vc-prefs-update-message">
+          Installez VerseCast NDI pour recevoir les nouvelles versions depuis GitHub Releases.
         </p>
         <a
           href={VERSECAST_RELEASES_URL}
@@ -73,17 +96,39 @@ export function UpdatesSection() {
   const canInstall = status?.phase === 'downloaded'
   const showProgress =
     status?.phase === 'downloading' || status?.phase === 'available' || status?.phase === 'downloaded'
+  const tone = statusTone(status)
 
   return (
-    <section className="vc-prefs-about-block">
-      <h3 className="vc-prefs-about-heading">
-        <Download className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
-        Mises à jour
-      </h3>
-      <p className="vc-prefs-about-text">{statusMessage(status)}</p>
+    <section className={`vc-prefs-about-block vc-prefs-update-card vc-prefs-update-card-${tone}`}>
+      <div className="vc-prefs-update-head">
+        <div className="vc-prefs-update-title">
+          <span className="vc-prefs-update-icon">
+            <Download className="h-3.5 w-3.5" strokeWidth={2} />
+          </span>
+          <div>
+            <h3 className="vc-prefs-update-heading">Mises à jour</h3>
+            <p className="vc-prefs-update-subtitle">GitHub Releases · installation automatique</p>
+          </div>
+        </div>
 
-      {status?.currentVersion ? (
-        <p className="vc-prefs-about-version">Version installée : {status.currentVersion}</p>
+        {status?.currentVersion ? (
+          <span className="vc-prefs-update-version">Version {status.currentVersion}</span>
+        ) : null}
+      </div>
+
+      <p className="vc-prefs-about-text vc-prefs-update-message">{statusMessage(status)}</p>
+
+      {isReleaseMissingError(status) ? (
+        <div className="vc-prefs-update-warning" role="status">
+          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
+          <div>
+            <strong>Aucune release publiée</strong>
+            <p>
+              Publiez une release GitHub avec l&apos;installateur NSIS et le fichier
+              latest.yml, ou lancez npm run dist:desktop:publish avec un GH_TOKEN valide.
+            </p>
+          </div>
+        </div>
       ) : null}
 
       {showProgress && status?.percent != null ? (

@@ -243,6 +243,31 @@ export async function registerApiRoutes(
 
   app.get('/api/health', async () => ({ ok: true }))
 
+  app.get('/api/diagnostics', async () => {
+    const diag: Record<string, unknown> = {
+      ok: true,
+      nodeVersion: process.versions.node,
+      electronRunAsNode: process.env.ELECTRON_RUN_AS_NODE === '1',
+      modulesAbi: process.versions.modules,
+      platform: process.platform,
+      arch: process.arch,
+      env: {
+        VERSE_CAST_ROOT: process.env.VERSE_CAST_ROOT ?? null,
+        BIBLE_DB_PATH: process.env.BIBLE_DB_PATH ?? null,
+        SETTINGS_PATH: process.env.SETTINGS_PATH ?? null,
+      },
+    }
+    try {
+      const translations = listTranslations()
+      diag.translationsCount = translations.length
+      diag.translations = translations.map((item) => item.code)
+    } catch (error) {
+      diag.ok = false
+      diag.dbError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    }
+    return diag
+  })
+
   app.get('/api/network', async () => getNetworkInfo(port))
 
   app.get('/api/translations', async () => listTranslations())

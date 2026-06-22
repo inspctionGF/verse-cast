@@ -1,20 +1,17 @@
 import { Settings2 } from 'lucide-react'
-import type { PreferencesSection } from './preferences/types'
 import { Tooltip } from './Tooltip'
 
 interface PreferencesButtonProps {
-  onClick: (section?: PreferencesSection) => void
-  active?: boolean
+  onClick: () => void
 }
 
-export function PreferencesButton({ onClick, active }: PreferencesButtonProps) {
+export function PreferencesButton({ onClick }: PreferencesButtonProps) {
   return (
     <Tooltip label="Préférences (Ctrl+,)">
       <button
         type="button"
-        onClick={() => onClick('general')}
-        className={`vc-btn vc-btn-ghost vc-deck-settings-trigger${active ? ' vc-deck-settings-trigger-open' : ''}`}
-        aria-haspopup="dialog"
+        onClick={onClick}
+        className="vc-btn vc-btn-ghost vc-deck-settings-trigger"
         aria-label="Préférences"
       >
         <Settings2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />

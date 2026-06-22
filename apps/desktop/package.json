@@ -1,6 +1,6 @@
 {
   "name": "@verse-cast/desktop",
-  "version": "1.0.0",
+  "version": "1.0.5",
   "private": true,
   "description": "VerseCast NDI — application bureau (contrôle + sortie OBS)",
   "main": "dist/main.js",
@@ -9,13 +9,13 @@
     "build": "tsc",
     "dev": "wait-on -t 60000 http-get://127.0.0.1:3848 http-get://127.0.0.1:3849/output/ http-get://127.0.0.1:3847/api/health && cross-env PORT=3847 VERSE_CAST_SKIP_SERVER=1 VERSE_CAST_CONTROL_URL=http://127.0.0.1:3848/ VERSE_CAST_OUTPUT_URL=http://127.0.0.1:3849/output/ electron .",
     "start": "electron .",
-    "prepare-pack": "node ../../scripts/generate-app-icons.mjs && node ../../scripts/prepare-desktop-pack.mjs",
+    "prepare-pack": "node ../../scripts/generate-app-icons.mjs && node ../../scripts/prepare-desktop-pack.mjs && node ../../scripts/rebuild-desktop-pack-native.mjs",
     "rebuild:ndi": "node ../../node_modules/@electron/rebuild/lib/cli.js -f -w @stagetimerio/grandiose",
     "pack": "npm run build && npm run prepare-pack && electron-builder --dir",
     "dist": "npm run build && npm run prepare-pack && electron-builder",
     "dist:publish": "npm run build && npm run prepare-pack && electron-builder --publish always"
   },
-  "author": "IGF Digital",
+  "author": "Jean Kemy Morose",
   "build": {
     "appId": "com.igfdigital.versecast",
     "productName": "VerseCast NDI",
@@ -106,11 +106,16 @@
         "en"
       ]
     },
+    "releaseInfo": {
+      "releaseNotesFile": "../../RELEASE_NOTES.md"
+    },
     "publish": [
       {
         "provider": "github",
         "owner": "inspctionGF",
-        "repo": "verse-cast"
+        "repo": "verse-cast",
+        "private": false,
+        "releaseType": "release"
       }
     ]
   },
