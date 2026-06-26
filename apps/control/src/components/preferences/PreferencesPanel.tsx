@@ -15,9 +15,9 @@ import {
   Wifi,
   Wrench,
   Info,
+  Layers,
 } from 'lucide-react'
 import type { NetworkInfo, ThemePreset } from '@verse-cast/shared'
-import { VERSE_CAST_API_PORT, VERSE_CAST_CONTROL_PORT, VERSE_CAST_RENDERER_PORT } from '@verse-cast/shared'
 import { fetchNetworkInfo } from '../../lib/api'
 import { useAppTheme } from '../../hooks/useAppTheme'
 import { useVerseCastDesktop } from '../../hooks/useVerseCastDesktop'
@@ -28,6 +28,7 @@ import { ThemeSelector } from '../ThemeSelector'
 import { NdiSection } from './NdiSection'
 import { AboutSection } from './AboutSection'
 import { UpdatesSection } from './UpdatesSection'
+import { AdvancedSection } from './AdvancedSection'
 import type { PreferencesSection } from './types'
 
 async function copyText(value: string): Promise<boolean> {
@@ -111,11 +112,39 @@ export function PreferencesPanel({
           <p className="vc-prefs-section-desc">
             Réglages généraux de l'interface opérateur et du comportement au démarrage.
           </p>
-          <div className="vc-prefs-card">
-            <p className="vc-prefs-card-title">Thème de l'interface</p>
-            <p className="vc-prefs-card-desc">
-              Basculez entre le mode sombre (régie) et le mode clair (studio).
-            </p>
+          <div className="vc-prefs-general-hero">
+            <div className="vc-prefs-general-hero-copy">
+              <span className="vc-prefs-general-mark" aria-hidden="true">
+                <Settings2 className="h-5 w-5" strokeWidth={2} />
+              </span>
+              <div>
+                <p className="vc-prefs-general-kicker">Centre de contrôle</p>
+                <h3>VerseCast est prêt pour la régie.</h3>
+                <p>
+                  Gardez l'interface lisible en cabine, puis adaptez les sorties et les modules depuis les onglets.
+                </p>
+              </div>
+            </div>
+            <div className="vc-prefs-general-status-grid">
+              <div className="vc-prefs-general-status-card">
+                <MonitorPlay className="h-4 w-4" strokeWidth={2} />
+                <span>Application</span>
+                <strong>{desktop ? 'Desktop détecté' : 'Mode navigateur'}</strong>
+              </div>
+              <div className="vc-prefs-general-status-card">
+                <Radio className="h-4 w-4" strokeWidth={2} />
+                <span>NDI</span>
+                <strong>{ndiState?.running ? 'Actif' : ndiState?.enabled ? 'En attente' : 'Inactif'}</strong>
+              </div>
+            </div>
+          </div>
+          <div className="vc-prefs-card vc-prefs-theme-card">
+            <div>
+              <p className="vc-prefs-card-title">Thème de l'interface</p>
+              <p className="vc-prefs-card-desc">
+                Basculez entre le mode sombre pour la régie et le mode clair pour le studio.
+              </p>
+            </div>
             <div className="vc-prefs-theme-toggle">
               <button
                 type="button"
@@ -137,8 +166,8 @@ export function PreferencesPanel({
           </div>
           <p className="vc-prefs-note">
             {desktop
-              ? 'Application VerseCast Desktop détectée — toutes les fonctions NDI sont disponibles.'
-              : 'Mode navigateur — certaines fonctions nécessitent VerseCast Desktop.'}
+              ? 'Application VerseCast Desktop détectée - toutes les fonctions NDI sont disponibles.'
+              : 'Mode navigateur - certaines fonctions nécessitent VerseCast Desktop.'}
           </p>
         </div>
       ) : null}
@@ -149,52 +178,100 @@ export function PreferencesPanel({
           <p className="vc-prefs-section-desc">
             Contrôlez l'affichage des versets à l'écran : traductions, thème visuel et mode bilingue.
           </p>
-          <div className="vc-deck-settings-sections vc-prefs-appearance-sections">
-            <section className="vc-deck-settings-section">
-              <span className="vc-deck-settings-section-label">Mode bilingue</span>
-              <DualModeToggle
-                enabled={dualMode}
-                secondaryTranslation={secondaryTranslation}
-                translations={translations}
-                onToggle={onDualToggle}
-                onSecondaryChange={onSecondaryChange}
-              />
+          <div className="vc-prefs-appearance-grid">
+            <section className="vc-prefs-setting-card vc-prefs-setting-card-wide">
+              <div className="vc-prefs-setting-card-head">
+                <span className="vc-prefs-setting-card-icon" aria-hidden="true">
+                  <Layers className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <div>
+                  <p className="vc-prefs-setting-card-title">Mode bilingue</p>
+                  <p className="vc-prefs-setting-card-desc">
+                    Affichez deux traductions sur le même verset quand la salle en a besoin.
+                  </p>
+                </div>
+              </div>
+              <div className="vc-prefs-setting-card-control">
+                <DualModeToggle
+                  enabled={dualMode}
+                  secondaryTranslation={secondaryTranslation}
+                  translations={translations}
+                  onToggle={onDualToggle}
+                  onSecondaryChange={onSecondaryChange}
+                />
+              </div>
             </section>
-            <section className="vc-deck-settings-section">
-              <span className="vc-deck-settings-section-label">Thème visuel</span>
-              <ThemeSelector
-                presets={themePresets}
-                activeThemeId={activeThemeId}
-                onChange={onThemeChange}
-              />
+
+            <section className="vc-prefs-setting-card">
+              <div className="vc-prefs-setting-card-head">
+                <span className="vc-prefs-setting-card-icon" aria-hidden="true">
+                  <Palette className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <div>
+                  <p className="vc-prefs-setting-card-title">Thème visuel</p>
+                  <p className="vc-prefs-setting-card-desc">
+                    Choisissez le rendu projeté sur l'écran principal.
+                  </p>
+                </div>
+              </div>
+              <div className="vc-prefs-setting-card-control">
+                <ThemeSelector
+                  presets={themePresets}
+                  activeThemeId={activeThemeId}
+                  onChange={onThemeChange}
+                />
+              </div>
             </section>
-            <label className="vc-deck-settings-switch-row">
-              <span className="vc-deck-settings-switch-copy">
-                <Globe2 className="h-3.5 w-3.5 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
-                <span>Rechercher dans toutes les traductions</span>
+
+            <label className="vc-prefs-setting-card vc-prefs-setting-card-toggle">
+              <div className="vc-prefs-setting-card-head">
+                <span className="vc-prefs-setting-card-icon" aria-hidden="true">
+                  <Globe2 className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <div>
+                  <p className="vc-prefs-setting-card-title">Recherche globale</p>
+                  <p className="vc-prefs-setting-card-desc">
+                    Cherchez dans toutes les traductions au lieu de limiter la recherche à la langue active.
+                  </p>
+                </div>
+              </div>
+              <span className="vc-prefs-setting-card-switch">
+                <input
+                  type="checkbox"
+                  checked={searchAllTranslations}
+                  onChange={(event) => onSearchAllChange(event.target.checked)}
+                  className="vc-switch-input"
+                />
+                <span className="vc-switch-track" aria-hidden="true" />
               </span>
-              <input
-                type="checkbox"
-                checked={searchAllTranslations}
-                onChange={(event) => onSearchAllChange(event.target.checked)}
-                className="vc-switch-input"
-              />
-              <span className="vc-switch-track" aria-hidden="true" />
             </label>
-            <label className="vc-deck-settings-section vc-deck-settings-field-translation">
-              <span className="vc-deck-settings-section-label">Traduction principale</span>
-              <Combobox
-                value={translation}
-                onChange={onTranslationChange}
-                ariaLabel="Traduction principale"
-                fullWidth
-                leadingIcon={<Languages className="h-3.5 w-3.5" strokeWidth={2} />}
-                options={translations.map((item) => ({
-                  value: item.code,
-                  label: `${item.code} — ${item.name}`,
-                }))}
-              />
-            </label>
+
+            <section className="vc-prefs-setting-card vc-prefs-setting-card-wide">
+              <div className="vc-prefs-setting-card-head">
+                <span className="vc-prefs-setting-card-icon" aria-hidden="true">
+                  <Languages className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <div>
+                  <p className="vc-prefs-setting-card-title">Traduction principale</p>
+                  <p className="vc-prefs-setting-card-desc">
+                    Définissez la langue par défaut pour la recherche, la file et l'affichage.
+                  </p>
+                </div>
+              </div>
+              <div className="vc-prefs-setting-card-control">
+                <Combobox
+                  value={translation}
+                  onChange={onTranslationChange}
+                  ariaLabel="Traduction principale"
+                  fullWidth
+                  leadingIcon={<Languages className="h-3.5 w-3.5" strokeWidth={2} />}
+                  options={translations.map((item) => ({
+                    value: item.code,
+                    label: `${item.code} - ${item.name}`,
+                  }))}
+                />
+              </div>
+            </section>
           </div>
         </div>
       ) : null}
@@ -275,9 +352,7 @@ export function PreferencesPanel({
               <ul className="vc-prefs-lan-list">
                 {networkInfo.addresses.map((entry) => (
                   <li key={entry.address}>
-                    <p className="vc-prefs-lan-iface">
-                      {entry.interface} — {entry.address}
-                    </p>
+                    <p className="vc-prefs-lan-iface">{entry.interface} - {entry.address}</p>
                     <p className="vc-prefs-lan-url">{entry.outputTransparentUrl}</p>
                   </li>
                 ))}
@@ -288,43 +363,11 @@ export function PreferencesPanel({
       ) : null}
 
       {section === 'advanced' ? (
-        <div className="vc-prefs-section">
-          <h2 className="vc-prefs-section-title">Avancé</h2>
-          <p className="vc-prefs-section-desc">
-            Informations techniques pour le diagnostic réseau et le déploiement local.
-          </p>
-          <dl className="vc-prefs-telemetry-grid vc-prefs-advanced-grid">
-            <div>
-              <dt>Port API</dt>
-              <dd>{networkInfo?.port ?? VERSE_CAST_API_PORT}</dd>
-            </div>
-            <div>
-              <dt>Mode réseau</dt>
-              <dd>{networkInfo?.unified ? 'Unifié (prod)' : 'Multi-ports (dev)'}</dd>
-            </div>
-            <div>
-              <dt>Port contrôle</dt>
-              <dd>{VERSE_CAST_CONTROL_PORT}</dd>
-            </div>
-            <div>
-              <dt>Port overlay</dt>
-              <dd>{VERSE_CAST_RENDERER_PORT}</dd>
-            </div>
-            <div>
-              <dt>Hôte LAN</dt>
-              <dd>{networkInfo?.lanHost ?? '—'}</dd>
-            </div>
-            <div>
-              <dt>Version app</dt>
-              <dd>{ndiState?.appVersion ?? '—'}</dd>
-            </div>
-          </dl>
-          {desktop ? (
-            <p className="vc-prefs-note">
-              Données utilisateur : consultez le menu Aide → Dossier de données dans VerseCast Desktop.
-            </p>
-          ) : null}
-        </div>
+        <AdvancedSection
+          networkInfo={networkInfo}
+          appVersion={ndiState?.appVersion}
+          isDesktop={Boolean(desktop)}
+        />
       ) : null}
 
       {section === 'about' ? (

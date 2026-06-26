@@ -37,6 +37,9 @@ export function LivePreview({
   onSelectPreviewStage,
 }: LivePreviewProps) {
   const activePreviewStageId = previewStageId ?? stages[0]?.id
+  const activeStage = activePreviewStageId
+    ? stages.find((stage) => stage.id === activePreviewStageId)
+    : undefined
   const tabStageState = activePreviewStageId ? stageStates[activePreviewStageId] : null
   const baseState = tabStageState ?? state
 
@@ -45,7 +48,7 @@ export function LivePreview({
     ? buildStageOutputUrl(
         outputBase,
         activePreviewStageId,
-        Boolean(stages.find((stage) => stage.id === activePreviewStageId)?.output.transparent),
+        Boolean(activeStage?.output.transparent),
       )
     : import.meta.env.DEV
       ? verseCastRendererUrl()
@@ -101,12 +104,19 @@ export function LivePreview({
     : '/designer'
 
   return (
-    <CollapsiblePane id="panel-preview" className="vc-collapsible-pane-grow">
+    <CollapsiblePane id="panel-preview" className="vc-collapsible-pane-grow vc-preview-pane">
       <CollapsiblePane.Header className="vc-panel-header vc-preview-panel-header">
         <div className="vc-panel-header-leading">
-          <div className="vc-panel-title" title="Aperçu live">
-            <Monitor className="h-3.5 w-3.5 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
-            <span className="vc-panel-title-label">Aperçu live</span>
+          <div className="vc-panel-title vc-preview-title" title="Aperçu live">
+            <span className="vc-preview-title-icon" aria-hidden="true">
+              <Monitor className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            </span>
+            <span className="vc-preview-title-copy">
+              <span className="vc-panel-title-label">Aperçu live</span>
+              <span className="vc-preview-title-meta">
+                {activeStage?.output.transparent ? 'Fond transparent' : 'Sortie opaque'}
+              </span>
+            </span>
           </div>
           {stages.length > 1 ? (
             <div
@@ -173,9 +183,9 @@ export function LivePreview({
               type="button"
               onClick={onBlack}
               disabled={busy}
-              aria-label="Kache écran"
+              aria-label="Masquer l'écran"
               aria-pressed={baseState.mode === 'black'}
-              title="Kache écran (B ou Échap)"
+              title="Masquer l'écran (B ou Échap)"
               className={`vc-btn vc-btn-ghost vc-preview-header-action vc-preview-black-btn${
                 baseState.mode === 'black' ? ' vc-preview-black-btn-on' : ''
               }`}

@@ -129,6 +129,9 @@ export function DesktopTitleBar() {
         role="banner"
         style={{ height: desktop.titleBarHeight }}
       >
+        <div className="vc-desktop-titlebar-brand" aria-label="VerseCast">
+          <img src="/favicon.png" alt="" className="vc-desktop-titlebar-logo" draggable={false} />
+        </div>
         <nav className="vc-desktop-titlebar-menus" aria-label="Menu principal">
           {menuLabels.map((label) => (
             <button
@@ -144,7 +147,7 @@ export function DesktopTitleBar() {
           ))}
         </nav>
         <div className="vc-desktop-titlebar-drag" aria-hidden="true">
-          <span className="vc-desktop-titlebar-label">VerseCast — Contrôle</span>
+          <span className="vc-desktop-titlebar-label">VerseCast - Contrôle</span>
         </div>
       </header>
 

@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -7,6 +8,23 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const moduleDir = path.join(root, 'node_modules', 'better-sqlite3')
 const binaryPath = path.join(moduleDir, 'build', 'Release', 'better_sqlite3.node')
 const nodeGypPath = path.join(root, 'node_modules', 'node-gyp', 'bin', 'node-gyp.js')
+
+// `--force` ignore le test de chargement et recompile systématiquement.
+const force = process.argv.includes('--force')
+
+// Le serveur de dev (tsx) tourne sous le Node système courant. Si le binaire se
+// charge déjà sous ce Node (bon ABI), inutile de recompiler : on évite ainsi un
+// rebuild coûteux à chaque démarrage tout en garantissant un binaire compatible.
+function binaryLoadsUnderCurrentNode() {
+  if (!existsSync(binaryPath)) return false
+  try {
+    const requireFromRoot = createRequire(path.join(root, 'noop.cjs'))
+    requireFromRoot('better-sqlite3')
+    return true
+  } catch {
+    return false
+  }
+}
 const packFallback = path.join(
   root,
   'apps',
@@ -71,6 +89,13 @@ function copyFromPackFallback() {
 
 if (!existsSync(path.join(moduleDir, 'package.json'))) {
   console.log('[postinstall] better-sqlite3 absent — rien à compiler.')
+  process.exit(0)
+}
+
+if (!force && binaryLoadsUnderCurrentNode()) {
+  console.log(
+    `[postinstall] better-sqlite3 déjà compatible avec Node ${process.version} (ABI ${process.versions.modules}) — recompilation ignorée.`,
+  )
   process.exit(0)
 }
 

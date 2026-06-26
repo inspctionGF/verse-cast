@@ -164,35 +164,42 @@ export function BrowsePanel({
 
   return (
     <CollapsiblePane id="panel-navigation" className="vc-collapsible-pane-fill">
-      <CollapsiblePane.Header className="vc-panel-header">
-        <div className="vc-panel-title">
+      <CollapsiblePane.Header className="vc-panel-header vc-nav-panel-header">
+        <div className="vc-nav-heading">
           {showBack ? (
             <button
               type="button"
               onClick={handleBack}
-              className="vc-btn vc-btn-ghost vc-btn-icon mr-1"
+              className="vc-btn vc-btn-ghost vc-btn-icon vc-nav-back-btn"
               title="Retour"
               aria-label="Retour"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={2} />
             </button>
           ) : (
-            <BookOpen className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
+            <span className="vc-nav-heading-icon" aria-hidden="true">
+              <BookOpen className="h-3.5 w-3.5" strokeWidth={2} />
+            </span>
           )}
-          Navigation
+          <span className="vc-nav-heading-copy">
+            <span className="vc-nav-kicker">Sélection biblique</span>
+            <span className="vc-nav-title">Navigation</span>
+          </span>
         </div>
         <div className="vc-nav-density">
           <button
             type="button"
             className={`vc-nav-density-btn${density === 'compact' ? ' vc-nav-density-btn-active' : ''}`}
             onClick={() => setDensity('compact')}
+            aria-pressed={density === 'compact'}
           >
-            Compact
+            Dense
           </button>
           <button
             type="button"
             className={`vc-nav-density-btn${density === 'comfortable' ? ' vc-nav-density-btn-active' : ''}`}
             onClick={() => setDensity('comfortable')}
+            aria-pressed={density === 'comfortable'}
           >
             Aéré
           </button>
@@ -211,7 +218,8 @@ export function BrowsePanel({
             setStep('books')
           }}
         >
-          Livres
+          <span className="vc-nav-tab-label">Livres</span>
+          <span className="vc-nav-tab-meta">{filteredBooks.length}</span>
         </button>
         <button
           type="button"
@@ -225,7 +233,10 @@ export function BrowsePanel({
             setStep('chapters')
           }}
         >
-          {selectedBook ? selectedBook.abbrFr : 'Chapitres'}
+          <span className="vc-nav-tab-label">{selectedBook ? selectedBook.abbrFr : 'Chapitres'}</span>
+          <span className="vc-nav-tab-meta">
+            {selectedBook ? `${selectedBook.chapterCount} ch.` : 'Livre'}
+          </span>
         </button>
         <button
           type="button"
@@ -238,14 +249,17 @@ export function BrowsePanel({
             setStep('verses')
           }}
         >
-          {selectedChapter ? `V. ${selectedChapter}` : 'Versets'}
+          <span className="vc-nav-tab-label">{selectedChapter ? `Chap. ${selectedChapter}` : 'Versets'}</span>
+          <span className="vc-nav-tab-meta">
+            {selectedChapter ? `${chapterVerses.length} vers.` : 'Chapitre'}
+          </span>
         </button>
       </div>
 
       <div className={`vc-panel-body vc-scroll vc-nav-body vc-nav-body-${density}`}>
         {step === 'books' && (
           <div className="vc-nav-step">
-            <div className="vc-nav-toolbar">
+            <div className="vc-nav-toolbar vc-nav-toolbar-card">
               <div className="vc-nav-search">
                 <Search className="vc-nav-search-icon" strokeWidth={2} aria-hidden="true" />
                 <input
@@ -257,23 +271,22 @@ export function BrowsePanel({
                   aria-label="Filtrer les livres"
                 />
               </div>
-            </div>
-
-            <div className="vc-nav-chip-row">
-              {([
-                ['all', 'Tous'],
-                ['ot', 'AT (39)'],
-                ['nt', 'NT (27)'],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setTestament(value)}
-                  className={`vc-chip ${testament === value ? 'vc-chip-active' : ''}`}
-                >
-                  {label}
-                </button>
-              ))}
+              <div className="vc-nav-chip-row vc-nav-chip-row-inline">
+                {([
+                  ['all', 'Tous'],
+                  ['ot', 'Ancien'],
+                  ['nt', 'Nouveau'],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setTestament(value)}
+                    className={`vc-chip vc-nav-filter-chip ${testament === value ? 'vc-chip-active' : ''}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {filteredBooks.length === 0 && books.length > 0 && (
@@ -306,31 +319,37 @@ export function BrowsePanel({
 
         {step === 'chapters' && selectedBook && (
           <div className="vc-nav-step">
-            <p className="vc-nav-context">
-              {selectedBook.nameFr}
-              <span className="vc-nav-context-meta">{selectedBook.chapterCount} chapitres</span>
-            </p>
-
-            <form className="vc-nav-jump" onSubmit={handleChapterJumpSubmit}>
-              <label className="vc-nav-jump-label" htmlFor="chapter-jump">
-                Aller au chapitre
-              </label>
-              <div className="vc-nav-jump-row">
-                <input
-                  id="chapter-jump"
-                  type="number"
-                  min={1}
-                  max={selectedBook.chapterCount}
-                  value={chapterJump}
-                  onChange={(event) => setChapterJump(event.target.value)}
-                  placeholder={`1-${selectedBook.chapterCount}`}
-                  className="vc-input vc-nav-jump-input"
-                />
-                <button type="submit" className="vc-btn vc-btn-secondary text-xs">
-                  Ouvrir
-                </button>
+            <div className="vc-nav-context-card">
+              <div>
+                <p className="vc-nav-context">
+                  {selectedBook.nameFr}
+                  <span className="vc-nav-context-meta">{selectedBook.chapterCount} chapitres</span>
+                </p>
+                <p className="vc-nav-hint">Choisissez un chapitre ou ouvrez-le directement.</p>
               </div>
-            </form>
+
+              <form className="vc-nav-jump" onSubmit={handleChapterJumpSubmit}>
+                <label className="vc-nav-jump-label" htmlFor="chapter-jump">
+                  <span>Aller au chapitre</span>
+                  <span className="vc-nav-jump-range">1 à {selectedBook.chapterCount}</span>
+                </label>
+                <div className="vc-nav-jump-row">
+                  <input
+                    id="chapter-jump"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={selectedBook.chapterCount}
+                    value={chapterJump}
+                    onChange={(event) => setChapterJump(event.target.value)}
+                    className="vc-input vc-nav-jump-input"
+                  />
+                  <button type="submit" className="vc-btn vc-btn-secondary text-xs">
+                    Ouvrir
+                  </button>
+                </div>
+              </form>
+            </div>
 
             <div className={`vc-nav-grid vc-nav-grid-chapters vc-nav-grid-${density}`}>
               {Array.from({ length: selectedBook.chapterCount }, (_, index) => {
@@ -354,11 +373,18 @@ export function BrowsePanel({
 
         {step === 'verses' && selectedBook && selectedChapter && (
           <div className="vc-nav-step">
-            <div className="vc-nav-toolbar">
-              <p className="vc-nav-context">
-                {selectedBook.nameFr}
-                <span className="vc-nav-context-meta">Chapitre {selectedChapter}</span>
-              </p>
+            <div className="vc-nav-toolbar vc-nav-context-card vc-nav-context-card-verse">
+              <div>
+                <p className="vc-nav-context">
+                  {selectedBook.nameFr}
+                  <span className="vc-nav-context-meta">Chapitre {selectedChapter}</span>
+                </p>
+                <p className="vc-nav-hint">
+                  {chapterVerses.length > 0
+                    ? 'Prévisualisez un verset ou ajoutez-le à la file.'
+                    : 'Chargement des versets.'}
+                </p>
+              </div>
               <div className="vc-nav-view-toggle">
                 <button
                   type="button"
@@ -381,12 +407,6 @@ export function BrowsePanel({
 
             {chapterVerses.length === 0 && (
               <p className="vc-nav-hint">Chargement des versets…</p>
-            )}
-
-            {chapterVerses.length > 0 && (
-              <p className="vc-nav-hint vc-nav-verse-hint">
-                Clic gauche : prévisualiser · Clic droit ou + : ajouter à la file
-              </p>
             )}
 
             {verseView === 'grid' ? (

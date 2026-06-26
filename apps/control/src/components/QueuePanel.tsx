@@ -49,8 +49,10 @@ export function QueuePanel({
     <CollapsiblePane id="panel-queue" className="vc-collapsible-subpane vc-queue-pane">
       <CollapsiblePane.Header className="vc-collapsible-subpane-header vc-queue-pane-header">
         <div className="vc-panel-title">
-          <ListOrdered className="h-4 w-4 text-[var(--vc-accent)]" strokeWidth={2} />
-          File ({queue.length}/20)
+          <span className="vc-subpane-title-icon" aria-hidden="true">
+            <ListOrdered className="h-3.5 w-3.5" strokeWidth={2} />
+          </span>
+          <span>File ({queue.length}/20)</span>
         </div>
         <div className="vc-queue-actions">
           <button
@@ -66,7 +68,7 @@ export function QueuePanel({
             type="button"
             onClick={onNext}
             disabled={busy || queue.length === 0}
-            title="Verset suivant — retire le premier de la file (N ou Espace)"
+            title="Verset suivant, retire le premier de la file (N ou Espace)"
             className="vc-btn vc-btn-secondary vc-queue-action-btn"
           >
             <SkipForward className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -99,7 +101,7 @@ export function QueuePanel({
                   onClick={() => onSelect(item)}
                   title="Afficher ce verset (reste dans la file)"
                 >
-                  <span className="font-mono text-[var(--vc-text-faint)]">{index + 1}.</span>{' '}
+                  <span className="vc-queue-row-index">{index + 1}</span>
                   <span className="vc-ref">{item.reference}</span>
                   {item.dual && item.secondaryTranslation ? ` + ${item.secondaryTranslation}` : ''}
                 </button>

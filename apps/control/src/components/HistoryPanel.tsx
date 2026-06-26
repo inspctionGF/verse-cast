@@ -23,8 +23,10 @@ export function HistoryPanel({ history, onSelect }: HistoryPanelProps) {
     <CollapsiblePane id="panel-history" className="vc-collapsible-subpane vc-history-pane">
       <CollapsiblePane.Header className="vc-collapsible-subpane-header">
         <div className="vc-panel-title">
-          <History className="h-4 w-4 text-[var(--vc-accent)]" strokeWidth={2} />
-          Historique ({history.length})
+          <span className="vc-subpane-title-icon" aria-hidden="true">
+            <History className="h-3.5 w-3.5" strokeWidth={2} />
+          </span>
+          <span>Historique ({history.length})</span>
         </div>
       </CollapsiblePane.Header>
 

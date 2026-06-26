@@ -1,5 +1,6 @@
 import type {
   CompanionLoginResult,
+  CompanionPreviewResult,
   CompanionSetupResult,
   CompanionStatus,
   SearchResult,
@@ -71,6 +72,37 @@ export function searchCompanionVerses(
 ): Promise<SearchResult[]> {
   const params = new URLSearchParams({ q: query, translation })
   return companionRequest(`/api/companion/search?${params}`, token)
+}
+
+export async function companionPreview(
+  token: string,
+  ref: string,
+  translation: string,
+  dual = false,
+  secondaryTranslation?: string,
+): Promise<CompanionPreviewResult | null> {
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  headers.set(COMPANION_TOKEN_HEADER, token)
+
+  let response: Response
+  try {
+    response = await fetch('/api/companion/preview', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ref, translation, dual, secondaryTranslation }),
+    })
+  } catch {
+    throw new Error('Connexion au serveur impossible. Vérifiez le réseau local.')
+  }
+
+  if (response.status === 404) return null
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Erreur réseau.' }))
+    throw new Error(error.error ?? `Erreur ${response.status}`)
+  }
+
+  return response.json() as Promise<CompanionPreviewResult>
 }
 
 export function companionDisplay(

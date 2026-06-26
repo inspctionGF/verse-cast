@@ -18,7 +18,7 @@ interface NdiSectionProps {
 }
 
 function formatTelemetryAge(iso: string | undefined): string {
-  if (!iso) return '—'
+  if (!iso) return 'N/D'
   const deltaSec = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
   if (deltaSec < 5) return 'à l\'instant'
   if (deltaSec < 60) return `il y a ${deltaSec} s`
@@ -26,7 +26,7 @@ function formatTelemetryAge(iso: string | undefined): string {
 }
 
 function formatMetric(value: number | undefined, suffix = ''): string {
-  if (value === undefined || Number.isNaN(value)) return '—'
+  if (value === undefined || Number.isNaN(value)) return 'N/D'
   return `${value}${suffix}`
 }
 
@@ -179,60 +179,28 @@ export function NdiSection({ active }: NdiSectionProps) {
   )
 
   return (
-    <div className="vc-prefs-section">
-      <header className="vc-prefs-section-head">
-        <div className="vc-prefs-section-head-copy">
-          <h2 className="vc-prefs-section-title">NDI</h2>
-          <p className="vc-prefs-section-desc">
-            Le module NDI diffuse chaque stage actif en source vidéo sur le réseau local pour OBS,
-            vMix et les régie compatibles NDI. Le stage « OBS / Stream » (lower third) apparaît sous
-            le nom <strong>VerseCast-LowerThird</strong>.
-          </p>
+    <div className="vc-prefs-section vc-prefs-ndi-page">
+      <header className="vc-prefs-ndi-hero">
+        <div className="vc-prefs-ndi-hero-copy">
+          <span className="vc-prefs-ndi-hero-icon" aria-hidden="true">
+            <Radio className="h-5 w-5" strokeWidth={2} />
+          </span>
+          <div>
+            <h2 className="vc-prefs-section-title">NDI</h2>
+            <p className="vc-prefs-section-desc">
+              Diffuse chaque stage actif en source vidéo sur le réseau local pour OBS, vMix et les régies compatibles.
+              Le stage OBS / Stream apparaît sous le nom <strong>VerseCast-LowerThird</strong>.
+            </p>
+          </div>
         </div>
-        <div className="vc-prefs-ndi-actions">
-          <button
-            type="button"
-            className="vc-btn vc-btn-danger vc-prefs-ndi-action"
-            disabled={!ndiState?.enabled || busy !== null}
-            onClick={() => void handleStop()}
-          >
-            <Power className="h-3.5 w-3.5" strokeWidth={2} />
-            Arrêter
-          </button>
-          <button
-            type="button"
-            className="vc-btn vc-btn-ghost vc-prefs-ndi-action"
-            disabled={busy !== null || !desktop}
-            onClick={() => void handleRestart()}
-            title="Relancer la capture et l'envoi NDI"
-          >
-            <RefreshCw className={`h-3.5 w-3.5${busy === 'restart' ? ' vc-spin' : ''}`} strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            className="vc-btn vc-btn-ghost vc-prefs-ndi-action vc-prefs-ndi-action-danger"
-            disabled={busy !== null || !desktop}
-            onClick={() => void handleReset()}
-            title="Réinitialiser le module NDI"
-          >
-            <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
+        <div className="vc-prefs-ndi-hero-status">
+          <span className={`vc-prefs-status-pill ${ndiState?.installed ? 'vc-prefs-status-ok' : 'vc-prefs-status-warn'}`}>
+            {ndiState?.installed ? 'Installé' : 'Non installé'}
+          </span>
+          {ndiState?.moduleVersion ? <span className="vc-prefs-version-pill">v{ndiState.moduleVersion}</span> : null}
+          <span className={`vc-prefs-status-pill vc-prefs-status-${variant}`}>{ndiStatusLabel(ndiState)}</span>
         </div>
       </header>
-
-      <div className="vc-prefs-ndi-badges">
-        <span className={`vc-prefs-status-pill ${ndiState?.installed ? 'vc-prefs-status-ok' : 'vc-prefs-status-warn'}`}>
-          <span className="vc-prefs-status-dot" aria-hidden="true" />
-          {ndiState?.installed ? 'Installé' : 'Non installé'}
-        </span>
-        {ndiState?.moduleVersion ? (
-          <span className="vc-prefs-version-pill">v{ndiState.moduleVersion}</span>
-        ) : null}
-        <span className={`vc-prefs-status-pill vc-prefs-status-${variant}`}>
-          <span className="vc-prefs-status-dot" aria-hidden="true" />
-          {ndiStatusLabel(ndiState)}
-        </span>
-      </div>
 
       {!desktop ? (
         <p className="vc-prefs-note">
@@ -244,140 +212,193 @@ export function NdiSection({ active }: NdiSectionProps) {
       {ndiState?.lastError ? <p className="vc-prefs-error">{ndiState.lastError}</p> : null}
       {error ? <p className="vc-prefs-error">{error}</p> : null}
 
-      <div className="vc-prefs-telemetry">
-        <div className="vc-prefs-telemetry-head">
-          <span className="vc-prefs-telemetry-title">Télémétrie temps réel</span>
-          <span className="vc-prefs-telemetry-updated" key={telemetryTick}>
-            Mis à jour {formatTelemetryAge(displayTelemetry?.updatedAt)}
-          </span>
+      <div className="vc-prefs-ndi-grid">
+        <div className="vc-prefs-telemetry vc-prefs-ndi-card vc-prefs-ndi-card-wide">
+          <div className="vc-prefs-telemetry-head">
+            <span className="vc-prefs-telemetry-title">Télémétrie temps réel</span>
+            <span className="vc-prefs-telemetry-updated" key={telemetryTick}>
+              Mis à jour {formatTelemetryAge(displayTelemetry?.updatedAt)}
+            </span>
+          </div>
+          <dl className="vc-prefs-telemetry-grid">
+            <div>
+              <dt>FPS rendu</dt>
+              <dd>{formatMetric(displayTelemetry?.renderFps)}</dd>
+            </div>
+            <div>
+              <dt>FPS envoi</dt>
+              <dd>{formatMetric(displayTelemetry?.sendFps)}</dd>
+            </div>
+            <div>
+              <dt>Frames perdues</dt>
+              <dd>{formatMetric(displayTelemetry?.droppedFrames)}</dd>
+            </div>
+            <div>
+              <dt>Échecs envoi</dt>
+              <dd>{formatMetric(displayTelemetry?.sendFailures)}</dd>
+            </div>
+            <div>
+              <dt>Frame moy. (ms)</dt>
+              <dd>{formatMetric(displayTelemetry?.avgFrameMs)}</dd>
+            </div>
+            <div>
+              <dt>Frame P95 (ms)</dt>
+              <dd>{formatMetric(displayTelemetry?.p95FrameMs)}</dd>
+            </div>
+            <div>
+              <dt>Backend</dt>
+              <dd>{ndiState?.installed ? 'grandiose' : 'N/D'}</dd>
+            </div>
+            <div>
+              <dt>Avertissements</dt>
+              <dd>{ndiState?.lastError ? 'erreur active' : 'aucun'}</dd>
+            </div>
+          </dl>
         </div>
-        <dl className="vc-prefs-telemetry-grid">
-          <div>
-            <dt>FPS rendu</dt>
-            <dd>{formatMetric(displayTelemetry?.renderFps)}</dd>
-          </div>
-          <div>
-            <dt>FPS envoi</dt>
-            <dd>{formatMetric(displayTelemetry?.sendFps)}</dd>
-          </div>
-          <div>
-            <dt>Frames perdues</dt>
-            <dd>{formatMetric(displayTelemetry?.droppedFrames)}</dd>
-          </div>
-          <div>
-            <dt>Échecs envoi</dt>
-            <dd>{formatMetric(displayTelemetry?.sendFailures)}</dd>
-          </div>
-          <div>
-            <dt>Frame moy. (ms)</dt>
-            <dd>{formatMetric(displayTelemetry?.avgFrameMs)}</dd>
-          </div>
-          <div>
-            <dt>Frame P95 (ms)</dt>
-            <dd>{formatMetric(displayTelemetry?.p95FrameMs)}</dd>
-          </div>
-          <div>
-            <dt>Backend</dt>
-            <dd>{ndiState?.installed ? 'grandiose' : '—'}</dd>
-          </div>
-          <div>
-            <dt>Avertissements</dt>
-            <dd>{ndiState?.lastError ? 'erreur active' : 'aucun'}</dd>
-          </div>
-        </dl>
-      </div>
 
-      <label className="vc-prefs-field">
-        <span className="vc-prefs-field-label">Emplacement</span>
-        <div className="vc-prefs-path-row">
-          <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
+        <section className="vc-prefs-ndi-card">
+          <div className="vc-prefs-ndi-card-head">
+            <FolderOpen className="h-4 w-4" strokeWidth={2} />
+            <div>
+              <h3>Installation</h3>
+              <p>Emplacement du module NDI utilisé par VerseCast Desktop.</p>
+            </div>
+          </div>
+          <div className="vc-prefs-path-row">
+            <input
+              type="text"
+              readOnly
+              value={ndiState?.installPath ?? 'VerseCast Desktop requis'}
+              className="vc-prefs-path-input"
+            />
+          </div>
+        </section>
+
+        <section className="vc-prefs-ndi-card">
+          <div className="vc-prefs-ndi-card-head">
+            <Power className="h-4 w-4" strokeWidth={2} />
+            <div>
+              <h3>Actions rapides</h3>
+              <p>Relancez ou réinitialisez le module sans quitter les préférences.</p>
+            </div>
+          </div>
+          <div className="vc-prefs-ndi-actions">
+            <button
+              type="button"
+              className="vc-btn vc-btn-danger vc-prefs-ndi-action"
+              disabled={!ndiState?.enabled || busy !== null}
+              onClick={() => void handleStop()}
+            >
+              <Power className="h-3.5 w-3.5" strokeWidth={2} />
+              Arrêter
+            </button>
+            <button
+              type="button"
+              className="vc-btn vc-btn-ghost vc-prefs-ndi-action"
+              disabled={busy !== null || !desktop}
+              onClick={() => void handleRestart()}
+              title="Relancer la capture et l'envoi NDI"
+            >
+              <RefreshCw className={`h-3.5 w-3.5${busy === 'restart' ? ' vc-spin' : ''}`} strokeWidth={2} />
+              Relancer
+            </button>
+            <button
+              type="button"
+              className="vc-btn vc-btn-ghost vc-prefs-ndi-action vc-prefs-ndi-action-danger"
+              disabled={busy !== null || !desktop}
+              onClick={() => void handleReset()}
+              title="Réinitialiser le module NDI"
+            >
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+              Réinitialiser
+            </button>
+          </div>
+        </section>
+
+        <label className="vc-prefs-ndi-card vc-prefs-ndi-toggle-card">
+          <span className="vc-deck-settings-switch-copy">
+            <Radio className="h-4 w-4 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
+            <span>
+              <span className="vc-prefs-switch-title">Démarrer avec VerseCast</span>
+              <span className="vc-prefs-switch-sub">
+                Active le NDI automatiquement à l'ouverture de VerseCast Desktop.
+              </span>
+            </span>
+          </span>
           <input
-            type="text"
-            readOnly
-            value={ndiState?.installPath ?? 'VerseCast Desktop requis'}
-            className="vc-prefs-path-input"
+            type="checkbox"
+            checked={ndiState?.ndiAutoStart ?? true}
+            disabled={busy === 'auto'}
+            onChange={(event) => void handleAutoStart(event.target.checked)}
+            className="vc-switch-input"
           />
-        </div>
-      </label>
+          <span className="vc-switch-track" aria-hidden="true" />
+        </label>
 
-      <label className="vc-deck-settings-switch-row vc-prefs-auto-start">
-        <span className="vc-deck-settings-switch-copy">
-          <Radio className="h-3.5 w-3.5 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
-          <span>
-            <span className="vc-prefs-switch-title">Démarrer avec VerseCast</span>
-            <span className="vc-prefs-switch-sub">
-              Active le NDI automatiquement à l'ouverture de VerseCast Desktop.
+        <label className="vc-prefs-ndi-card vc-prefs-ndi-toggle-card">
+          <span className="vc-deck-settings-switch-copy">
+            <RotateCcw className="h-4 w-4 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
+            <span>
+              <span className="vc-prefs-switch-title">Activer le NDI</span>
+              <span className="vc-prefs-switch-sub">
+                Lance la diffusion réseau pour tous les stages NDI configurés.
+              </span>
             </span>
           </span>
-        </span>
-        <input
-          type="checkbox"
-          checked={ndiState?.ndiAutoStart ?? true}
-          disabled={busy === 'auto'}
-          onChange={(event) => void handleAutoStart(event.target.checked)}
-          className="vc-switch-input"
-        />
-        <span className="vc-switch-track" aria-hidden="true" />
-      </label>
+          <input
+            type="checkbox"
+            checked={ndiState?.enabled ?? false}
+            disabled={busy !== null}
+            onChange={async (event) => {
+              setError(null)
+              try {
+                const state = await setNdiEnabled(event.target.checked)
+                onNdiChange(state)
+                await syncDesktopNdi()
+                const response = await fetchNdiState()
+                setNdiStates(response.states ?? [])
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Impossible de modifier le NDI.')
+              }
+            }}
+            className="vc-switch-input"
+          />
+          <span className="vc-switch-track" aria-hidden="true" />
+        </label>
 
-      <label className="vc-deck-settings-switch-row">
-        <span className="vc-deck-settings-switch-copy">
-          <RotateCcw className="h-3.5 w-3.5 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
-          <span>
-            <span className="vc-prefs-switch-title">Activer le NDI</span>
-            <span className="vc-prefs-switch-sub">
-              Lance la diffusion réseau pour tous les stages NDI configurés.
-            </span>
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          checked={ndiState?.enabled ?? false}
-          disabled={busy !== null}
-          onChange={async (event) => {
-            setError(null)
-            try {
-              const state = await setNdiEnabled(event.target.checked)
-              onNdiChange(state)
-              await syncDesktopNdi()
-              const response = await fetchNdiState()
-              setNdiStates(response.states ?? [])
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'Impossible de modifier le NDI.')
-            }
-          }}
-          className="vc-switch-input"
-        />
-        <span className="vc-switch-track" aria-hidden="true" />
-      </label>
-
-      {ndiStates.length > 0 ? (
-        <div className="vc-prefs-ndi-sources">
-          <p className="vc-prefs-ndi-sources-title">Sources visibles sur le réseau</p>
-          <ul className="vc-prefs-ndi-sources-list">
-            {ndiStates.map((state) => (
-              <li key={state.stageId ?? state.sourceName} className="vc-prefs-ndi-source-row">
-                <span className="vc-prefs-ndi-source-name">{state.sourceName}</span>
-                <span
-                  className={`vc-prefs-status-pill vc-prefs-status-${
-                    state.running ? 'ok' : state.enabled ? 'warn' : 'idle'
-                  }`}
-                >
-                  {state.running
-                    ? 'En direct'
-                    : state.enabled
-                      ? 'En attente'
-                      : 'Inactif'}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="vc-prefs-note">
-            Si une source manque dans OBS, cliquez sur le bouton de relance NDI ci-dessus puis
-            rafraîchissez la liste des sources NDI.
-          </p>
+        {ndiStates.length > 0 ? (
+          <div className="vc-prefs-ndi-sources vc-prefs-ndi-card vc-prefs-ndi-card-wide">
+            <div className="vc-prefs-ndi-card-head">
+              <Radio className="h-4 w-4" strokeWidth={2} />
+              <div>
+                <h3>Sources visibles sur le réseau</h3>
+                <p>Les noms que vous devez retrouver dans OBS ou dans votre mélangeur NDI.</p>
+              </div>
+            </div>
+            <ul className="vc-prefs-ndi-sources-list">
+              {ndiStates.map((state) => (
+                <li key={state.stageId ?? state.sourceName} className="vc-prefs-ndi-source-row">
+                  <span className="vc-prefs-ndi-source-name">{state.sourceName}</span>
+                  <span
+                    className={`vc-prefs-status-pill vc-prefs-status-${
+                      state.running ? 'ok' : state.enabled ? 'warn' : 'idle'
+                    }`}
+                  >
+                    {state.running
+                      ? 'En direct'
+                      : state.enabled
+                        ? 'En attente'
+                        : 'Inactif'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="vc-prefs-note">
+              Si une source manque dans OBS, cliquez sur Relancer puis rafraîchissez la liste des sources NDI.
+            </p>
+          </div>
+        ) : null}
         </div>
-      ) : null}
     </div>
   )
 }

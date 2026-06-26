@@ -10,6 +10,15 @@ import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
 import { fetchThemes, fetchTranslations, setActiveTheme } from '../lib/api'
 
 const VALID_SECTIONS = new Set<string>(PREFERENCES_NAV.map((item) => item.id))
+const SECTION_HINTS: Record<PreferencesSection, string> = {
+  general: 'Interface et démarrage',
+  appearance: 'Rendu et traductions',
+  broadcast: 'Liens LAN et QR',
+  ndi: 'Sorties vidéo réseau',
+  obs: 'Guide de capture',
+  advanced: 'Maintenance locale',
+  about: 'Version et notes',
+}
 
 function parseSection(value: string | null): PreferencesSection {
   if (value && VALID_SECTIONS.has(value)) {
@@ -98,19 +107,24 @@ export function PreferencesPage() {
             <div className="vc-prefs-page-nav-copy">
               <h1 className="vc-prefs-page-nav-title">Préférences</h1>
               <p className="vc-prefs-page-nav-subtitle">
-                Interface, diffusion, NDI et mises à jour — regroupés par onglets.
+                Interface, diffusion, NDI et mises à jour - regroupés par onglets.
               </p>
             </div>
           </div>
 
           <div className="vc-prefs-page-nav-meta">
             <span className="vc-prefs-page-section-pill">{activeNav?.label ?? 'Général'}</span>
+            <span className="vc-prefs-page-section-pill vc-prefs-page-section-pill-muted">Auto-enregistré</span>
           </div>
         </div>
       </header>
 
       <main className="vc-prefs-page-body">
         <aside className="vc-prefs-page-rail" aria-label="Onglets des préférences">
+          <div className="vc-prefs-page-rail-head">
+            <span>Navigation</span>
+            <small>{PREFERENCES_NAV.length} sections</small>
+          </div>
           <nav className="vc-prefs-page-tabs">
             {PREFERENCES_NAV.map((item) => {
               const Icon = PREFERENCES_TAB_ICONS[item.id]
@@ -124,7 +138,10 @@ export function PreferencesPage() {
                   aria-current={active ? 'page' : undefined}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                  <span>{item.label}</span>
+                  <span className="vc-prefs-page-tab-copy">
+                    <span>{item.label}</span>
+                    <small>{SECTION_HINTS[item.id]}</small>
+                  </span>
                   {active ? <ChevronRight className="vc-prefs-page-tab-chevron" strokeWidth={2} /> : null}
                 </button>
               )

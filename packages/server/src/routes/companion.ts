@@ -40,6 +40,13 @@ const searchQuery = z.object({
   limit: z.coerce.number().min(1).max(20).default(12),
 })
 
+const previewBody = z.object({
+  translation: z.string().default('LSG'),
+  ref: z.string().min(1),
+  dual: z.boolean().default(false),
+  secondaryTranslation: z.string().optional(),
+})
+
 function readCompanionToken(request: FastifyRequest): string | undefined {
   const header = request.headers[COMPANION_TOKEN_HEADER]
   if (typeof header === 'string' && header.trim()) return header.trim()
@@ -145,6 +152,25 @@ export async function registerCompanionRoutes(
     if (!requireCompanionAuth(request, reply)) return
     const { q, translation, limit } = searchQuery.parse(request.query)
     return searchVerses(translation, q, limit)
+  })
+
+  app.post('/api/companion/preview', async (request, reply) => {
+    if (!requireCompanionAuth(request, reply)) return
+    const body = previewBody.parse(request.body ?? {})
+    const resolved = resolveDisplayVerses(
+      body.ref,
+      body.translation,
+      body.dual,
+      body.secondaryTranslation,
+    )
+    if (!resolved) {
+      return reply.status(404).send({ error: 'Référence introuvable.' })
+    }
+    return {
+      reference: body.ref,
+      verses: resolved.verses,
+      layout: resolved.layout,
+    }
   })
 
   app.post('/api/companion/display', async (request, reply) => {

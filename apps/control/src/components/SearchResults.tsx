@@ -54,8 +54,8 @@ export function SearchResults({
     <>
       <p className="vc-search-results-hint">
         {liveOutputEnabled
-          ? 'Live actif — clic gauche : diffuser · clic droit ou + : file d\'attente'
-          : 'Prévisualisation seule — clic gauche : aperçu · clic droit ou + : file d\'attente'}
+          ? 'Live actif. Clic gauche pour diffuser, clic droit ou + pour la file.'
+          : 'Prévisualisation seule. Clic gauche pour l\'aperçu, clic droit ou + pour la file.'}
       </p>
       <ul className="vc-search-results-list">
         {results.map((result, index) => {

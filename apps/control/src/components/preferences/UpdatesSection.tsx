@@ -1,10 +1,11 @@
 import { AlertCircle, Download, ExternalLink, RefreshCw, Rocket } from 'lucide-react'
 import { VERSECAST_RELEASES_URL } from '@verse-cast/shared'
+import { MarkdownContent } from '../MarkdownContent'
 import type { DesktopUpdateStatus } from '../../verse-cast-desktop'
 import { useDesktopUpdater } from '../../hooks/useDesktopUpdater'
 
 function formatBytes(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value)) return '—'
+  if (value == null || !Number.isFinite(value)) return 'N/D'
   if (value < 1024) return `${value} o`
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} Ko`
   return `${(value / (1024 * 1024)).toFixed(1)} Mo`
@@ -28,11 +29,11 @@ function statusMessage(status: DesktopUpdateStatus | null): string {
     case 'checking':
       return 'Recherche d\'une mise à jour en cours…'
     case 'available':
-      return `Version ${status.availableVersion ?? '—'} disponible. Téléchargement en cours…`
+      return `Version ${status.availableVersion ?? 'N/D'} disponible. Téléchargement en cours…`
     case 'downloading':
-      return `Téléchargement de la version ${status.availableVersion ?? '—'}…`
+      return `Téléchargement de la version ${status.availableVersion ?? 'N/D'}…`
     case 'downloaded':
-      return `La version ${status.availableVersion ?? '—'} est prête à être installée.`
+      return `La version ${status.availableVersion ?? 'N/D'} est prête à être installée.`
     case 'not-available':
       return 'Vous utilisez déjà la dernière version publiée.'
     case 'error':
@@ -154,7 +155,7 @@ export function UpdatesSection() {
       {status?.releaseNotes ? (
         <details className="vc-prefs-update-notes">
           <summary>Nouveautés de la version {status.availableVersion ?? ''}</summary>
-          <pre>{status.releaseNotes}</pre>
+          <MarkdownContent content={status.releaseNotes} className="vc-prefs-update-notes-body" />
         </details>
       ) : null}
 

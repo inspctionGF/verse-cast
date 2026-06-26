@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Radio, Users } from 'lucide-react'
+import { Monitor, WifiOff } from 'lucide-react'
 import { DEFAULT_STAGE_ID } from '@verse-cast/shared'
-import { VerseOverlay } from '../components/VerseOverlay'
+import { PreviewStage } from '../components/PreviewStage'
 import { Combobox } from '../components/Combobox'
 import { useDisplayState } from '../hooks/useDisplayState'
 
@@ -11,10 +11,24 @@ export function MonitorPage() {
   const navigate = useNavigate()
   const stageId = searchParams.get('stage') ?? DEFAULT_STAGE_ID
   const { state, connected, registry } = useDisplayState('monitor', { monitorStageId: stageId })
-  const stageName =
-    registry?.stages.find((stage) => stage.id === stageId)?.name ?? stageId
+  const stageName = registry?.stages.find((stage) => stage.id === stageId)?.name ?? stageId
   const isBlack = state.mode === 'black'
   const hasVerse = state.mode === 'verse' && state.verses.length > 0
+  const statusTone = !connected ? 'offline' : hasVerse ? 'live' : isBlack ? 'black' : 'idle'
+  const statusLabel = !connected
+    ? 'Connexion perdue'
+    : hasVerse
+      ? 'En direct'
+      : isBlack
+        ? 'Écran noir'
+        : 'En attente'
+  const statusHint = !connected
+    ? 'Vérifiez le serveur VerseCast puis rechargez cette page.'
+    : 'Activez le direct global puis affichez un verset.'
+  const activeReference = hasVerse ? state.verses[0]?.reference : null
+  const translationSummary = hasVerse
+    ? [...new Set(state.verses.map((verse) => verse.translationCode))].join(' + ')
+    : null
 
   const stageOptions = useMemo(
     () =>
@@ -32,54 +46,47 @@ export function MonitorPage() {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-[var(--vc-bg)]">
-      <header className="absolute left-0 top-0 z-10 flex w-full flex-wrap items-start justify-between gap-3 px-6 py-4 text-left">
-        <div>
-          <p className="text-sm font-medium text-[var(--vc-text-muted)]">
-            VerseCast — Moniteur pasteur · {stageName}
-          </p>
-          <p className="text-xs text-[var(--vc-text-faint)]">
-            {connected ? (
-              hasVerse ? (
-                <span className="text-[var(--vc-live)]">Verset en direct</span>
-              ) : isBlack ? (
-                <span className="text-[var(--vc-accent)]">Écran noir</span>
-              ) : (
-                'En attente du prochain verset — activez le Live global et affichez un verset'
-              )
-            ) : (
-              <span className="text-[var(--vc-danger)]">Connexion perdue. Vérifiez le serveur.</span>
-            )}
-          </p>
-        </div>
+    <div className={`vc-pastor-monitor vc-pastor-monitor-${statusTone}`}>
+      <div className="vc-pastor-meta" aria-label="État du moniteur pasteur">
+        <span className="vc-pastor-meta-status">
+          <span className="vc-pastor-meta-dot" aria-hidden="true" />
+          {statusLabel}
+        </span>
+
+        {activeReference ? <span className="vc-pastor-meta-ref">{activeReference}</span> : null}
+        {translationSummary ? (
+          <span className="vc-pastor-meta-translation">{translationSummary}</span>
+        ) : null}
 
         {stageOptions.length > 1 ? (
-          <label className="vc-monitor-stage-picker">
-            <Users className="h-3.5 w-3.5 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
-            <span className="vc-monitor-stage-picker-label">Stage suivi</span>
-            <Combobox
-              value={stageId}
-              ariaLabel="Stage suivi par le moniteur pasteur"
-              options={stageOptions}
-              onChange={handleStageChange}
-            />
-          </label>
-        ) : null}
-      </header>
+          <Combobox
+            value={stageId}
+            ariaLabel="Stage suivi par le moniteur pasteur"
+            options={stageOptions}
+            onChange={handleStageChange}
+            className="vc-pastor-meta-picker"
+            fullWidth
+          />
+        ) : (
+          <span className="vc-pastor-meta-stage">
+            <Monitor className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            {stageName}
+          </span>
+        )}
+      </div>
 
-      <main className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-6 md:p-10">
-        <div className="monitor-stage">
-          <VerseOverlay state={state} />
+      <PreviewStage
+        state={state}
+        shellClassName="vc-pastor-screen-shell"
+        stageClassName="vc-pastor-screen-stage"
+      />
+
+      {!connected ? (
+        <div className="vc-pastor-offline" role="status">
+          <WifiOff className="h-9 w-9" strokeWidth={1.75} />
+          <p>{statusLabel}</p>
+          <p>{statusHint}</p>
         </div>
-      </main>
-
-      {hasVerse ? (
-        <footer className="absolute bottom-0 left-0 right-0 border-t border-[var(--vc-glass-border)] bg-[var(--vc-glass-bg-strong)] px-6 py-3 text-left">
-          <p className="flex items-center gap-2 text-xs text-[var(--vc-text-muted)]">
-            <Radio className="h-3.5 w-3.5 shrink-0 text-[var(--vc-live)]" strokeWidth={2} />
-            Miroir de la sortie « {stageName} » — ce que voit l&apos;assemblée sur le grand écran.
-          </p>
-        </footer>
       ) : null}
     </div>
   )

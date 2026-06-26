@@ -146,15 +146,20 @@ export const StagesPanel = memo(function StagesPanel({
       className="vc-stages-pane vc-stages-pane-bottom"
     >
       <CollapsiblePane.Header className="vc-panel-header vc-stages-pane-header">
-        <div className="vc-panel-title">
-          <Layers className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
-          Stages
+        <div className="vc-panel-title vc-stages-heading">
+          <span className="vc-stages-heading-icon" aria-hidden="true">
+            <Layers className="h-3.5 w-3.5" strokeWidth={2} />
+          </span>
+          <span className="vc-stages-heading-copy">
+            <span className="vc-stages-title">Stages</span>
+            <span className="vc-stages-subtitle">Routage des sorties</span>
+          </span>
         </div>
         <div className="vc-stages-pane-header-actions">
           {onOpenProjection ? (
             <button
               type="button"
-              className="vc-btn vc-btn-ghost vc-btn-icon text-xs"
+              className="vc-btn vc-btn-ghost vc-btn-icon vc-stages-projection-action text-xs"
               disabled={busy || stages.length === 0}
               title="Projection écran"
               onClick={() => onOpenProjection(previewStageId)}
@@ -163,7 +168,8 @@ export const StagesPanel = memo(function StagesPanel({
             </button>
           ) : null}
           <span className="vc-stages-pane-summary">
-            {liveStageIds.length} live · {stages.length} sortie(s)
+            <span className="vc-stages-summary-pill">{liveStageIds.length} live</span>
+            <span className="vc-stages-summary-pill">{stages.length} sortie(s)</span>
           </span>
         </div>
       </CollapsiblePane.Header>
@@ -191,22 +197,33 @@ export const StagesPanel = memo(function StagesPanel({
                   }`}
                   title={tooltip}
                 >
-                  <label className="vc-stage-strip-live-toggle" title="Diffuser en live">
-                    <input
-                      type="checkbox"
-                      checked={stage.enabled && isLive}
-                      disabled={busy}
-                      onChange={(event) => onToggleLive(stage.id, event.target.checked)}
-                    />
-                    <Radio className="h-3 w-3 shrink-0" strokeWidth={2} />
-                  </label>
+                  <div className="vc-stage-strip-main">
+                    <label className="vc-stage-strip-live-toggle" title="Diffuser en live">
+                      <input
+                        type="checkbox"
+                        checked={stage.enabled && isLive}
+                        disabled={busy}
+                        onChange={(event) => onToggleLive(stage.id, event.target.checked)}
+                      />
+                      <Radio className="h-3 w-3 shrink-0" strokeWidth={2} />
+                    </label>
 
-                  <StageNameField
-                    stageId={stage.id}
-                    name={stage.name}
-                    disabled={busy}
-                    onSave={(nextName) => onUpdateStage(stage.id, { name: nextName })}
-                  />
+                    <div className="vc-stage-strip-copy">
+                      <StageNameField
+                        stageId={stage.id}
+                        name={stage.name}
+                        disabled={busy}
+                        onSave={(nextName) => onUpdateStage(stage.id, { name: nextName })}
+                      />
+                      {runtime?.mode === 'verse' && runtime.verses[0] ? (
+                        <span className="vc-stage-strip-onair" title="En direct">
+                          {runtime.verses[0].reference}
+                        </span>
+                      ) : (
+                        <span className="vc-stage-strip-state">Prêt</span>
+                      )}
+                    </div>
+                  </div>
 
                   <span className="vc-stage-strip-theme" title={`Thème : ${themeLabel}`}>
                     {themeLabel}
@@ -231,12 +248,6 @@ export const StagesPanel = memo(function StagesPanel({
                       placeholder="Trad."
                     />
                   </div>
-
-                  {runtime?.mode === 'verse' && runtime.verses[0] ? (
-                    <span className="vc-stage-strip-onair" title="En direct">
-                      {runtime.verses[0].reference}
-                    </span>
-                  ) : null}
 
                   <div className="vc-stage-strip-actions">
                     <Tooltip label={isPreview ? 'Prévisualisation active' : 'Prévisualiser'}>

@@ -1,6 +1,6 @@
 {
   "name": "@verse-cast/desktop",
-  "version": "1.0.5",
+  "version": "1.0.9",
   "private": true,
   "description": "VerseCast NDI — application bureau (contrôle + sortie OBS)",
   "main": "dist/main.js",
@@ -106,6 +106,32 @@
         "en"
       ]
     },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.video",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "VerseCast-NDI-${version}-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "VerseCast NDI ${version}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "AudioVideo",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "artifactName": "VerseCast-NDI-${version}-${arch}.${ext}"
+    },
     "releaseInfo": {
       "releaseNotesFile": "../../RELEASE_NOTES.md"
     },
@@ -115,7 +141,7 @@
         "owner": "inspctionGF",
         "repo": "verse-cast",
         "private": false,
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ]
   },

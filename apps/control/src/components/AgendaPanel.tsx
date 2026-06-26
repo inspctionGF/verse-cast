@@ -121,8 +121,10 @@ export function AgendaPanel({
       <CollapsiblePane id="panel-agenda" className="vc-collapsible-subpane vc-agenda-pane">
         <CollapsiblePane.Header className="vc-collapsible-subpane-header vc-agenda-pane-header">
           <div className="vc-panel-title">
-            <Calendar className="h-4 w-4 text-[var(--vc-accent)]" strokeWidth={2} />
-            Agendas ({agendas.length})
+            <span className="vc-subpane-title-icon" aria-hidden="true">
+              <Calendar className="h-3.5 w-3.5" strokeWidth={2} />
+            </span>
+            <span>Agendas ({agendas.length})</span>
           </div>
           <div className="vc-agenda-actions">
             <Tooltip label="Actualiser la liste">
@@ -230,45 +232,45 @@ export function AgendaPanel({
                   <Tooltip label="Charger dans la file d'attente">
                     <button
                       type="button"
-                      className="vc-btn vc-btn-secondary text-xs"
+                      className="vc-btn vc-btn-secondary vc-agenda-detail-action-btn"
                       disabled={busy || selectedAgenda.items.length === 0}
                       onClick={() => void onLoad(selectedAgenda.id)}
+                      aria-label="Charger dans la file d'attente"
                     >
                       <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                      Charger
                     </button>
                   </Tooltip>
                   <Tooltip label="Remplacer par la file actuelle">
                     <button
                       type="button"
-                      className="vc-btn vc-btn-ghost text-xs"
+                      className="vc-btn vc-btn-ghost vc-agenda-detail-action-btn"
                       disabled={busy || queue.length === 0}
                       onClick={openUpdateSelected}
+                      aria-label="Remplacer par la file actuelle"
                     >
                       <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                      Mettre à jour
                     </button>
                   </Tooltip>
                   <Tooltip label="Exporter en fichier .json">
                     <button
                       type="button"
-                      className="vc-btn vc-btn-ghost text-xs"
+                      className="vc-btn vc-btn-ghost vc-agenda-detail-action-btn"
                       disabled={busy}
                       onClick={() => onExport(selectedAgenda)}
+                      aria-label="Exporter en fichier JSON"
                     >
                       <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                      Exporter
                     </button>
                   </Tooltip>
                   <Tooltip label="Supprimer cet agenda">
                     <button
                       type="button"
-                      className="vc-btn vc-btn-ghost text-xs"
+                      className="vc-btn vc-btn-ghost vc-agenda-detail-action-btn"
                       disabled={busy}
                       onClick={() => handleDelete(selectedAgenda.id, selectedAgenda.name)}
+                      aria-label="Supprimer cet agenda"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                      Supprimer
                     </button>
                   </Tooltip>
                 </div>

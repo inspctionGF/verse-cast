@@ -109,7 +109,7 @@ export function DesignerPage() {
             <div className="vc-designer-page-nav-copy">
               <h1 className="vc-designer-page-nav-title">Studio Designer</h1>
               <p className="vc-designer-page-nav-subtitle">
-                Position, police, fond, ombres et transition — un panneau à la fois.
+                Position, police, fond, ombres et transition, un panneau à la fois.
               </p>
             </div>
           </div>

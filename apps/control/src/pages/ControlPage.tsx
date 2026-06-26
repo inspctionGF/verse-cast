@@ -923,12 +923,17 @@ export function ControlPage() {
 
         <section className="vc-panel flex flex-col">
           <CollapsiblePane id="panel-results" className="vc-collapsible-pane-primary">
-            <CollapsiblePane.Header className="vc-panel-header">
-              <div className="vc-panel-title">
-                <Search className="h-4 w-4 text-[var(--vc-accent)]" strokeWidth={2} />
-                Résultats
+            <CollapsiblePane.Header className="vc-panel-header vc-results-panel-header">
+              <div className="vc-panel-title vc-results-heading">
+                <span className="vc-results-heading-icon" aria-hidden="true">
+                  <Search className="h-3.5 w-3.5" strokeWidth={2} />
+                </span>
+                <span className="vc-results-heading-copy">
+                  <span className="vc-results-title">Résultats</span>
+                  <span className="vc-results-subtitle">Recherche biblique</span>
+                </span>
               </div>
-              <span className="font-mono text-xs text-[var(--vc-text-faint)]">
+              <span className="vc-results-count-pill">
                 {results.length} trouvé(s)
               </span>
             </CollapsiblePane.Header>

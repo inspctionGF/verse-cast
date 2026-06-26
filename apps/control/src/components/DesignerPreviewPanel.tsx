@@ -169,7 +169,7 @@ export function DesignerPreviewPanel({
         <div className="vc-designer-canvas-meta-head">
           <p className="vc-designer-canvas-meta-title">Détails du stage</p>
           <div className="vc-designer-meta-pills">
-            <PreviewDetailBadge icon={Layers} label="Stage" value={activeStage?.name ?? '—'} />
+            <PreviewDetailBadge icon={Layers} label="Stage" value={activeStage?.name ?? '-'} />
             <PreviewDetailBadge icon={Ratio} label="Sortie" value={resolutionLabel} />
             <PreviewDetailBadge
               icon={BookOpen}
@@ -187,7 +187,7 @@ export function DesignerPreviewPanel({
 
         <div className="vc-designer-page-preview-cards vc-designer-canvas-cards vc-designer-canvas-cards-always">
           <PreviewInfoCard icon={Layers} title="Stage actif">
-            <p className="vc-designer-preview-card-value">{activeStage?.name ?? '—'}</p>
+            <p className="vc-designer-preview-card-value">{activeStage?.name ?? '-'}</p>
             <p className="vc-designer-preview-card-meta">
               Texte d&apos;exemple pour prévisualiser le thème
             </p>

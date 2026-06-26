@@ -1,0 +1,51 @@
+# Build et publication des installeurs VerseCast NDI (Windows, macOS, Linux).
+# Chaque système d'exploitation compile ses propres binaires (modules natifs
+# better-sqlite3 / grandiose NDI) puis publie dans la même release GitHub draft.
+name: Release Desktop
+
+on:
+  # Déclenchement manuel depuis l'onglet Actions.
+  workflow_dispatch:
+  # Déclenchement automatique sur un tag de version (ex. v1.0.8).
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # On laisse chaque OS finir même si un autre échoue.
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - macos-latest
+          - ubuntu-latest
+
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installation de Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Outils de compilation requis par node-gyp sur Linux (better-sqlite3, NDI).
+      - name: Dépendances système Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential python3
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      - name: Génération et publication de l'installeur
+        run: npm run dist:desktop:publish
+        env:
+          # Jeton fourni automatiquement par GitHub Actions pour la release.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # macOS : pas de signature/notarisation automatique sans certificat.
+          CSC_IDENTITY_AUTO_DISCOVERY: false

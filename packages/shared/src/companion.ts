@@ -20,5 +20,20 @@ export interface CompanionLoginResult {
   expiresAt: string
 }
 
+/** Verset préparé côté compagnon (sans diffusion). */
+export interface CompanionPreviewResult {
+  reference: string
+  verses: import('./types.js').VersePayload[]
+  layout: 'single' | 'dual'
+}
+
+/** Item armé en prévisualisation avant envoi (TAKE). */
+export interface CompanionPreviewItem {
+  reference: string
+  translation: string
+  dual: boolean
+  secondaryTranslation?: string
+}
+
 export const COMPANION_TOKEN_HEADER = 'x-companion-token'
 export const COMPANION_SESSION_STORAGE_KEY = 'verse-cast-companion-token'

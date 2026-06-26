@@ -38,7 +38,9 @@ export function PendingVersePanel({
     <section className="vc-pending-verse" aria-label="Verset en attente">
       <div className="vc-pending-verse-header">
         <div className="vc-pending-verse-title">
-          <Clock3 className="h-4 w-4 text-[var(--vc-accent)]" strokeWidth={2} aria-hidden="true" />
+          <span className="vc-pending-verse-title-icon" aria-hidden="true">
+            <Clock3 className="h-3.5 w-3.5" strokeWidth={2} />
+          </span>
           <span>{liveOutputEnabled ? 'Verset sélectionné' : 'Prévisualisation'}</span>
         </div>
         <span
@@ -50,7 +52,7 @@ export function PendingVersePanel({
             ? 'Prévisualisation seule'
             : onAir
               ? 'À l\'antenne'
-              : 'Live actif — cliquez pour diffuser'}
+              : 'Live actif, cliquez pour diffuser'}
         </span>
       </div>
 

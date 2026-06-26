@@ -1,5 +1,9 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { DisplayState } from '@verse-cast/shared'
 import { VerseOverlay } from './VerseOverlay'
+
+const STAGE_WIDTH = 1920
+const STAGE_HEIGHT = 1080
 
 export interface PreviewStageProps {
   state: DisplayState
@@ -21,6 +25,26 @@ export function PreviewStage({
   const transparent =
     forceTransparent || Boolean(state.theme?.outputTransparent)
 
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0)
+
+  useLayoutEffect(() => {
+    const element = stageRef.current
+    if (!element) return
+
+    const measure = () => {
+      const { width } = element.getBoundingClientRect()
+      if (width > 0) {
+        setScale(width / STAGE_WIDTH)
+      }
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div
       className={`vc-preview-stage-shell${large ? ' vc-preview-stage-shell-large' : ''}${
@@ -28,6 +52,7 @@ export function PreviewStage({
       }`}
     >
       <div
+        ref={stageRef}
         className={`vc-preview-stage${large ? ' vc-preview-stage-large monitor-stage' : ''}${
           stageClassName ? ` ${stageClassName}` : ''
         }${transparent ? ' vc-preview-stage-transparent' : ''}`}
@@ -35,7 +60,17 @@ export function PreviewStage({
         {loading ? (
           <p className="vc-preview-pending-loading">Chargement du verset en attente…</p>
         ) : (
-          <VerseOverlay state={state} compact forceTransparent={forceTransparent} />
+          <div
+            className="vc-preview-stage-scaler"
+            style={{
+              width: STAGE_WIDTH,
+              height: STAGE_HEIGHT,
+              transform: `scale(${scale})`,
+              visibility: scale > 0 ? 'visible' : 'hidden',
+            }}
+          >
+            <VerseOverlay state={state} forceTransparent={forceTransparent} />
+          </div>
         )}
       </div>
     </div>
