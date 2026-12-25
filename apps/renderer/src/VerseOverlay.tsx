@@ -585,7 +585,7 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
   const isEmpty = state.mode === 'empty' || state.verses.length === 0
   const { hidden, active, incoming, incomingOpacity, isTransitioning } = useVerseCrossfade(
     state,
-    theme.transitionMs,
+    state.transition === 'cut' ? 0 : theme.transitionMs,
   )
   const activeOpacity = incoming ? 1 - incomingOpacity : 1
   const layout = resolveVerseBlockLayout(theme, compact)

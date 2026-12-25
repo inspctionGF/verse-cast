@@ -753,7 +753,7 @@ export function ThemeEditorPanel({
         {activePreset && (
           <span className="vc-designer-page-preset-label">
             {activePreset.name}
-            {editingStageId ? ' · par stage' : ''}
+            {editingStageId ? ' · par sortie' : ''}
           </span>
         )}
         {saveThemeButton}

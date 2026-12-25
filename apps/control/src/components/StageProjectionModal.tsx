@@ -185,8 +185,8 @@ export function StageProjectionModal({
               </h2>
               <p id="vc-projection-desc" className="vc-projection-modal-subtitle">
                 {hasExternal
-                  ? 'Chaque sortie se configure indépendamment. Sélectionnez un stage, puis son écran de destination.'
-                  : 'Configurez chaque stage séparément : choisissez une sortie, puis son écran.'}
+                  ? 'Chaque sortie se configure indépendamment. Sélectionnez une sortie, puis son écran de destination.'
+                  : 'Configurez chaque sortie séparément : choisissez-la, puis son écran.'}
               </p>
             </div>
           </div>
@@ -243,7 +243,7 @@ export function StageProjectionModal({
                           ? 'Affichage principal des versets'
                           : stage.id === 'stream'
                             ? 'Sortie stream / OBS'
-                            : 'Stage personnalisé'}
+                            : 'Sortie personnalisée'}
                       </span>
                       <span className="vc-projection-option-target">
                         {activeDisplayId ? 'Projection active' : 'Destination'} : {destinationLabel}

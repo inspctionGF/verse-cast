@@ -1,0 +1,186 @@
+import { ChevronRight, ListPlus, Palette, SlidersHorizontal, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import type { StageConfig, ThemePreset, VersePayload } from '@verse-cast/shared'
+import { Combobox } from '../Combobox'
+import { Switch } from './Switch'
+import { SHORTCUTS } from './shortcuts'
+
+export interface InspectorContent {
+  translation: string
+  dual: boolean
+  secondaryTranslation: string
+}
+
+interface InspectorProps {
+  reference: string | null
+  verses: VersePayload[]
+  loading: boolean
+  error: string | null
+  content: InspectorContent
+  inQueue: boolean
+  busy: boolean
+  translations: Array<{ code: string; name: string }>
+  stage: StageConfig | undefined
+  themePresets: ThemePreset[]
+  onContentChange: (patch: Partial<InspectorContent>) => void
+  onQueue: () => void
+  onClear: () => void
+  onUpdateStage: (stageId: string, patch: Partial<StageConfig>) => void
+  onCustomizeStage: (stageId: string) => void
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="rg-section" open>
+      <summary className="rg-label">
+        <ChevronRight className="rg-icon-sm rg-chevron" aria-hidden="true" />
+        {title}
+      </summary>
+      <div className="rg-section-body">{children}</div>
+    </details>
+  )
+}
+
+export function Inspector({
+  reference,
+  verses,
+  loading,
+  error,
+  content,
+  inQueue,
+  busy,
+  translations,
+  stage,
+  themePresets,
+  onContentChange,
+  onQueue,
+  onClear,
+  onUpdateStage,
+  onCustomizeStage,
+}: InspectorProps) {
+  const translationOptions = translations.map((item) => ({
+    value: item.code,
+    label: item.code,
+    description: item.name,
+  }))
+  const secondaryOptions = translationOptions.filter((item) => item.value !== content.translation)
+
+  return (
+    <div className="rg-panel rg-inspector">
+      <header className="rg-panel-head">
+        <SlidersHorizontal className="rg-icon-sm" aria-hidden="true" />
+        <h2 className="rg-label">Inspecteur</h2>
+      </header>
+      <div className="rg-inspector-body vc-scroll">
+        {reference ? (
+          <div className="rg-inspector-verse">
+            <div className="rg-inspector-title">
+              <h3>{reference}</h3>
+              <button
+                type="button"
+                className="rg-btn rg-btn-icon rg-btn-quiet"
+                aria-label="Retirer de l'aperçu"
+                title="Retirer de l'aperçu"
+                onClick={onClear}
+              >
+                <X className="rg-icon-sm" />
+              </button>
+            </div>
+            {error ? <p className="rg-error-text">{error}</p> : null}
+            <div className="rg-reading" data-loading={loading || undefined}>
+              {verses.map((verse, index) => (
+                <p key={`${verse.translationCode}-${verse.verse}-${index}`}>{verse.text}</p>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="rg-btn"
+              disabled={busy || inQueue || Boolean(error)}
+              onClick={onQueue}
+            >
+              <ListPlus className="rg-icon-sm" aria-hidden="true" />
+              {inQueue ? 'Déjà dans le déroulé' : 'Ajouter au déroulé'}
+              {inQueue ? null : <kbd>Q</kbd>}
+            </button>
+          </div>
+        ) : (
+          <p className="rg-inspector-hint">
+            Rien en aperçu. Tapez une référence ou cliquez une diapositive.
+          </p>
+        )}
+
+        <Section title="Traduction">
+          <div className="rg-form-row">
+            <span>Principale</span>
+            <Combobox
+              value={content.translation}
+              options={translationOptions}
+              ariaLabel="Traduction principale"
+              onChange={(translation) => onContentChange({ translation })}
+            />
+          </div>
+          <div className="rg-form-row">
+            <span>Double langue</span>
+            <Switch
+              checked={content.dual}
+              label="Afficher deux traductions"
+              onChange={(dual) => onContentChange({ dual })}
+            />
+          </div>
+          {content.dual ? (
+            <div className="rg-form-row">
+              <span>Seconde</span>
+              <Combobox
+                value={content.secondaryTranslation === content.translation ? '' : content.secondaryTranslation}
+                options={secondaryOptions}
+                ariaLabel="Seconde traduction"
+                onChange={(secondaryTranslation) => onContentChange({ secondaryTranslation })}
+              />
+            </div>
+          ) : null}
+        </Section>
+
+        {stage ? (
+          <Section title={`Sortie : ${stage.name}`}>
+            <div className="rg-form-row">
+              <span>Thème</span>
+              <Combobox
+                value={stage.themeId}
+                options={themePresets.map((preset) => ({ value: preset.id, label: preset.name }))}
+                ariaLabel={`Thème de ${stage.name}`}
+                onChange={(themeId) => onUpdateStage(stage.id, { themeId })}
+              />
+            </div>
+            <div className="rg-form-row">
+              <span>Fond transparent</span>
+              <Switch
+                checked={stage.output.transparent}
+                label={`Fond transparent pour ${stage.name}`}
+                onChange={(transparent) => onUpdateStage(stage.id, { output: { ...stage.output, transparent } })}
+              />
+            </div>
+            <button type="button" className="rg-btn" onClick={() => onCustomizeStage(stage.id)}>
+              <Palette className="rg-icon-sm" aria-hidden="true" />
+              Modifier dans Design
+            </button>
+          </Section>
+        ) : null}
+
+        {reference ? null : (
+          <Section title="Raccourcis">
+            <dl className="rg-shortcuts">
+              {SHORTCUTS.slice(0, 7).map((item) => (
+                <div key={item.keys}>
+                  <dt>{item.label}</dt>
+                  <dd>
+                    <kbd>{item.keys}</kbd>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,1035 +1,1018 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Languages, Radio, Search } from 'lucide-react'
-import type { BookTreeItem, DisplayState, HistoryEntry, QueuedVerse, SearchResult, ServiceAgenda, ServiceAgendaSummary, ThemeDraft, ThemePreset, VerseResult } from '@verse-cast/shared'
-import { isVerseInQueue, looksLikeReference, parseReference, queueToAgendaItems, VERSE_CAST_API_PORT } from '@verse-cast/shared'
-import { ActionBar } from '../components/ActionBar'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Eraser, Eye, Frame, Radio, Settings2, TriangleAlert, WifiOff } from 'lucide-react'
+import type {
+  BookTreeItem,
+  DisplayState,
+  DisplayTransition,
+  HistoryEntry,
+  QueuedVerse,
+  SearchResult,
+  ThemePreset,
+  VerseResult,
+} from '@verse-cast/shared'
+import { getBookByOrder, isVerseInQueue, normalizeThemeConfig, resolveStageContentOverride } from '@verse-cast/shared'
 import { AgendaPanel } from '../components/AgendaPanel'
-import { BrowsePanel } from '../components/BrowsePanel'
-import { CollapsiblePane } from '../components/CollapsiblePane'
+import { BroadcastLinksPanel } from '../components/BroadcastLinksPanel'
 import { Combobox } from '../components/Combobox'
 import { DesktopTitleBar } from '../components/DesktopTitleBar'
-import { HistoryPanel } from '../components/HistoryPanel'
-import { LivePreview } from '../components/LivePreview'
-import { BroadcastLinksPanel } from '../components/BroadcastLinksPanel'
-import { NdiStatusBadge } from '../components/NdiStatusBadge'
-import { PendingVersePanel } from '../components/PendingVersePanel'
-import { PreferencesButton } from '../components/PreferencesButton'
-import { useDeckSettings } from '../hooks/useDeckSettings'
 import type { PreferencesSection } from '../components/preferences/types'
-import { useVerseCastDesktop } from '../hooks/useVerseCastDesktop'
-import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
-import { QueuePanel } from '../components/QueuePanel'
-import { SearchBar } from '../components/SearchBar'
-import { SearchResults } from '../components/SearchResults'
-import { ThemeSwitcher } from '../components/ThemeSwitcher'
-import { StagesPanel } from '../components/StagesPanel'
+import { Inspector, type InspectorContent } from '../components/regie/Inspector'
+import { Monitor } from '../components/regie/Monitor'
+import { Multiview } from '../components/regie/Multiview'
+import { Navigator, type NavigatorTab } from '../components/regie/Navigator'
+import { Omnibox, type OmniboxCommand } from '../components/regie/Omnibox'
+import { OutputsMatrix } from '../components/regie/OutputsMatrix'
+import { RundownStrip } from '../components/regie/RundownStrip'
+import { ServiceClock } from '../components/regie/ServiceClock'
+import { ShortcutsDialog } from '../components/regie/ShortcutsDialog'
+import { SlideGrid, type Slide } from '../components/regie/SlideGrid'
+import { TakeBlock } from '../components/regie/TakeBlock'
+import { TransportBar } from '../components/regie/TransportBar'
 import { StageProjectionModal } from '../components/StageProjectionModal'
+import { StudioLayoutToggles } from '../components/studio/StudioLayoutToggles'
+import { StudioStatusBar } from '../components/studio/StudioStatusBar'
+import { StudioWorkspace } from '../components/studio/StudioWorkspace'
+import { ThemeSwitcher } from '../components/ThemeSwitcher'
 import { Toast } from '../components/Toast'
-import { useLiveOutputGate } from '../hooks/useLiveOutputGate'
-import { useDesktopDisplays } from '../hooks/useDesktopDisplays'
-import { useDisplayState } from '../hooks/useDisplayState'
-import { useStageActions } from '../hooks/useStages'
-import { usePendingVerse } from '../hooks/usePendingVerse'
+import { Tooltip } from '../components/Tooltip'
 import {
-  isVerseOnAir,
-  queueItemToSearchResult,
-  resolveSelectionDisplay,
-  type VerseSelectionOptions,
-  verseTranslationCode,
-} from '../lib/verse-utils'
+  StudioLayoutProvider,
+  useStudioLayout,
+  useStudioLayoutActions,
+  type StudioWorkspaceId,
+} from '../contexts/StudioLayoutContext'
+import { useAgendas } from '../hooks/useAgendas'
+import { useAppTheme } from '../hooks/useAppTheme'
+import { useDeckSettings } from '../hooks/useDeckSettings'
+import { useDisplayState } from '../hooks/useDisplayState'
+import { useLiveOutputGate } from '../hooks/useLiveOutputGate'
+import { usePendingVerse } from '../hooks/usePendingVerse'
+import { useSessionState } from '../hooks/useSessionState'
+import { useStableCallback } from '../hooks/useStableCallback'
+import { useStageActions } from '../hooks/useStages'
+import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
 import {
   addToQueue,
   clearQueue,
-  deleteAgenda,
   displayNextInQueue,
   displayReference,
-  downloadAgendaFile,
-  fetchAgenda,
-  fetchAgendas,
   fetchBooks,
   fetchChapter,
   fetchHistory,
   fetchQueue,
   fetchThemes,
   fetchTranslations,
-  flipDisplay,
-  importAgendaFile,
-  loadAgendaIntoQueue,
   removeFromQueue,
   reorderQueue,
   resetDisplay,
-  saveAgenda,
   searchVerses,
   searchVersesAll,
-  setBlackMode,
-  updateAgenda,
+  toggleBlackMode,
 } from '../lib/api'
+import {
+  liveReferenceLabel,
+  mergeVerses,
+  parseQuery,
+  queueItemToSearchResult,
+  referenceCovers,
+  type VerseSelectionOptions,
+} from '../lib/verse-utils'
 
-function displayOptions(dual: boolean, secondaryTranslation: string) {
-  return dual ? { dual: true, secondaryTranslation } : {}
+interface Selection {
+  verse: Slide
+  /** Traductions propres à l'élément (déroulé, historique) ; sinon réglages de l'opérateur. */
+  options: VerseSelectionOptions | null
+  queueId: string | null
+  origin: 'chapter' | 'results' | 'rundown' | 'history'
 }
 
+interface Passage {
+  order: number
+  chapter: number
+}
+
+interface Notice {
+  message: string
+  tone: 'success' | 'error' | 'info'
+}
+
+const WORKSPACES: readonly StudioWorkspaceId[] = ['direct', 'preparation', 'sorties']
+const SEARCH_DELAY_MS = 220
+const OFFLINE_GRACE_MS = 1500
+const OVERLAY_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .vc-combobox-menu'
+
+const fromQueue = (item: QueuedVerse): Selection => ({
+  verse: queueItemToSearchResult(item),
+  options: {
+    translationCode: item.translation,
+    dual: item.dual,
+    secondaryTranslation: item.secondaryTranslation,
+  },
+  queueId: item.id,
+  origin: 'rundown',
+})
+
+const isTypingTarget = (target: EventTarget | null): target is HTMLElement =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches('input:not([type="checkbox"]), textarea, select'))
+
 export function ControlPage() {
+  const [searchParams] = useSearchParams()
+  const requested = searchParams.get('espace') as StudioWorkspaceId
+  const workspace = WORKSPACES.includes(requested) ? requested : 'direct'
+
+  return (
+    <StudioLayoutProvider workspace={workspace}>
+      <ControlDeck />
+    </StudioLayoutProvider>
+  )
+}
+
+function ControlDeck() {
   const navigate = useNavigate()
-  const {
-    state,
-    connected,
-    queue,
-    history,
-    setQueue,
-    setHistory,
-    registry,
-    stageStates,
-    refreshStages,
-    previewStageId,
-  } = useDisplayState('control')
-  const stages = registry?.stages ?? []
-  const liveStageIds = registry?.liveStageIds ?? []
-  const {
-    updateStageConfig,
-    addStage,
-    removeStage,
-    setPreview,
-    setLiveStages,
-  } = useStageActions(refreshStages)
+  const { workspace, mode: layoutMode } = useStudioLayout()
+  const { showView, toggleNavigator, toggleSide } = useStudioLayoutActions()
+  const { theme: appTheme, toggleTheme } = useAppTheme()
+  const integratedTitleBar = useIntegratedTitleBar()
+  const { state, connected, queue, history, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
+    useDisplayState('control')
+  const { updateStageConfig, addStage, removeStage, setPreview } = useStageActions(refreshStages)
+  const deck = useDeckSettings()
+  const { translation } = deck
+  const { liveOutputEnabled, setLiveOutputEnabled } = useLiveOutputGate(false)
+  const directMode = liveOutputEnabled && workspace === 'direct'
+
+  const stages = useMemo(() => registry?.stages ?? [], [registry])
+  const liveStageIds = useMemo(
+    () => stages.filter((stage) => stage.enabled && registry?.liveStageIds.includes(stage.id)).map((stage) => stage.id),
+    [stages, registry],
+  )
+  const previewStage = stages.find((stage) => stage.id === previewStageId)
+
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const jumpRef = useRef<{ start: number; end: number } | null>(null)
+  const submitWhenReadyRef = useRef(false)
+  const lockRef = useRef(false)
+  const noticeTimerRef = useRef<number | undefined>(undefined)
 
   const [translations, setTranslations] = useState<Array<{ code: string; name: string }>>([])
-  const {
-    translation,
-    setTranslation,
-    dualMode,
-    secondaryTranslation,
-    searchAllTranslations,
-  } = useDeckSettings()
+  const [books, setBooks] = useState<BookTreeItem[]>([])
   const [themePresets, setThemePresets] = useState<ThemePreset[]>([])
-  const [activeThemeId, setActiveThemeId] = useState('default')
-  const [themeDraft, setThemeDraft] = useState<ThemeDraft | null>(null)
-
+  const [apiError, setApiError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const [selectedVerse, setSelectedVerse] = useState<SearchResult | VerseResult | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
-  const [books, setBooks] = useState<BookTreeItem[]>([])
-  const [apiError, setApiError] = useState<string | null>(null)
-  const [selectedBook, setSelectedBook] = useState<BookTreeItem | null>(null)
-  const [selectedChapter, setSelectedChapter] = useState<number | null>(null)
+  const [source, setSource] = useState<'chapter' | 'results'>('chapter')
+  const [passage, setPassage] = useSessionState<Passage | null>('passage', null)
   const [chapterVerses, setChapterVerses] = useState<VerseResult[]>([])
-  const [selectedQueueId, setSelectedQueueId] = useState<string | null>(null)
-  const [selectionOptions, setSelectionOptions] = useState<VerseSelectionOptions | null>(null)
-  const { liveOutputEnabled, toggleLiveOutput } = useLiveOutputGate(false)
-  const desktop = useVerseCastDesktop()
-  const { isDesktop } = useDesktopDisplays()
-  const [projectionModalOpen, setProjectionModalOpen] = useState(false)
-  const [projectionStageId, setProjectionStageId] = useState<string | undefined>()
-  const [queueDuplicateShake, setQueueDuplicateShake] = useState<{
-    source: 'toolbar' | 'pending' | string
-    token: number
-  } | null>(null)
-  const [agendas, setAgendas] = useState<ServiceAgendaSummary[]>([])
-  const [selectedAgenda, setSelectedAgenda] = useState<ServiceAgenda | null>(null)
-  const [agendaToast, setAgendaToast] = useState<{ message: string; tone: 'success' | 'error' | 'info' } | null>(
-    null,
+  const [selection, setSelection] = useSessionState<Selection | null>('selection', null)
+  const [transition, setTransition] = useSessionState<DisplayTransition>('transition', 'fade')
+  const [columns, setColumns] = useSessionState('columns', 6)
+  const [safeArea, setSafeArea] = useSessionState('safe-area', false)
+  const [navigatorTab, setNavigatorTab] = useSessionState<NavigatorTab>('navigator-tab', 'library')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [confirming, setConfirming] = useState<'take' | 'next' | null>(null)
+  const [showShortcuts, setShowShortcuts] = useState(false)
+  const [projectionStageId, setProjectionStageId] = useState<string | null>(null)
+  const [offline, setOffline] = useState(false)
+  /** Augmente à chaque connexion : une coupure garde les données affichées, un retour les recharge. */
+  const [connection, setConnection] = useState(0)
+
+  const notify = useCallback((message: string, tone: Notice['tone'] = 'info') => {
+    window.clearTimeout(noticeTimerRef.current)
+    setNotice({ message, tone })
+    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 4000)
+  }, [])
+
+  const run = useCallback(
+    async (action: () => Promise<void>) => {
+      if (lockRef.current) return
+      lockRef.current = true
+      setBusy(true)
+      try {
+        await action()
+      } catch (error) {
+        console.error(error)
+        notify(error instanceof Error ? error.message : 'Action impossible.', 'error')
+      } finally {
+        lockRef.current = false
+        setBusy(false)
+      }
+    },
+    [notify],
   )
 
-  async function reloadAgendas() {
-    const data = await fetchAgendas()
-    setAgendas(data.agendas)
-  }
+  const handleQueueLoaded = useCallback(
+    (next: QueuedVerse[]) => {
+      setQueue(next)
+      setSelection(next[0] ? fromQueue(next[0]) : null)
+    },
+    [setQueue, setSelection],
+  )
+  const agendas = useAgendas({ run, notify, onQueueLoaded: handleQueueLoaded })
 
-  function showAgendaToast(message: string, tone: 'success' | 'error' | 'info' = 'info') {
-    setAgendaToast({ message, tone })
-    window.setTimeout(() => setAgendaToast(null), 4000)
-  }
-
-  async function reloadThemes() {
-    const data = await fetchThemes()
-    setThemePresets(data.presets)
-    setActiveThemeId(data.activeThemeId)
-    setThemeDraft(data.themeDraft ?? null)
-  }
+  // --- Données de référence, rechargées à chaque reconnexion -------------------------------
 
   useEffect(() => {
-    fetchTranslations()
+    if (connected) {
+      setOffline(false)
+      setConnection((value) => value + 1)
+      return
+    }
+    const timer = window.setTimeout(() => setOffline(true), OFFLINE_GRACE_MS)
+    return () => window.clearTimeout(timer)
+  }, [connected])
+
+  useEffect(() => {
+    fetchTranslations().then(setTranslations).catch(console.error)
+    fetchThemes()
+      .then((data) => setThemePresets(data.presets))
+      .catch(console.error)
+    fetchQueue()
+      .then((data) => setQueue(data.queue))
+      .catch(console.error)
+    fetchHistory()
+      .then((data) => setHistory(data.history))
+      .catch(console.error)
+  }, [connection, setQueue, setHistory])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchBooks(translation)
       .then((data) => {
-        setTranslations(data)
+        if (cancelled) return
+        setBooks(data)
         setApiError(null)
       })
       .catch((error: unknown) => {
-        const detail =
-          error instanceof Error && error.message
-            ? error.message
-            : 'Connexion au serveur impossible.'
-        setApiError(
-          desktop
-            ? `Serveur API indisponible. ${detail} Consultez le journal dans le dossier de données VerseCast.`
-            : `Serveur API indisponible. Fermez les autres instances VerseCast, exécutez npm run ports:free, puis relancez npm run dev:desktop. (${detail})`,
-        )
+        if (cancelled) return
+        const detail = error instanceof Error ? error.message : ''
+        setApiError(`Impossible de charger la Bible. ${detail}`.trim())
       })
-    reloadThemes().catch(console.error)
-    fetchQueue().then((data) => setQueue(data.queue)).catch(console.error)
-    fetchHistory().then((data) => setHistory(data.history)).catch(console.error)
-    reloadAgendas().catch(console.error)
-  }, [setQueue, setHistory])
-
-  function openPreferences(section: PreferencesSection = 'general') {
-    navigate(`/preferences?section=${encodeURIComponent(section)}`)
-  }
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.key !== ',') return
-      const target = event.target
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT')
-      ) {
-        return
-      }
-      event.preventDefault()
-      navigate('/preferences?section=general')
+    return () => {
+      cancelled = true
     }
+  }, [translation, connection])
 
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [navigate])
+  // --- Grille : chapitre ouvert ou résultats de recherche ----------------------------------
 
-  function openProjectionModal(stageId?: string) {
-    setProjectionStageId(stageId ?? previewStageId)
-    setProjectionModalOpen(true)
-  }
+  const settleSearch = useStableCallback((found: Selection | null) => {
+    setSearching(false)
+    if (!submitWhenReadyRef.current) return
+    submitWhenReadyRef.current = false
+    if (found) void take(found)
+  })
 
   useEffect(() => {
-    fetchBooks(translation)
-      .then((data) => {
-        setBooks(data)
-        if (data.length > 0) setApiError(null)
+    if (!passage) return
+    let cancelled = false
+    fetchChapter(translation, passage.order, passage.chapter)
+      .then((verses) => {
+        if (cancelled) return
+        setChapterVerses(verses)
+        const jump = jumpRef.current
+        jumpRef.current = null
+        if (!jump) {
+          settleSearch(null)
+          return
+        }
+        const verse = mergeVerses(verses.filter((item) => item.verse >= jump.start && item.verse <= jump.end))
+        if (!verse) {
+          setSearchError('Cette référence n’existe pas dans cette traduction.')
+          settleSearch(null)
+          return
+        }
+        const found: Selection = { verse, options: null, queueId: null, origin: 'chapter' }
+        setSelection(found)
+        settleSearch(found)
       })
       .catch((error: unknown) => {
-        setBooks([])
-        const detail =
-          error instanceof Error && error.message && !error.message.includes('Erreur réseau')
-            ? error.message
-            : `Le serveur sur le port ${VERSE_CAST_API_PORT} ne répond pas.`
-        setApiError(`Impossible de charger les livres et versets. ${detail}`)
+        if (cancelled) return
+        setChapterVerses([])
+        setSearchError(error instanceof Error ? error.message : 'Impossible de charger ce chapitre.')
+        settleSearch(null)
       })
-    setSelectedBook(null)
-    setSelectedChapter(null)
-    setChapterVerses([])
-  }, [translation])
+    return () => {
+      cancelled = true
+    }
+  }, [passage, translation, connection, setSelection, settleSearch])
+
+  const searchAll = deck.searchAllTranslations
+  const intent = useMemo(() => parseQuery(query), [query])
+  const searchText = intent?.kind === 'text' || (intent?.kind === 'reference' && searchAll) ? query.trim() : null
 
   useEffect(() => {
-    if (!query.trim()) {
+    if (!searchText) {
       setResults([])
-      setSelectedIndex(0)
-      setSelectedVerse(null)
-      setSearchError(null)
-      setLoading(false)
+      setSource('chapter')
       return
     }
-
     let cancelled = false
-
-    const timer = window.setTimeout(async () => {
-      setLoading(true)
-      try {
-        const data = searchAllTranslations
-          ? await searchVersesAll(query.trim())
-          : await searchVerses(query.trim(), translation)
-        if (cancelled) return
-
-        setResults(data)
-        setSelectedIndex(0)
-        if (data[0]) setSelectedVerse(data[0])
-        else setSelectedVerse(null)
-
-        if (data.length === 0) {
-          if (looksLikeReference(query) && !parseReference(query)) {
-            setSearchError('Format attendu : Jean 3:16 ou Jean 3:16-18')
-          } else if (looksLikeReference(query)) {
-            setSearchError('Référence introuvable dans cette traduction.')
-          } else {
-            setSearchError('Aucun résultat pour cette recherche.')
-          }
-        } else {
-          setSearchError(null)
-        }
-      } catch (error) {
-        if (cancelled) return
-        console.error(error)
-        setResults([])
-        setSelectedVerse(null)
-        const message = error instanceof Error ? error.message : 'Erreur de recherche.'
-        setSearchError(message)
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }, looksLikeReference(query) ? 0 : 250)
-
+    setSearching(true)
+    const timer = window.setTimeout(() => {
+      const request = searchAll ? searchVersesAll(searchText) : searchVerses(searchText, translation)
+      request
+        .then((found) => {
+          if (cancelled) return
+          setResults(found)
+          setSource('results')
+          setSearchError(found.length === 0 ? 'Aucun verset trouvé.' : null)
+          settleSearch(null)
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return
+          setResults([])
+          setSearchError(error instanceof Error ? error.message : 'Recherche impossible.')
+          settleSearch(null)
+        })
+    }, SEARCH_DELAY_MS)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [query, translation, searchAllTranslations])
+  }, [searchText, searchAll, translation, settleSearch])
 
-  const { pendingPreview, loading: pendingLoading, error: pendingError } = usePendingVerse(
-    selectedVerse,
-    translation,
-    dualMode,
-    secondaryTranslation,
-    selectionOptions,
-  )
-
-  const pendingOnAir = useMemo(() => {
-    if (!selectedVerse) return false
-    const { translationCode } = resolveSelectionDisplay(
-      selectedVerse,
-      translation,
-      dualMode,
-      secondaryTranslation,
-      selectionOptions,
-    )
-    return isVerseOnAir(state, selectedVerse.reference, translationCode)
-  }, [selectedVerse, state, translation, dualMode, secondaryTranslation, selectionOptions])
-
-  const pendingState = useMemo((): DisplayState | null => {
-    if (!pendingPreview) return null
-    return {
-      mode: 'verse',
-      layout: pendingPreview.layout,
-      verses: pendingPreview.verses,
-      theme: state.theme,
-    }
-  }, [pendingPreview, state.theme])
-
-  const showPendingPreview = Boolean(
-    selectedVerse && pendingState && (!pendingOnAir || !liveOutputEnabled),
-  )
-
-  const activateVerse = useCallback(
-    async (
-      verse: SearchResult | VerseResult,
-      opts?: {
-        selection?: VerseSelectionOptions | null
-        queueId?: string | null
-        syncResults?: boolean
-      },
-    ) => {
-      const nextSelection = opts?.selection ?? null
-      const { translationCode, dual, secondaryTranslation: secondary } = resolveSelectionDisplay(
-        verse,
-        translation,
-        dualMode,
-        secondaryTranslation,
-        nextSelection,
-      )
-
-      setSelectedVerse(verse)
-      setSelectionOptions(nextSelection)
-      setSelectedQueueId(opts?.queueId ?? null)
-      setQuery(verse.reference)
-      if (opts?.syncResults) {
-        setResults([{ ...verse, snippet: 'snippet' in verse ? verse.snippet : verse.text }])
-        setSelectedIndex(0)
-      }
-      setSearchError(null)
-
-      if (!liveOutputEnabled) return
-
-      setBusy(true)
-      try {
-        await displayReference(verse.reference, translationCode, {
-          dual,
-          secondaryTranslation: secondary,
-        })
-      } catch (error) {
-        console.error(error)
-        setSearchError(error instanceof Error ? error.message : 'Impossible d\'afficher ce verset.')
-      } finally {
-        setBusy(false)
-      }
-    },
-    [translation, dualMode, secondaryTranslation, liveOutputEnabled],
-  )
-
-  const attemptAddVerseToQueue = useCallback(
-    async (
-      reference: string,
-      translationCode: string,
-      source: 'toolbar' | 'pending' | string,
-    ) => {
-      if (isVerseInQueue(reference, queue)) {
-        setQueueDuplicateShake({ source, token: Date.now() })
-        return
-      }
-
-      setBusy(true)
-      try {
-        const data = await addToQueue(
-          reference,
-          translationCode,
-          dualMode,
-          dualMode ? secondaryTranslation : undefined,
-        )
-        setQueue(data.queue)
-      } catch (error) {
-        if (error instanceof Error && error.message.includes('déjà dans la file')) {
-          setQueueDuplicateShake({ source, token: Date.now() })
-          return
-        }
-        console.error(error)
-      } finally {
-        setBusy(false)
-      }
-    },
-    [dualMode, secondaryTranslation, setQueue, queue],
-  )
-
-  const handleQueueForVerse = useCallback(
-    async (verse: SearchResult | VerseResult) => {
-      const code = verseTranslationCode(verse, translation)
-      await attemptAddVerseToQueue(verse.reference, code, verse.reference)
-    },
-    [translation, attemptAddVerseToQueue],
-  )
-
-  const handleClearPending = useCallback(() => {
-    setSelectedVerse(null)
-    setSelectedIndex(0)
-    setSelectedQueueId(null)
-    setSelectionOptions(null)
-  }, [])
-
-  const handleAddToQueue = useCallback(
-    async (source: 'toolbar' | 'pending' = 'toolbar') => {
-      if (!selectedVerse) return
-      const code = verseTranslationCode(selectedVerse, translation)
-      await attemptAddVerseToQueue(selectedVerse.reference, code, source)
-    },
-    [selectedVerse, translation, attemptAddVerseToQueue],
-  )
-
-  const handleQueueItemSelect = useCallback(
-    (item: QueuedVerse) => {
-      void activateVerse(queueItemToSearchResult(item), {
-        selection: {
-          translationCode: item.translation,
-          dual: item.dual,
-          secondaryTranslation: item.secondaryTranslation,
-        },
-        queueId: item.id,
-      })
-    },
-    [activateVerse],
-  )
-
-  const handleNextInQueue = useCallback(async () => {
-    setBusy(true)
-    try {
-      const data = await displayNextInQueue()
-      if (data.queue) setQueue(data.queue)
-    } catch (error) {
-      console.error(error)
-    } finally {
-      setBusy(false)
-    }
-  }, [setQueue])
-
-  const handleRemoveFromQueue = useCallback(
-    async (id: string) => {
-      try {
-        const data = await removeFromQueue(id)
-        setQueue(data.queue)
-      } catch (error) {
-        console.error(error)
-      }
-    },
-    [setQueue],
-  )
-
-  const handleHistorySelect = useCallback(
-    async (entry: HistoryEntry) => {
-      setBusy(true)
-      try {
-        await displayReference(entry.reference, entry.translation)
-        setQuery(entry.reference)
-      } catch (error) {
-        console.error(error)
-      } finally {
-        setBusy(false)
-      }
-    },
-    [],
-  )
-
-  const handleBlack = useCallback(async () => {
-    setBusy(true)
-    try {
-      await setBlackMode()
-    } finally {
-      setBusy(false)
-    }
-  }, [])
-
-  const handleReset = useCallback(async () => {
-    setBusy(true)
-    try {
-      await resetDisplay()
-    } finally {
-      setBusy(false)
-    }
-  }, [])
-
-  const handleFlip = useCallback(async () => {
-    setBusy(true)
-    try {
-      await flipDisplay()
-    } finally {
-      setBusy(false)
-    }
-  }, [])
-
-  const handleClearQueue = useCallback(async () => {
-    try {
-      const data = await clearQueue()
-      setQueue(data.queue)
-    } catch (error) {
-      console.error(error)
-    }
-  }, [setQueue])
-
-  const handleReorderQueue = useCallback(
-    async (ids: string[]) => {
-      try {
-        const data = await reorderQueue(ids)
-        setQueue(data.queue)
-      } catch (error) {
-        console.error(error)
-      }
-    },
-    [setQueue],
-  )
-
-  const handleSelectAgenda = useCallback(async (id: string) => {
-    try {
-      const data = await fetchAgenda(id)
-      setSelectedAgenda(data.agenda)
-    } catch (error) {
-      console.error(error)
-      showAgendaToast('Impossible de charger cet agenda.', 'error')
-    }
-  }, [])
-
-  const handleSaveAgenda = useCallback(
-    async (name: string, items: ReturnType<typeof queueToAgendaItems>, description?: string) => {
-      setBusy(true)
-      try {
-        const data = await saveAgenda(name, items, description)
-        await reloadAgendas()
-        setSelectedAgenda(data.agenda)
-        showAgendaToast(`Agenda « ${data.agenda.name} » enregistré.`, 'success')
-      } catch (error) {
-        console.error(error)
-        showAgendaToast(
-          error instanceof Error ? error.message : 'Erreur lors de l\'enregistrement.',
-          'error',
-        )
-      } finally {
-        setBusy(false)
-      }
-    },
-    [],
-  )
-
-  const handleUpdateAgenda = useCallback(
-    async (
-      id: string,
-      patch: { name?: string; description?: string; items?: ReturnType<typeof queueToAgendaItems> },
-    ) => {
-      setBusy(true)
-      try {
-        const data = await updateAgenda(id, patch)
-        await reloadAgendas()
-        setSelectedAgenda(data.agenda)
-        showAgendaToast(`Agenda « ${data.agenda.name} » mis à jour.`, 'success')
-      } catch (error) {
-        console.error(error)
-        showAgendaToast(
-          error instanceof Error ? error.message : 'Erreur lors de la mise à jour.',
-          'error',
-        )
-      } finally {
-        setBusy(false)
-      }
-    },
-    [],
-  )
-
-  const handleDeleteAgenda = useCallback(async (id: string) => {
-    setBusy(true)
-    try {
-      await deleteAgenda(id)
-      await reloadAgendas()
-      setSelectedAgenda((current) => (current?.id === id ? null : current))
-      showAgendaToast('Agenda supprimé.', 'success')
-    } catch (error) {
-      console.error(error)
-      showAgendaToast('Impossible de supprimer cet agenda.', 'error')
-    } finally {
-      setBusy(false)
-    }
-  }, [])
-
-  const handleLoadAgenda = useCallback(
-    async (id: string) => {
-      setBusy(true)
-      try {
-        const data = await loadAgendaIntoQueue(id)
-        setQueue(data.queue)
-        setSelectedQueueId(null)
-        if (data.message) {
-          showAgendaToast(data.message, 'info')
-        } else {
-          showAgendaToast('Agenda chargé dans la file d\'attente.', 'success')
-        }
-      } catch (error) {
-        console.error(error)
-        showAgendaToast('Impossible de charger cet agenda.', 'error')
-      } finally {
-        setBusy(false)
-      }
-    },
-    [setQueue],
-  )
-
-  const handleImportAgenda = useCallback(async (payload: unknown) => {
-    setBusy(true)
-    try {
-      const data = await importAgendaFile(payload)
-      await reloadAgendas()
-      setSelectedAgenda(data.agenda)
-      showAgendaToast(`Agenda « ${data.agenda.name} » importé.`, 'success')
-    } catch (error) {
-      console.error(error)
-      showAgendaToast(
-        error instanceof Error ? error.message : 'Fichier d\'agenda invalide.',
-        'error',
-      )
-    } finally {
-      setBusy(false)
-    }
-  }, [])
-
-  const handleExportAgenda = useCallback((agenda: ServiceAgenda) => {
-    downloadAgendaFile(agenda)
-    showAgendaToast(`Agenda exporté : ${agenda.name}.versecast-agenda.json`, 'success')
-  }, [])
-
-  const activeVerseRef = useMemo(
-    () => (state.mode === 'verse' && state.verses[0] ? state.verses[0].reference : null),
-    [state.mode, state.verses],
-  )
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      const inInput =
-        event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
-
-      if (inInput && event.target === searchInputRef.current) {
-        if (event.key === 'Enter' && event.shiftKey) {
-          event.preventDefault()
-          if (selectedVerse) void handleAddToQueue()
-          return
-        }
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          if (liveOutputEnabled && selectedVerse) {
-            void activateVerse(selectedVerse, { selection: selectionOptions, queueId: selectedQueueId })
-          }
-          return
-        }
-        if (event.key.toLowerCase() === 'b') return
-      }
-
-      if (!inInput && event.key === 'Enter' && selectedVerse && liveOutputEnabled) {
-        event.preventDefault()
-        void activateVerse(selectedVerse, { selection: selectionOptions, queueId: selectedQueueId })
-        return
-      }
-
-      if (event.key === 'ArrowDown' && results.length > 0) {
-        event.preventDefault()
-        const next = Math.min(selectedIndex + 1, results.length - 1)
-        setSelectedIndex(next)
-        void activateVerse(results[next]!)
-        return
-      }
-
-      if (event.key === 'ArrowUp' && results.length > 0) {
-        event.preventDefault()
-        const prev = Math.max(selectedIndex - 1, 0)
-        setSelectedIndex(prev)
-        void activateVerse(results[prev]!)
-        return
-      }
-
-      if (event.key.toLowerCase() === 'q' && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault()
-        void handleAddToQueue()
-        return
-      }
-
-      if (event.key.toLowerCase() === 'n' && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault()
-        void handleNextInQueue()
-        return
-      }
-
-      if (event.key.toLowerCase() === 'b' && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault()
-        void handleBlack()
-        return
-      }
-
-      if (event.key === 'Escape' && !inInput) {
-        event.preventDefault()
-        void handleBlack()
-        return
-      }
-
-      if (event.key === ' ' && !inInput) {
-        event.preventDefault()
-        void handleNextInQueue()
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [
-    handleAddToQueue,
-    handleBlack,
-    handleNextInQueue,
-    activateVerse,
-    results,
-    selectedIndex,
-    selectedVerse,
-    liveOutputEnabled,
-    selectionOptions,
-    selectedQueueId,
-  ])
-
-  function handleBrowseBack() {
-    if (selectedChapter) {
-      setSelectedChapter(null)
-      setChapterVerses([])
+  const handleQueryChange = useStableCallback((value: string) => {
+    setQuery(value)
+    setSearchError(null)
+    submitWhenReadyRef.current = false
+    const next = parseQuery(value)
+    if (!next || next.kind === 'text' || (next.kind === 'reference' && searchAll)) {
+      if (!next) setSearching(false)
       return
     }
-    if (selectedBook) {
-      setSelectedBook(null)
+    const { bookOrder, chapter, verseStart, verseEnd } = next.target
+    jumpRef.current = next.kind === 'reference' ? { start: verseStart, end: verseEnd } : null
+    setSearching(true)
+    setPassage({ order: bookOrder, chapter })
+    if (layoutMode !== 'wide') showView('grid')
+  })
+
+  const slides: Slide[] = source === 'results' ? results : chapterVerses
+  const passageBook = passage ? getBookByOrder(passage.order) : undefined
+  const gridTitle =
+    source === 'results'
+      ? `Résultats · ${results.length}`
+      : passageBook && passage
+        ? `${passageBook.nameFr} ${passage.chapter} · ${chapterVerses.length} versets`
+        : 'Grille'
+
+  // --- Aperçu ------------------------------------------------------------------------------
+
+  const resolveContent = useCallback(
+    (item: Selection | null): InspectorContent => ({
+      translation: item?.options?.translationCode ?? item?.verse.translationCode ?? translation,
+      dual: item?.options?.dual ?? deck.dualMode,
+      secondaryTranslation: item?.options?.secondaryTranslation ?? deck.secondaryTranslation,
+    }),
+    [translation, deck.dualMode, deck.secondaryTranslation],
+  )
+  const content = useMemo(() => resolveContent(selection), [resolveContent, selection])
+
+  const toRequest = (item: Selection) => {
+    const { translation: code, dual, secondaryTranslation } = resolveContent(item)
+    const bilingual = dual && Boolean(secondaryTranslation) && secondaryTranslation !== code
+    return {
+      reference: item.verse.reference,
+      translation: code,
+      dual: bilingual,
+      secondaryTranslation: bilingual ? secondaryTranslation : undefined,
     }
   }
 
-  function handleNavigateBooks() {
-    setSelectedBook(null)
-    setSelectedChapter(null)
-    setChapterVerses([])
+  // L'aperçu applique la traduction imposée par la sortie suivie, comme le fera le programme.
+  const request = selection ? toRequest(selection) : null
+  const previewRequest = request
+    ? {
+        ...resolveStageContentOverride({ mode: 'verse', ...request }, previewStage?.contentOverride),
+        reference: request.reference,
+      }
+    : null
+  const { pendingPreview, loading: previewLoading, error: previewError } = usePendingVerse(previewRequest)
+
+  const previewState = useMemo((): DisplayState | null => {
+    if (!selection || !pendingPreview) return null
+    return { mode: 'verse', transition: 'cut', theme: state.theme, ...pendingPreview }
+  }, [selection, pendingPreview, state.theme])
+
+  const handleContentChange = useStableCallback((patch: Partial<InspectorContent>) => {
+    const next = { ...content, ...patch }
+    if (next.dual && next.secondaryTranslation === next.translation) {
+      next.secondaryTranslation =
+        translations.find((item) => item.code !== next.translation)?.code ?? next.secondaryTranslation
+    }
+    if (selection?.options) {
+      setSelection({
+        ...selection,
+        options: {
+          translationCode: next.translation,
+          dual: next.dual,
+          secondaryTranslation: next.secondaryTranslation,
+        },
+      })
+      return
+    }
+    if (selection) setSelection({ ...selection, verse: { ...selection.verse, translationCode: next.translation } })
+    deck.setTranslation(next.translation)
+    deck.setDualMode(next.dual)
+    deck.setSecondaryTranslation(next.secondaryTranslation)
+  })
+
+  // --- Envoi au programme ------------------------------------------------------------------
+
+  const cueAfter = (sent: Selection, remaining: QueuedVerse[]) => {
+    if (sent.origin === 'chapter') {
+      const last = chapterVerses.findLastIndex((verse) => referenceCovers(sent.verse.reference, verse.reference))
+      const following = last >= 0 ? chapterVerses[last + 1] : undefined
+      if (following) {
+        setSelection({ verse: following, options: null, queueId: null, origin: 'chapter' })
+        return
+      }
+    }
+    setSelection(remaining[0] ? fromQueue(remaining[0]) : null)
   }
 
-  function handleNavigateBook() {
-    setSelectedChapter(null)
-    setChapterVerses([])
+  const send = (item: Selection, cue: boolean) =>
+    run(async () => {
+      const { reference, translation: code, ...options } = toRequest(item)
+      await displayReference(reference, code, { ...options, transition })
+      let remaining = queue
+      if (item.queueId) {
+        remaining = (await removeFromQueue(item.queueId)).queue
+        setQueue(remaining)
+      }
+      if (cue) cueAfter(item, remaining)
+      else if (item.queueId) setSelection({ ...item, queueId: null })
+    })
+
+  const take = useStableCallback((item: Selection | null = selection, confirmed = false) => {
+    if (!item || !connected) return
+    if (workspace !== 'direct' && !confirmed) {
+      setConfirming('take')
+      return
+    }
+    setConfirming(null)
+    return send(item, true)
+  })
+
+  const next = useStableCallback((confirmed = false) => {
+    if (!connected || queue.length === 0) return
+    if (workspace !== 'direct' && !confirmed) {
+      setConfirming('next')
+      return
+    }
+    setConfirming(null)
+    return run(async () => {
+      const data = await displayNextInQueue(transition)
+      setQueue(data.queue)
+      if (!selection || selection.origin === 'rundown') {
+        setSelection(data.queue[0] ? fromQueue(data.queue[0]) : null)
+      }
+    })
+  })
+
+  const choose = (item: Selection) => {
+    setSelection(item)
+    setConfirming(null)
+    if (directMode && connected) void send(item, false)
   }
 
-  async function handleSelectBook(book: BookTreeItem) {
-    setSelectedBook(book)
-    setSelectedChapter(null)
-    setChapterVerses([])
+  const toSlideSelection = (slide: Slide): Selection => ({
+    verse: slide,
+    options: null,
+    queueId: null,
+    origin: source === 'results' ? 'results' : 'chapter',
+  })
+
+  const handleSlideSelect = useStableCallback((slide: Slide, extend: boolean) => {
+    if (extend && source === 'chapter' && selection?.origin === 'chapter') {
+      const anchor = chapterVerses.findIndex((verse) => verse.verse === selection.verse.verse)
+      const target = chapterVerses.findIndex((verse) => verse.id === slide.id)
+      if (anchor >= 0 && target >= 0) {
+        const range = mergeVerses(chapterVerses.slice(Math.min(anchor, target), Math.max(anchor, target) + 1))
+        if (range) choose(toSlideSelection(range))
+        return
+      }
+    }
+    choose(toSlideSelection(slide))
+  })
+
+  const handleSlideSend = useStableCallback((slide: Slide) => {
+    const item = toSlideSelection(slide)
+    setSelection(item)
+    void send(item, true)
+  })
+
+  const queueSelection = useStableCallback((item: Selection) => {
+    const { reference, translation: code, dual, secondaryTranslation } = toRequest(item)
+    if (isVerseInQueue(reference, queue)) {
+      notify(`${reference} est déjà dans le déroulé.`)
+      return
+    }
+    void run(async () => {
+      setQueue((await addToQueue(reference, code, dual, secondaryTranslation)).queue)
+    })
+  })
+
+  const handleSlideQueue = useStableCallback((slide: Slide) => queueSelection(toSlideSelection(slide)))
+
+  const toggleBlack = useStableCallback(() => {
+    // Hors du verrou `run` : l'écran noir doit répondre même pendant un envoi.
+    toggleBlackMode().catch((error: unknown) => {
+      notify(error instanceof Error ? error.message : 'Écran noir impossible.', 'error')
+    })
+  })
+
+  const clearProgram = useStableCallback(() => void run(async () => void (await resetDisplay())))
+
+  const handleSubmit = useStableCallback(() => {
+    if (searching) {
+      submitWhenReadyRef.current = intent?.kind === 'reference' && !searchAll
+      return
+    }
+    if (searchError) return
+    if (searchText) {
+      if (selection?.origin === 'results' && results.some((item) => item.id === selection.verse.id)) {
+        void take()
+        searchInputRef.current?.select()
+      }
+      else if (results[0]) setSelection(toSlideSelection(results[0]))
+      return
+    }
+    if (intent?.kind === 'chapter' && passage) {
+      const inChapter = chapterVerses.some((verse) => referenceCovers(selection?.verse.reference ?? null, verse.reference))
+      if (!inChapter && chapterVerses[0]) {
+        setSelection({ verse: chapterVerses[0], options: null, queueId: null, origin: 'chapter' })
+        return
+      }
+    }
+    void take()
+    searchInputRef.current?.select()
+  })
+
+  const handleHistorySelect = (entry: HistoryEntry) => {
+    choose({
+      verse: { ...queueItemToSearchResult({ ...entry, dual: false, addedAt: entry.displayedAt }), text: entry.text },
+      options: { translationCode: entry.translation, dual: false },
+      queueId: null,
+      origin: 'history',
+    })
   }
 
-  async function handleSelectChapter(chapter: number) {
-    if (!selectedBook) return
-    setSelectedChapter(chapter)
-    const verses = await fetchChapter(translation, selectedBook.order, chapter)
-    setChapterVerses(verses)
+  const handleRemoveFromQueue = (id: string) =>
+    void run(async () => {
+      setQueue((await removeFromQueue(id)).queue)
+      if (selection?.queueId === id) setSelection({ ...selection, queueId: null })
+    })
+
+  // --- Sorties -----------------------------------------------------------------------------
+
+  const handleUpdateStage = useStableCallback((stageId: string, patch: Parameters<typeof updateStageConfig>[1]) => {
+    void run(() => updateStageConfig(stageId, patch))
+  })
+  const handleToggleLive = (stageId: string, enabled: boolean) => handleUpdateStage(stageId, { enabled })
+  const handleSelectStage = (stageId: string) => void run(() => setPreview(stageId))
+  const openDesign = (stageId: string) => navigate(`/designer?stage=${encodeURIComponent(stageId)}`)
+  const openPreferences = (section: PreferencesSection) =>
+    navigate(`/preferences?section=${encodeURIComponent(section)}`)
+
+  // --- Clavier et commandes ----------------------------------------------------------------
+
+  const gridColumns = layoutMode === 'compact' ? 2 : layoutMode === 'split' ? Math.min(columns, 3) : columns
+
+  const moveInGrid = (key: string) => {
+    if (slides.length === 0) return
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -gridColumns, ArrowDown: gridColumns }[key]!
+    const current = slides.findIndex((slide) => referenceCovers(selection?.verse.reference ?? null, slide.reference))
+    const target = current < 0 ? 0 : current + step
+    const slide = slides[target]
+    if (slide) setSelection(toSlideSelection(slide))
   }
 
-  async function handleSelectBrowseVerse(verse: VerseResult) {
-    void activateVerse(verse, { syncResults: true })
+  const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
+    if (event.defaultPrevented) return
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+
+    if (event.ctrlKey || event.metaKey) {
+      if (event.altKey || event.shiftKey) return
+      const action = {
+        k: () => searchInputRef.current?.focus(),
+        b: toggleNavigator,
+        i: toggleSide,
+        ',': () => openPreferences('general'),
+      }[key]
+      if (!action) return
+      event.preventDefault()
+      action()
+      return
+    }
+    if (event.altKey || isTypingTarget(event.target) || document.querySelector(OVERLAY_SELECTOR)) return
+
+    const control = event.target instanceof Element ? event.target.closest<HTMLElement>('button, a, summary') : null
+    if (key === 'Enter' || key === ' ') {
+      // Un bouton garde son comportement natif, sauf une diapositive déjà en aperçu : Entrée l'envoie.
+      if (control && !(control.dataset.hot !== undefined && (key === ' ' || control.dataset.current))) return
+    }
+
+    const actions: Record<string, () => void> = {
+      Enter: () => void take(),
+      ' ': () => void next(),
+      n: () => void next(),
+      q: () => selection && queueSelection(selection),
+      b: toggleBlack,
+      Escape: () => (confirming ? setConfirming(null) : toggleBlack()),
+      c: () => setTransition('cut'),
+      f: () => setTransition('fade'),
+      '?': () => setShowShortcuts(true),
+    }
+    const isArrow = key.startsWith('Arrow') && !control?.closest('[role="tablist"]')
+    const action = isArrow ? () => moveInGrid(key) : actions[key]
+    if (!action || workspace === 'sorties' && !['b', 'Escape', '?'].includes(key)) return
+    event.preventDefault()
+    if (event.repeat && !isArrow) return
+    action()
+  })
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleKeyDown])
+
+  // Après un clic souris, le focus quitte le bouton : Entrée et Espace restent des commandes d'antenne.
+  function releaseFocus(event: MouseEvent) {
+    if (event.detail === 0 || !(event.target instanceof Element)) return
+    const button = event.target.closest<HTMLElement>('button')
+    if (button && !button.matches('[aria-haspopup], [role="combobox"]')) button.blur()
   }
 
-  const showIntegratedTitleBar = useIntegratedTitleBar()
+  const commands: OmniboxCommand[] = [
+    { id: 'black', label: 'Écran noir', shortcut: 'B', run: toggleBlack },
+    { id: 'clear', label: 'Vider le programme', run: clearProgram },
+    { id: 'next', label: 'Suivant du déroulé', shortcut: 'N', run: () => void next() },
+    { id: 'studio', label: 'Mode studio', run: () => setLiveOutputEnabled(false) },
+    { id: 'live', label: 'Mode direct', run: () => setLiveOutputEnabled(true) },
+    { id: 'space-direct', label: 'Espace Direct', shortcut: 'Ctrl+1', run: () => navigate('/') },
+    { id: 'space-prep', label: 'Espace Préparation', shortcut: 'Ctrl+2', run: () => navigate('/?espace=preparation') },
+    { id: 'space-out', label: 'Espace Sorties', shortcut: 'Ctrl+3', run: () => navigate('/?espace=sorties') },
+    { id: 'space-design', label: 'Espace Design', shortcut: 'Ctrl+4', run: () => navigate('/designer') },
+    ...stages.map((stage) => {
+      const live = liveStageIds.includes(stage.id)
+      return {
+        id: `stage-${stage.id}`,
+        label: `${live ? 'Désactiver' : 'Activer'} la sortie ${stage.name}`,
+        run: () => handleToggleLive(stage.id, !live),
+      }
+    }),
+    { id: 'theme', label: appTheme === 'dark' ? 'Interface claire' : 'Interface sombre', run: toggleTheme },
+    { id: 'prefs', label: 'Préférences', shortcut: 'Ctrl+,', run: () => openPreferences('general') },
+    { id: 'help', label: 'Raccourcis clavier', shortcut: '?', run: () => setShowShortcuts(true) },
+  ]
+
+  // --- Rendu -------------------------------------------------------------------------------
+
+  const programReference = liveReferenceLabel(state)
+  const programTheme = normalizeThemeConfig(state.theme)
+  const stageLive = liveStageIds.includes(previewStageId)
+  const fadeLabel =
+    transition === 'cut'
+      ? 'Coupe'
+      : `${programTheme.transitionType === 'slide' ? 'Glissé' : 'Fondu'} ${programTheme.transitionMs} ms`
+  const previewReference = selection?.verse.reference ?? null
+  const preparing = workspace === 'preparation'
+  const canTake = Boolean(selection) && connected && !busy && !previewError
+
+  const previewMonitor = (
+    <Monitor
+      kind="preview"
+      state={previewState}
+      empty="Tapez une référence ou cliquez une diapositive"
+      error={previewError}
+      reference={previewReference}
+      detail={[
+        [previewRequest?.translation, previewRequest?.dual ? previewRequest.secondaryTranslation : null]
+          .filter(Boolean)
+          .join(' + '),
+        fadeLabel,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      safeArea={safeArea}
+      actions={
+        <div className="rg-monitor-actions">
+          <Tooltip label="Zone de sécurité 90 %">
+            <button
+              type="button"
+              className="rg-btn rg-btn-icon rg-btn-quiet"
+              aria-label="Afficher la zone de sécurité"
+              aria-pressed={safeArea}
+              onClick={() => setSafeArea(!safeArea)}
+            >
+              <Frame className="rg-icon-sm" />
+            </button>
+          </Tooltip>
+          <Combobox
+            value={previewStageId}
+            options={stages.map((stage) => ({ value: stage.id, label: stage.name }))}
+            ariaLabel="Sortie suivie par les moniteurs"
+            onChange={handleSelectStage}
+          />
+        </div>
+      }
+    />
+  )
+
+  const monitors = preparing ? (
+    <div className="rg-monitors rg-monitors-single">{previewMonitor}</div>
+  ) : (
+    <div className="rg-monitors">
+      {previewMonitor}
+      <TakeBlock
+        transition={transition}
+        busy={busy}
+        canTake={canTake}
+        canNext={connected && !busy && queue.length > 0}
+        nextReference={queue[0]?.reference ?? null}
+        onTransitionChange={setTransition}
+        onTake={() => void take()}
+        onNext={() => void next()}
+      />
+      <Monitor
+        kind="program"
+        state={state}
+        empty={stageLive ? 'Rien au programme' : 'Sortie désactivée'}
+        reference={programReference}
+        detail={previewStage?.name ?? ''}
+        safeArea={safeArea}
+        actions={
+          <Tooltip label="Vider le programme">
+            <button
+              type="button"
+              className="rg-btn rg-btn-icon rg-btn-quiet"
+              aria-label="Vider le programme"
+              disabled={busy || state.mode === 'empty'}
+              onClick={clearProgram}
+            >
+              <Eraser className="rg-icon-sm" />
+            </button>
+          </Tooltip>
+        }
+      />
+    </div>
+  )
 
   return (
-    <div className={`vc-app-frame${showIntegratedTitleBar ? ' vc-app-frame-with-titlebar' : ''}`}>
+    <div
+      className={`rg-app${integratedTitleBar ? ' rg-app-with-titlebar' : ''}`}
+      data-direct={directMode || undefined}
+      onClick={releaseFocus}
+    >
       <DesktopTitleBar />
-      <div className="vc-shell">
-      <header className="vc-deck-header">
-        <div className="vc-deck-bar">
-          <div className="vc-deck-status">
-            <div className="vc-brand-mark vc-brand-mark-compact" title="VerseCast NDI">
-              <Radio className="h-3.5 w-3.5" strokeWidth={2} />
-            </div>
-            <span
-              className={`vc-live-pill vc-live-pill-compact ${connected ? 'vc-live-pill-on' : 'vc-live-pill-off'}`}
-              title={connected ? 'Connecté en direct' : 'Hors ligne'}
+      <TransportBar space={workspace} black={state.mode === 'black'} onToggleBlack={toggleBlack}>
+        <Omnibox
+          value={query}
+          error={searchError}
+          loading={searching}
+          inputRef={searchInputRef}
+          commands={commands}
+          agendas={agendas.agendas}
+          onChange={handleQueryChange}
+          onSubmit={handleSubmit}
+          onQueue={() => selection && queueSelection(selection)}
+          onLoadAgenda={(id) => void agendas.load(id)}
+        />
+        <div className="rg-segment rg-mode" role="group" aria-label="Mode d'envoi">
+          <button
+            type="button"
+            aria-pressed={!liveOutputEnabled}
+            title="Mode studio : un clic prépare l'aperçu, rien n'est diffusé"
+            onClick={() => setLiveOutputEnabled(false)}
+          >
+            <Eye className="rg-icon-sm" aria-hidden="true" />
+            <span>Studio</span>
+          </button>
+          <button
+            type="button"
+            className="rg-mode-direct"
+            aria-pressed={liveOutputEnabled}
+            title="Mode direct : chaque clic est diffusé"
+            onClick={() => setLiveOutputEnabled(true)}
+          >
+            <Radio className="rg-icon-sm" aria-hidden="true" />
+            <span>Direct</span>
+          </button>
+        </div>
+        <ServiceClock />
+        <div className="rg-tools">
+          <StudioLayoutToggles />
+          <BroadcastLinksPanel onOpenPreferences={openPreferences} />
+          <ThemeSwitcher />
+          <Tooltip label="Préférences (Ctrl+,)">
+            <button
+              type="button"
+              className="rg-btn rg-btn-icon rg-btn-quiet"
+              aria-label="Préférences"
+              onClick={() => openPreferences('general')}
             >
-              <span className="vc-live-dot" />
-              <span className="vc-pill-label">{connected ? 'Live' : 'Hors ligne'}</span>
-            </span>
-          </div>
+              <Settings2 className="rg-icon" />
+            </button>
+          </Tooltip>
+        </div>
+      </TransportBar>
 
-          <div className="vc-deck-find">
-            <NdiStatusBadge />
-            <BroadcastLinksPanel onOpenPreferences={openPreferences} />
-            <div className="vc-deck-search">
-            <SearchBar
-              value={query}
-              onChange={setQuery}
-              onSubmit={() => {
-                if (liveOutputEnabled && selectedVerse) {
-                  void activateVerse(selectedVerse, { selection: selectionOptions, queueId: selectedQueueId })
-                }
-              }}
-              suggestions={books}
-              onSelectSuggestion={(book) => {
-                setSelectedBook(book)
-                setQuery(`${book.nameFr} `)
-                searchInputRef.current?.focus()
-              }}
-              inputRef={searchInputRef}
-              error={searchError}
+      {offline ? (
+        <p className="rg-banner rg-banner-error" role="alert">
+          <WifiOff className="rg-icon" aria-hidden="true" />
+          Connexion au serveur perdue. L&apos;antenne garde la dernière image.
+        </p>
+      ) : apiError ? (
+        <p className="rg-banner rg-banner-error" role="alert">
+          <TriangleAlert className="rg-icon" aria-hidden="true" />
+          {apiError}
+        </p>
+      ) : null}
+      {confirming ? (
+        <div className="rg-banner rg-banner-cue" role="alert">
+          <TriangleAlert className="rg-icon" aria-hidden="true" />
+          <span>
+            Vous n&apos;êtes pas en Direct. Envoyer{' '}
+            <strong className="rg-ref">{confirming === 'take' ? previewReference : queue[0]?.reference}</strong> au
+            programme ?
+          </span>
+          <button
+            type="button"
+            className="rg-btn"
+            onClick={() => void (confirming === 'take' ? take(undefined, true) : next(true))}
+          >
+            Envoyer quand même
+          </button>
+          <button type="button" className="rg-btn rg-btn-quiet" onClick={() => setConfirming(null)}>
+            Annuler
+          </button>
+        </div>
+      ) : null}
+
+      {workspace === 'sorties' ? (
+        <OutputsMatrix
+          stages={stages}
+          stageStates={stageStates}
+          liveStageIds={liveStageIds}
+          themePresets={themePresets}
+          translations={translations}
+          onToggleLive={handleToggleLive}
+          onUpdateStage={handleUpdateStage}
+          onCreateStage={(name) => void run(() => addStage(name, previewStageId))}
+          onDeleteStage={(stageId) => void run(() => removeStage(stageId))}
+          onCustomizeStage={openDesign}
+          onOpenProjection={setProjectionStageId}
+          notify={notify}
+        />
+      ) : (
+        <StudioWorkspace
+          queueCount={queue.length}
+          onAir={state.mode === 'verse'}
+          monitors={monitors}
+          grid={
+            <SlideGrid
+              slides={slides}
+              title={gridTitle}
+              source={source}
+              resultCount={results.length}
+              hasChapter={chapterVerses.length > 0}
+              emptyState={
+                source === 'results' ? (
+                  <p>Aucun verset ne contient « {query.trim()} » en {searchAll ? 'aucune traduction' : translation}.</p>
+                ) : (
+                  <>
+                    <p>Ouvrez un chapitre dans la bibliothèque, ou tapez « Jean 3 ».</p>
+                    <button type="button" className="rg-btn" onClick={() => searchInputRef.current?.focus()}>
+                      Rechercher
+                      <kbd>Ctrl+K</kbd>
+                    </button>
+                  </>
+                )
+              }
+              theme={state.theme}
+              columns={gridColumns}
+              previewReference={previewReference}
+              previewTranslation={content.translation}
+              programReference={programReference}
+              programTranslation={state.verses[0]?.translationCode ?? null}
+              queue={queue}
+              canSend={workspace === 'direct' && connected}
+              onSourceChange={setSource}
+              onColumnsChange={setColumns}
+              onSelect={handleSlideSelect}
+              onQueue={handleSlideQueue}
+              onSend={handleSlideSend}
             />
-            </div>
-          </div>
-
-          <div className="vc-deck-ops">
-            <div className="vc-deck-ops-rail">
-            <Combobox
-              value={translation}
-              onChange={setTranslation}
-              ariaLabel="Traduction principale"
-              className="vc-combobox-compact vc-deck-lang-combo"
-              leadingIcon={<Languages className="h-3.5 w-3.5" strokeWidth={2} />}
-              options={translations.map((item) => ({
-                value: item.code,
-                label: item.code,
-                description: item.name,
-              }))}
-            />
-
-            <ActionBar
-              onQueue={() => void handleAddToQueue('toolbar')}
-              onReset={() => void handleReset()}
-              onFlip={() => void handleFlip()}
-              canQueue={Boolean(selectedVerse) && !pendingLoading}
-              busy={busy}
-              liveOutputEnabled={liveOutputEnabled}
-              onToggleLiveOutput={toggleLiveOutput}
-              liveStageCount={liveOutputEnabled ? liveStageIds.length : 0}
-              queueShakeToken={
-                queueDuplicateShake?.source === 'toolbar' ? queueDuplicateShake.token : undefined
+          }
+          navigator={
+            <Navigator
+              tab={navigatorTab}
+              onTabChange={setNavigatorTab}
+              books={books}
+              openBook={passage?.order ?? null}
+              openChapter={passage?.chapter ?? null}
+              onOpenChapter={(book, chapter) => {
+                handleQueryChange('')
+                setPassage({ order: book.order, chapter })
+                if (layoutMode !== 'wide') showView('grid')
+              }}
+              history={history}
+              onSelectHistory={handleHistorySelect}
+              agendas={
+                <AgendaPanel
+                  agendas={agendas.agendas}
+                  selectedAgenda={agendas.selectedAgenda}
+                  queue={queue}
+                  busy={busy}
+                  onRefresh={() => void agendas.refresh()}
+                  onSelect={(id) => void agendas.select(id)}
+                  onSaveNew={agendas.saveNew}
+                  onUpdate={agendas.update}
+                  onDelete={agendas.remove}
+                  onLoad={agendas.load}
+                  onImport={agendas.importFile}
+                  onExport={agendas.exportFile}
+                />
               }
             />
-
-            <ThemeSwitcher />
-
-            <PreferencesButton onClick={() => openPreferences('general')} />
+          }
+          side={
+            <div className="rg-side">
+              <Inspector
+                reference={previewReference}
+                verses={pendingPreview?.verses ?? []}
+                loading={previewLoading}
+                error={previewError}
+                content={content}
+                inQueue={Boolean(previewReference && isVerseInQueue(previewReference, queue))}
+                busy={busy}
+                translations={translations}
+                stage={previewStage}
+                themePresets={themePresets}
+                onContentChange={handleContentChange}
+                onQueue={() => selection && queueSelection(selection)}
+                onClear={() => setSelection(null)}
+                onUpdateStage={handleUpdateStage}
+                onCustomizeStage={openDesign}
+              />
+              {preparing ? null : (
+                <Multiview
+                  stages={stages}
+                  stageStates={stageStates}
+                  liveStageIds={liveStageIds}
+                  previewStageId={previewStageId}
+                  onSelectStage={handleSelectStage}
+                  onToggleLive={handleToggleLive}
+                  onOpenRouting={() => navigate('/?espace=sorties')}
+                />
+              )}
             </div>
-          </div>
-        </div>
-      </header>
+          }
+          rundown={
+            <RundownStrip
+              queue={queue}
+              agendas={agendas.agendas}
+              selectedId={selection?.queueId ?? null}
+              busy={busy}
+              onSelect={(item) => choose(fromQueue(item))}
+              onRemove={handleRemoveFromQueue}
+              onClear={() => void run(async () => setQueue((await clearQueue()).queue))}
+              onReorder={(ids) => void run(async () => setQueue((await reorderQueue(ids)).queue))}
+              onOpenAgendas={() => {
+                setNavigatorTab('agendas')
+                showView('navigator')
+              }}
+              onSaveAgenda={agendas.saveNew}
+            />
+          }
+        />
+      )}
 
-      {projectionModalOpen ? (
+      <StudioStatusBar
+        connected={connected}
+        stages={stages}
+        liveStageIds={liveStageIds}
+        translation={translation}
+        lastSentAt={history[0]?.displayedAt ?? null}
+        onShowShortcuts={() => setShowShortcuts(true)}
+      />
+
+      {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
+      {projectionStageId ? (
         <StageProjectionModal
-          open={projectionModalOpen}
+          open
           initialStageId={projectionStageId}
           stages={stages}
-          onClose={() => setProjectionModalOpen(false)}
+          onClose={() => setProjectionStageId(null)}
           onProjected={() => void refreshStages()}
         />
       ) : null}
-
-      {apiError && <div className="vc-alert">{apiError}</div>}
-
-      <main className="vc-workspace">
-        <section className="vc-panel">
-          <BrowsePanel
-            books={books}
-            selectedBook={selectedBook}
-            selectedChapter={selectedChapter}
-            chapterVerses={chapterVerses}
-            activeVerseRef={activeVerseRef}
-            onSelectBook={(book) => void handleSelectBook(book)}
-            onSelectChapter={(chapter) => void handleSelectChapter(chapter)}
-            onSelectVerse={(verse) => void handleSelectBrowseVerse(verse)}
-            onQueueVerse={(verse) => void handleQueueForVerse(verse)}
-            busy={busy}
-            queueDuplicateShake={queueDuplicateShake}
-            onBack={handleBrowseBack}
-            onNavigateBooks={handleNavigateBooks}
-            onNavigateBook={handleNavigateBook}
-          />
-        </section>
-
-        <aside className="vc-panel vc-panel-live">
-          <LivePreview
-            state={state}
-            connected={connected}
-            onBlack={() => void handleBlack()}
-            busy={busy}
-            pendingState={pendingState}
-            pendingLoading={pendingLoading}
-            showPending={showPendingPreview}
-            previewOnly={!liveOutputEnabled}
-            stages={stages}
-            stageStates={stageStates}
-            previewStageId={previewStageId}
-            onSelectPreviewStage={(stageId) => void setPreview(stageId)}
-          />
-          <StagesPanel
-            stages={stages}
-            stageStates={stageStates}
-            themePresets={themePresets}
-            previewStageId={previewStageId}
-            liveStageIds={liveStageIds}
-            translations={translations}
-            busy={busy}
-            onSetPreview={(stageId) => void setPreview(stageId)}
-            onToggleLive={(stageId, enabled) => {
-              const next = enabled
-                ? [...new Set([...liveStageIds, stageId])]
-                : liveStageIds.filter((id) => id !== stageId)
-              void setLiveStages(next)
-              void updateStageConfig(stageId, { enabled })
-            }}
-            onUpdateStage={(stageId, patch) => void updateStageConfig(stageId, patch)}
-            onCreateStage={(name) => void addStage(name, previewStageId)}
-            onDeleteStage={(stageId) => void removeStage(stageId)}
-            onCustomizeStage={(stageId) => {
-              void setPreview(stageId)
-              navigate(`/designer?stage=${encodeURIComponent(stageId)}`)
-            }}
-            onOpenProjection={isDesktop ? openProjectionModal : undefined}
-            isDesktop={isDesktop}
-          />
-        </aside>
-
-        <section className="vc-panel flex flex-col">
-          <CollapsiblePane id="panel-results" className="vc-collapsible-pane-primary">
-            <CollapsiblePane.Header className="vc-panel-header vc-results-panel-header">
-              <div className="vc-panel-title vc-results-heading">
-                <span className="vc-results-heading-icon" aria-hidden="true">
-                  <Search className="h-3.5 w-3.5" strokeWidth={2} />
-                </span>
-                <span className="vc-results-heading-copy">
-                  <span className="vc-results-title">Résultats</span>
-                  <span className="vc-results-subtitle">Recherche biblique</span>
-                </span>
-              </div>
-              <span className="vc-results-count-pill">
-                {results.length} trouvé(s)
-              </span>
-            </CollapsiblePane.Header>
-            <CollapsiblePane.Body className="vc-results-pane-body">
-              {selectedVerse ? (
-                <PendingVersePanel
-                  verse={selectedVerse}
-                  verses={pendingPreview?.verses ?? null}
-                  loading={pendingLoading}
-                  error={pendingError}
-                  onAir={pendingOnAir}
-                  busy={busy}
-                  liveOutputEnabled={liveOutputEnabled}
-                  fallbackTranslation={translation}
-                  onQueue={() => void handleAddToQueue('pending')}
-                  onClear={handleClearPending}
-                  queueShakeToken={
-                    queueDuplicateShake?.source === 'pending' ? queueDuplicateShake.token : undefined
-                  }
-                />
-              ) : null}
-              <div className="vc-search-results-scroll vc-scroll">
-                <SearchResults
-                  results={results}
-                  selectedIndex={selectedIndex}
-                  pendingReference={selectedVerse?.reference ?? null}
-                  liveOutputEnabled={liveOutputEnabled}
-                  onSelect={(result, index) => {
-                    setSelectedIndex(index)
-                    void activateVerse(result)
-                  }}
-                  onQueue={(result) => void handleQueueForVerse(result)}
-                  loading={loading}
-                  busy={busy}
-                  queueDuplicateShake={queueDuplicateShake}
-                />
-              </div>
-            </CollapsiblePane.Body>
-          </CollapsiblePane>
-          <AgendaPanel
-            agendas={agendas}
-            selectedAgenda={selectedAgenda}
-            queue={queue}
-            busy={busy}
-            onRefresh={() => void reloadAgendas()}
-            onSelect={(id) => void handleSelectAgenda(id)}
-            onSaveNew={(name, items, description) => handleSaveAgenda(name, items, description)}
-            onUpdate={(id, patch) => handleUpdateAgenda(id, patch)}
-            onDelete={(id) => handleDeleteAgenda(id)}
-            onLoad={(id) => handleLoadAgenda(id)}
-            onImport={(payload) => handleImportAgenda(payload)}
-            onExport={handleExportAgenda}
-          />
-          <QueuePanel
-            queue={queue}
-            selectedId={selectedQueueId}
-            onSelect={(item) => handleQueueItemSelect(item)}
-            onNext={() => void handleNextInQueue()}
-            onRemove={(id) => void handleRemoveFromQueue(id)}
-            onClear={() => void handleClearQueue()}
-            onReorder={(ids) => void handleReorderQueue(ids)}
-            busy={busy}
-          />
-          <HistoryPanel history={history} onSelect={(entry) => void handleHistorySelect(entry)} />
-        </section>
-      </main>
-
-      <footer className="vc-shortcuts">
-        <span>
-          <kbd>Live</kbd> Diffusion globale
-        </span>
-        <span>
-          <kbd>Q</kbd> File
-        </span>
-        <span>
-          <kbd>Espace</kbd> Suivant (file)
-        </span>
-        <span>
-          <kbd>Échap</kbd> Kache écran
-        </span>
-        <span>
-          <kbd>Q</kbd> File
-        </span>
-        <span>
-          <kbd>N</kbd> Suivant
-        </span>
-        <span>
-          <kbd>B</kbd> Kache écran
-        </span>
-        <span>
-          <kbd>Ctrl+K</kbd> Recherche
-        </span>
-      </footer>
-
-      {agendaToast ? <Toast message={agendaToast.message} tone={agendaToast.tone} /> : null}
-    </div>
+      {notice ? <Toast message={notice.message} tone={notice.tone} /> : null}
     </div>
   )
 }

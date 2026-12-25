@@ -1,4 +1,11 @@
-import type { DisplayState, QueuedVerse, SearchResult, VerseResult } from '@verse-cast/shared'
+import {
+  parseReference,
+  type DisplayState,
+  type ParsedReference,
+  type QueuedVerse,
+  type SearchResult,
+  type VerseResult,
+} from '@verse-cast/shared'
 
 export interface VerseSelectionOptions {
   translationCode?: string
@@ -59,4 +66,50 @@ export function resolveSelectionDisplay(
   const secondary =
     selectionOptions?.secondaryTranslation ?? (dual ? secondaryTranslation : undefined)
   return { translationCode, dual, secondaryTranslation: secondary }
+}
+
+/** Vrai si `reference` (verset ou plage) contient le verset `verseReference`. */
+export function referenceCovers(reference: string | null, verseReference: string): boolean {
+  if (!reference) return false
+  if (reference.toLowerCase() === verseReference.toLowerCase()) return true
+  const range = parseReference(reference)
+  const verse = parseReference(verseReference)
+  return Boolean(
+    range &&
+      verse &&
+      range.bookOrder === verse.bookOrder &&
+      range.chapter === verse.chapter &&
+      verse.verseStart >= range.verseStart &&
+      verse.verseEnd <= range.verseEnd,
+  )
+}
+
+/** Regroupe des versets consécutifs d'un même chapitre en une seule sélection. */
+export function mergeVerses(verses: VerseResult[]): VerseResult | null {
+  const first = verses[0]
+  const last = verses[verses.length - 1]
+  if (!first || !last) return null
+  if (first === last) return first
+  return {
+    ...first,
+    reference: `${first.bookName} ${first.chapter}:${first.verse}-${last.verse}`,
+    text: verses.map((verse) => verse.text).join(' '),
+  }
+}
+
+export type QueryIntent =
+  | { kind: 'reference'; target: ParsedReference }
+  | { kind: 'chapter'; target: ParsedReference }
+  | { kind: 'text'; text: string }
+
+/** Interprète la recherche : « jn 3 16 » et « Jean 3:16-18 » sont des références, « Jean 3 » un chapitre. */
+export function parseQuery(query: string): QueryIntent | null {
+  const text = query.trim()
+  if (!text || text.startsWith('>')) return null
+  const spaced = text.replace(/^(.*[^\d\s:]\S*\s+\d+)\s+(\d+(?:\s*-\s*\d+)?)$/, '$1:$2')
+  const reference = parseReference(spaced)
+  if (reference) return { kind: 'reference', target: reference }
+  const chapter = /\d$/.test(text) ? parseReference(`${text}:1`) : null
+  if (chapter) return { kind: 'chapter', target: chapter }
+  return text.length >= 2 ? { kind: 'text', text } : null
 }

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Eye, ListPlus, RotateCcw, ScanEye } from 'lucide-react'
+import { ArrowLeftRight, Eye, ListPlus, Radio, RotateCcw } from 'lucide-react'
 import { Tooltip } from './Tooltip'
 import { useShakeClass } from '../hooks/useShakeClass'
 
@@ -33,26 +33,26 @@ export function ActionBar({
         <Tooltip
           label={
             liveOutputEnabled
-              ? 'Live actif — chaque clic diffuse à l\'antenne.\nCliquer pour passer en prévisualisation.'
-              : 'Prévisualisation seule — les clics n\'envoient rien à l\'antenne.\nCliquer pour activer le live global.'
+              ? 'Mode direct — chaque clic est diffusé au Programme.\nCliquer pour revenir en mode studio.'
+              : 'Mode studio — les clics préparent l\'Aperçu, rien n\'est diffusé.\nCliquer pour passer en mode direct.'
           }
         >
           <button
             type="button"
             onClick={onToggleLiveOutput}
             aria-pressed={liveOutputEnabled}
-            aria-label={liveOutputEnabled ? 'Désactiver le live global' : 'Activer le live global'}
+            aria-label={liveOutputEnabled ? 'Revenir en mode studio' : 'Passer en mode direct'}
             className={`vc-btn vc-btn-toolbar vc-live-global-toggle${
               liveOutputEnabled ? ' vc-live-global-toggle-on' : ' vc-live-global-toggle-off'
             }`}
           >
             {liveOutputEnabled ? (
-              <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <Radio className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             ) : (
-              <ScanEye className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             )}
             <span className="vc-live-global-label">
-              Live
+              {liveOutputEnabled ? 'Direct' : 'Studio'}
               {liveOutputEnabled && liveStageCount > 0 ? (
                 <span className="vc-live-global-count">({liveStageCount})</span>
               ) : null}

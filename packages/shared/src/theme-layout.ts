@@ -2,8 +2,8 @@ import type { TextAlignOption, ThemeConfig, VersePlacement } from './types.js'
 
 export const VERSE_PLACEMENT_OPTIONS: Array<{ id: VersePlacement; label: string }> = [
   { id: 'center', label: 'Centré' },
-  { id: 'lower-third', label: 'Lower third' },
-  { id: 'upper-third', label: 'Upper third' },
+  { id: 'lower-third', label: 'Tiers inférieur' },
+  { id: 'upper-third', label: 'Tiers supérieur' },
   { id: 'bottom-left', label: 'Bas gauche' },
   { id: 'bottom-right', label: 'Bas droite' },
   { id: 'top-left', label: 'Haut gauche' },

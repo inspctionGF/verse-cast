@@ -1,0 +1,166 @@
+@import url("https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700|barlow-semi-condensed:500,600,700");
+
+/* Jetons « Régie » (voir DESIGN.md §5). Les variables --vc-* historiques sont redéfinies à partir d'eux. */
+
+:root,
+[data-theme='dark'] {
+  --rg-void: #0a0b0d;
+  --rg-chassis: #111316;
+  --rg-header: #15171b;
+  --rg-raised: #1a1d22;
+  --rg-well: #07080a;
+  --rg-field: #0c0d10;
+  --rg-hover: #22262c;
+  --rg-line: #24282e;
+  --rg-line-strong: #353a42;
+  --rg-ink: #e8eaed;
+  --rg-ink-2: #a2a8b0;
+  --rg-ink-3: #858c95;
+  --rg-focus: #e8eaed;
+  --rg-select: #c9d1db;
+  --rg-select-wash: rgb(201 209 219 / 0.1);
+  --rg-select-line: rgb(201 209 219 / 0.42);
+  --rg-select-ink: #f4f6f8;
+
+  --rg-program: #ff3b30;
+  --rg-preview: #2fd158;
+  --rg-cue: #ffb020;
+  --rg-signal: #47b8ff;
+  --rg-danger: #ff6b5e;
+  --rg-brass: #d4a054;
+  --rg-on-tally: #0a0b0d;
+
+  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --rg-float: 0 12px 32px rgb(0 0 0 / 0.55), 0 0 0 1px var(--rg-line-strong);
+  --rg-dots: radial-gradient(circle, rgb(255 255 255 / 0.035) 1px, transparent 1.2px);
+
+  --vc-bg: var(--rg-void);
+  --vc-bg-elevated: var(--rg-chassis);
+  --vc-surface: var(--rg-raised);
+  --vc-surface-hover: var(--rg-hover);
+  --vc-titlebar-bg: #0d0e11;
+  --vc-menu-bg: var(--rg-raised);
+  --vc-overlay-bg: var(--rg-chassis);
+  --vc-ring-cutout: var(--rg-void);
+  --vc-scrim: rgb(0 0 0 / 0.66);
+  --vc-preview-stage-bg: var(--rg-well);
+  --vc-preview-stage-transparent-bg: var(--rg-well);
+  --vc-preview-stage-ring: rgb(255 255 255 / 0.04);
+  --vc-fill-subtle: rgb(255 255 255 / 0.025);
+  --vc-fill-muted: rgb(255 255 255 / 0.045);
+  --vc-fill-hover: rgb(255 255 255 / 0.07);
+  --vc-fill-active: rgb(255 255 255 / 0.1);
+}
+
+[data-theme='light'] {
+  --rg-void: #d9dce0;
+  --rg-chassis: #eceef0;
+  --rg-header: #e4e7ea;
+  --rg-raised: #f7f8f9;
+  --rg-well: #1a1d22;
+  --rg-field: #ffffff;
+  --rg-hover: #dfe2e6;
+  --rg-line: #cdd1d6;
+  --rg-line-strong: #b5bbc2;
+  --rg-ink: #14171b;
+  --rg-ink-2: #4a5058;
+  --rg-ink-3: #5f666e;
+  --rg-focus: #14171b;
+  --rg-select: #2b3138;
+  --rg-select-wash: rgb(43 49 56 / 0.08);
+  --rg-select-line: rgb(43 49 56 / 0.4);
+  --rg-select-ink: #14171b;
+
+  --rg-program: #c9261a;
+  --rg-preview: #0f7030;
+  --rg-cue: #8f5600;
+  --rg-signal: #0a6fb8;
+  --rg-danger: #c4320a;
+  --rg-on-tally: #ffffff;
+
+  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --rg-float: 0 12px 32px rgb(20 23 27 / 0.18), 0 0 0 1px var(--rg-line-strong);
+  --rg-dots: radial-gradient(circle, rgb(20 23 27 / 0.05) 1px, transparent 1.2px);
+
+  --vc-bg: var(--rg-void);
+  --vc-bg-elevated: var(--rg-chassis);
+  --vc-surface: var(--rg-raised);
+  --vc-surface-hover: var(--rg-hover);
+  --vc-titlebar-bg: #e4e7ea;
+  --vc-menu-bg: var(--rg-raised);
+  --vc-overlay-bg: var(--rg-raised);
+  --vc-ring-cutout: var(--rg-void);
+  --vc-scrim: rgb(20 23 27 / 0.4);
+  --vc-preview-stage-bg: var(--rg-well);
+  --vc-preview-stage-transparent-bg: #2a2e34;
+  --vc-preview-stage-ring: rgb(20 23 27 / 0.08);
+  --vc-fill-subtle: rgb(20 23 27 / 0.03);
+  --vc-fill-muted: rgb(20 23 27 / 0.05);
+  --vc-fill-hover: rgb(20 23 27 / 0.07);
+  --vc-fill-active: rgb(20 23 27 / 0.1);
+}
+
+:root,
+[data-theme='dark'],
+[data-theme='light'] {
+  --rg-font-ui: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
+  --rg-font-label: 'Barlow Semi Condensed', 'Instrument Sans', system-ui, sans-serif;
+  --rg-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --rg-text-label: 0.625rem;
+  --rg-text-xs: 0.6875rem;
+  --rg-text-sm: 0.75rem;
+  --rg-text-md: 0.8125rem;
+  --rg-text-lg: 0.9375rem;
+  --rg-text-xl: 1.125rem;
+
+  --rg-radius-control: 2px;
+  --rg-radius-panel: 4px;
+  --rg-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --rg-program-wash: color-mix(in srgb, var(--rg-program) 14%, transparent);
+  --rg-program-line: color-mix(in srgb, var(--rg-program) 55%, transparent);
+  --rg-preview-wash: color-mix(in srgb, var(--rg-preview) 14%, transparent);
+  --rg-preview-line: color-mix(in srgb, var(--rg-preview) 55%, transparent);
+  --rg-cue-wash: color-mix(in srgb, var(--rg-cue) 14%, transparent);
+  --rg-cue-line: color-mix(in srgb, var(--rg-cue) 55%, transparent);
+  --rg-signal-wash: color-mix(in srgb, var(--rg-signal) 14%, transparent);
+
+  --vc-border: var(--rg-line);
+  --vc-border-strong: var(--rg-line-strong);
+  --vc-text: var(--rg-ink);
+  --vc-text-muted: var(--rg-ink-2);
+  --vc-text-faint: var(--rg-ink-3);
+
+  --vc-accent: var(--rg-select);
+  --vc-accent-hover: var(--rg-select-ink);
+  --vc-accent-muted: var(--rg-select-wash);
+  --vc-accent-border: var(--rg-select-line);
+  --vc-accent-text: var(--rg-select-ink);
+
+  --vc-live: var(--rg-program);
+  --vc-live-muted: var(--rg-program-wash);
+  --vc-live-glow: transparent;
+  --vc-live-ring: var(--rg-program-line);
+  --vc-danger: var(--rg-danger);
+  --vc-danger-muted: color-mix(in srgb, var(--rg-danger) 14%, transparent);
+  --vc-danger-text: var(--rg-danger);
+
+  --vc-radius: var(--rg-radius-panel);
+  --vc-radius-sm: var(--rg-radius-control);
+  --vc-radius-xl: var(--rg-radius-panel);
+
+  --vc-glass-bg: var(--rg-chassis);
+  --vc-glass-bg-strong: var(--rg-header);
+  --vc-glass-border: var(--rg-line);
+  --vc-glass-blur: 0px;
+  --vc-shadow: var(--rg-float);
+  --vc-shadow-glass: var(--rg-bevel);
+
+  font-family: var(--rg-font-ui);
+  font-size: 100%;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--rg-signal) 35%, transparent);
+}

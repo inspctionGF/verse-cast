@@ -87,7 +87,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   app.get('/ws', { websocket: true }, (socket) => {
     wsHub.add(socket)
     const program = programManager.getProgram()
-    const states = stageManager.composeLive(program)
+    const states = stageManager.composeEvery(program)
 
     wsHub.broadcastStageRegistry(getStageRegistry())
     for (const state of states) {
@@ -119,6 +119,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
         wsHub.setClientMeta(socket, message.payload)
         broadcastStageRegistry(wsHub)
         broadcastLiveStages(programManager, stageManager, wsHub)
+        const program = programManager.getProgram()
 
         const helloStageId = message.payload.stageId ?? DEFAULT_STAGE_ID
         if (message.payload.role === 'renderer' || message.payload.role === 'monitor') {

@@ -165,11 +165,11 @@ export function DesignerPreviewPanel({
         </div>
       </div>
 
-      <section className="vc-designer-canvas-meta" aria-label="Détails du stage">
+      <section className="vc-designer-canvas-meta" aria-label="Détails de la sortie">
         <div className="vc-designer-canvas-meta-head">
-          <p className="vc-designer-canvas-meta-title">Détails du stage</p>
+          <p className="vc-designer-canvas-meta-title">Détails de la sortie</p>
           <div className="vc-designer-meta-pills">
-            <PreviewDetailBadge icon={Layers} label="Stage" value={activeStage?.name ?? '-'} />
+            <PreviewDetailBadge icon={Layers} label="Sortie" value={activeStage?.name ?? '-'} />
             <PreviewDetailBadge icon={Ratio} label="Sortie" value={resolutionLabel} />
             <PreviewDetailBadge
               icon={BookOpen}
@@ -178,7 +178,7 @@ export function DesignerPreviewPanel({
             />
             <PreviewDetailBadge
               icon={connected ? Wifi : WifiOff}
-              label="Sync"
+              label="État"
               value={connected ? 'OK' : 'Off'}
               tone={connected ? 'success' : 'warning'}
             />
@@ -186,7 +186,7 @@ export function DesignerPreviewPanel({
         </div>
 
         <div className="vc-designer-page-preview-cards vc-designer-canvas-cards vc-designer-canvas-cards-always">
-          <PreviewInfoCard icon={Layers} title="Stage actif">
+          <PreviewInfoCard icon={Layers} title="Sortie active">
             <p className="vc-designer-preview-card-value">{activeStage?.name ?? '-'}</p>
             <p className="vc-designer-preview-card-meta">
               Texte d&apos;exemple pour prévisualiser le thème

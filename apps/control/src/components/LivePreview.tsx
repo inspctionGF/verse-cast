@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ExternalLink, Monitor, MonitorOff, Palette, Radio } from 'lucide-react'
+import { ExternalLink, Eye, Monitor, MonitorOff, Palette, Radio } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { DisplayState, StageConfig, StageDisplayState } from '@verse-cast/shared'
 import { DEFAULT_THEME, buildStageOutputUrl, normalizeThemeConfig, verseCastRendererUrl } from '@verse-cast/shared'
@@ -58,27 +58,27 @@ export function LivePreview({
   const hasOnAirSplit = Boolean(showPending && liveRef && !previewOnly && baseState.mode === 'verse')
 
   const modeLabel = previewOnly && showPending
-    ? 'Prévisualisation seule'
+    ? 'Aperçu seul'
     : hasOnAirSplit
-      ? 'Prévisualisation · à l\'antenne'
+      ? 'Aperçu · Programme'
       : showPending
-        ? 'En attente'
+        ? 'Aperçu'
         : baseState.mode === 'black'
-          ? 'Noir'
+          ? 'Écran noir'
           : baseState.mode === 'verse'
-            ? 'À l\'antenne'
+            ? 'Programme'
             : 'Vide'
 
   const modeLabelShort = previewOnly && showPending
-    ? 'Prévue'
+    ? 'Aperçu'
     : hasOnAirSplit
-      ? 'Antenne'
+      ? 'Prog.'
       : showPending
-        ? 'Attente'
+        ? 'Aperçu'
         : baseState.mode === 'black'
           ? 'Noir'
           : baseState.mode === 'verse'
-            ? 'Live'
+            ? 'Prog.'
             : 'Vide'
   const isLive = !showPending && connected && baseState.mode === 'verse'
 
@@ -107,12 +107,12 @@ export function LivePreview({
     <CollapsiblePane id="panel-preview" className="vc-collapsible-pane-grow vc-preview-pane">
       <CollapsiblePane.Header className="vc-panel-header vc-preview-panel-header">
         <div className="vc-panel-header-leading">
-          <div className="vc-panel-title vc-preview-title" title="Aperçu live">
+          <div className="vc-panel-title vc-preview-title" title="Moniteurs">
             <span className="vc-preview-title-icon" aria-hidden="true">
               <Monitor className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             </span>
             <span className="vc-preview-title-copy">
-              <span className="vc-panel-title-label">Aperçu live</span>
+              <span className="vc-panel-title-label">Moniteurs</span>
               <span className="vc-preview-title-meta">
                 {activeStage?.output.transparent ? 'Fond transparent' : 'Sortie opaque'}
               </span>
@@ -183,9 +183,9 @@ export function LivePreview({
               type="button"
               onClick={onBlack}
               disabled={busy}
-              aria-label="Masquer l'écran"
+              aria-label="Écran noir"
               aria-pressed={baseState.mode === 'black'}
-              title="Masquer l'écran (B ou Échap)"
+              title="Écran noir (B ou Échap)"
               className={`vc-btn vc-btn-ghost vc-preview-header-action vc-preview-black-btn${
                 baseState.mode === 'black' ? ' vc-preview-black-btn-on' : ''
               }`}
@@ -202,10 +202,11 @@ export function LivePreview({
             <div className="vc-preview-dual">
               <section
                 className="vc-preview-dual-pane vc-preview-dual-pane-staging"
-                aria-label="Prévisualisation"
+                aria-label="Aperçu"
               >
                 <p className="vc-preview-dual-label">
-                  Prévisualisation
+                  <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  Aperçu
                   {pendingRef ? (
                     <>
                       {' '}
@@ -224,11 +225,11 @@ export function LivePreview({
 
               <section
                 className="vc-preview-dual-pane vc-preview-dual-pane-onair"
-                aria-label="À l'antenne"
+                aria-label="Programme"
               >
                 <p className="vc-preview-dual-label vc-preview-dual-label-live">
                   <Radio className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                  À l&apos;antenne
+                  Programme
                   {liveRef ? (
                     <>
                       {' '}

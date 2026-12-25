@@ -1,6 +1,20 @@
 import type { VersePayload } from '@verse-cast/shared'
-import { parseReference } from '@verse-cast/shared'
+import { formatReference, getBookByOrder, parseReference } from '@verse-cast/shared'
 import { getVersesByReference, toVersePayload } from '../db.js'
+
+function labelRange(verses: VersePayload[], bookOrder: number): VersePayload[] {
+  const first = verses[0]
+  const last = verses[verses.length - 1]
+  const book = getBookByOrder(bookOrder)
+  if (!first || !last || !book || verses.length < 2) return verses
+  const reference = formatReference(book, first.chapter, first.verse, last.verse)
+  return [{ ...first, reference }, ...verses.slice(1)]
+}
+
+function mergeRange(verses: VersePayload[]): VersePayload | null {
+  const first = verses[0]
+  return first ? { ...first, text: verses.map((verse) => verse.text).join(' ') } : null
+}
 
 export function resolveDisplayVerses(
   reference: string,
@@ -16,14 +30,14 @@ export function resolveDisplayVerses(
 
   if (!dual || !secondaryTranslation) {
     return {
-      verses: primary.map(toVersePayload),
+      verses: labelRange(primary.map(toVersePayload), parsed.bookOrder),
       layout: 'single',
     }
   }
 
   const secondary = getVersesByReference(secondaryTranslation, parsed)
-  const primaryPayload = primary[0] ? toVersePayload(primary[0]) : null
-  const secondaryPayload = secondary[0] ? toVersePayload(secondary[0]) : null
+  const primaryPayload = mergeRange(labelRange(primary.map(toVersePayload), parsed.bookOrder))
+  const secondaryPayload = mergeRange(labelRange(secondary.map(toVersePayload), parsed.bookOrder))
 
   if (!primaryPayload) return null
 

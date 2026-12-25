@@ -118,7 +118,7 @@ export function AgendaPanel({
 
   return (
     <>
-      <CollapsiblePane id="panel-agenda" className="vc-collapsible-subpane vc-agenda-pane">
+      <CollapsiblePane id="regie-agendas" className="vc-collapsible-subpane vc-agenda-pane">
         <CollapsiblePane.Header className="vc-collapsible-subpane-header vc-agenda-pane-header">
           <div className="vc-panel-title">
             <span className="vc-subpane-title-icon" aria-hidden="true">
@@ -149,7 +149,7 @@ export function AgendaPanel({
                 <span>Importer</span>
               </button>
             </Tooltip>
-            <Tooltip label="Enregistrer la file actuelle comme nouvel agenda">
+            <Tooltip label="Enregistrer le déroulé actuel comme nouvel agenda">
               <button
                 type="button"
                 className="vc-btn vc-btn-secondary vc-agenda-action-btn"
@@ -174,7 +174,7 @@ export function AgendaPanel({
 
           {agendas.length === 0 ? (
             <p className="vc-agenda-empty">
-              Aucun agenda enregistré. Préparez votre culte en ajoutant des versets à la file, puis
+              Aucun agenda enregistré. Préparez votre culte en ajoutant des versets au déroulé, puis
               cliquez sur Enregistrer.
             </p>
           ) : (
@@ -201,7 +201,7 @@ export function AgendaPanel({
                       ) : null}
                     </button>
                     <div className="vc-agenda-row-actions">
-                      <Tooltip label="Charger dans la file">
+                      <Tooltip label="Charger dans le déroulé">
                         <button
                           type="button"
                           className="vc-btn vc-btn-ghost vc-btn-icon"
@@ -229,24 +229,24 @@ export function AgendaPanel({
                   ) : null}
                 </div>
                 <div className="vc-agenda-detail-actions">
-                  <Tooltip label="Charger dans la file d'attente">
+                  <Tooltip label="Charger dans le déroulé">
                     <button
                       type="button"
                       className="vc-btn vc-btn-secondary vc-agenda-detail-action-btn"
                       disabled={busy || selectedAgenda.items.length === 0}
                       onClick={() => void onLoad(selectedAgenda.id)}
-                      aria-label="Charger dans la file d'attente"
+                      aria-label="Charger dans le déroulé"
                     >
                       <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                     </button>
                   </Tooltip>
-                  <Tooltip label="Remplacer par la file actuelle">
+                  <Tooltip label="Remplacer par le déroulé actuel">
                     <button
                       type="button"
                       className="vc-btn vc-btn-ghost vc-agenda-detail-action-btn"
                       disabled={busy || queue.length === 0}
                       onClick={openUpdateSelected}
-                      aria-label="Remplacer par la file actuelle"
+                      aria-label="Remplacer par le déroulé actuel"
                     >
                       <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                     </button>
@@ -307,8 +307,8 @@ export function AgendaPanel({
         title={saveMode === 'update-selected' ? 'Mettre à jour l\'agenda' : 'Enregistrer l\'agenda'}
         description={
           saveMode === 'update-selected'
-            ? 'La file d\'attente actuelle remplacera le contenu de cet agenda.'
-            : 'Enregistrez la file d\'attente actuelle pour préparer un culte à l\'avance.'
+            ? 'Le déroulé actuel remplacera le contenu de cet agenda.'
+            : 'Enregistrez le déroulé actuel pour préparer un culte à l\'avance.'
         }
         initialName={suggestedName}
         initialNote={saveMode === 'update-selected' ? selectedAgenda?.description ?? '' : ''}

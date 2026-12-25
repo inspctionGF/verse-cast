@@ -195,9 +195,9 @@ export async function registerCompanionRoutes(
 
   app.post('/api/companion/queue/next', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
-    const next = sessionManager.shiftQueue()
+    const next = sessionManager.peekQueue()
     if (!next) {
-      return reply.status(400).send({ ok: false, error: 'File d\'attente vide.' })
+      return reply.status(400).send({ ok: false, error: 'Le déroulé est vide.' })
     }
     const states = pushDisplay(
       programManager,
@@ -209,7 +209,14 @@ export async function registerCompanionRoutes(
       next.dual,
       next.secondaryTranslation,
     )
-    return { ok: true, states, state: states?.[0], queue: sessionManager.getQueue() }
+    if (!states) {
+      return reply
+        .status(404)
+        .send({ error: `Référence introuvable : ${next.reference} (${next.translation}).` })
+    }
+    const queue = sessionManager.removeFromQueue(next.id)
+    broadcastSession(wsHub, sessionManager)
+    return { ok: true, states, state: states[0], queue }
   })
 
   app.post('/api/companion/clear', async (request, reply) => {

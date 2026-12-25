@@ -180,14 +180,13 @@ export const BroadcastLinksPanel = memo(function BroadcastLinksPanel({
                   </Tooltip>
                 </li>
               ))}
-              {[
+              {([
                 ['monitor', 'Moniteur pasteur', links.monitorUrl, Monitor],
                 ['companion', 'Compagnon téléphone', links.companionUrl, Smartphone],
                 ['api', 'API LAN', links.apiUrl, Server],
-              ].map(([key, label, url, Icon]) => {
-                const LinkIcon = Icon as typeof Monitor
+              ] as const).map(([key, label, url, LinkIcon]) => {
                 return (
-                  <li key={String(key)} className="vc-broadcast-link-row">
+                  <li key={key} className="vc-broadcast-link-row">
                     <span className="vc-broadcast-link-icon" aria-hidden="true">
                       <LinkIcon className="h-4 w-4" strokeWidth={2} />
                     </span>
@@ -200,7 +199,7 @@ export const BroadcastLinksPanel = memo(function BroadcastLinksPanel({
                         type="button"
                         className="vc-broadcast-copy-btn"
                         aria-label="Copier le lien"
-                        onClick={() => void handleCopy(String(key), String(url))}
+                        onClick={() => void handleCopy(key, url)}
                       >
                         <Copy className="h-3.5 w-3.5" strokeWidth={2} />
                       </button>

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { normalizeThemeConfig } from '@verse-cast/shared'
+import { isVerseInQueue, normalizeThemeConfig, type DisplayTransition } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import { resolveDisplayVerses } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
@@ -49,7 +49,7 @@ import {
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import { registerStageRoutes } from './stages.js'
 import { registerCompanionRoutes } from './companion.js'
-import { stageIdsBody, themeConfigSchema } from './schemas.js'
+import { stageIdsBody, themeConfigSchema, transitionSchema } from './schemas.js'
 
 const translationQuery = z.object({
   translation: z.string().default('LSG'),
@@ -92,7 +92,11 @@ const displayBody = stageIdsBody.extend({
   ref: z.string().optional(),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
+  transition: transitionSchema.optional(),
 })
+
+const nextBody = z.object({ transition: transitionSchema.optional() })
+const clearBody = stageIdsBody.extend({ toggle: z.boolean().optional() })
 
 const queueBody = z.object({
   ref: z.string().min(1),
@@ -202,12 +206,13 @@ function pushDisplay(
   dual: boolean,
   secondaryTranslation?: string,
   stageIds?: string[],
+  transition?: DisplayTransition,
 ) {
   const resolved = resolveDisplayVerses(reference, translation, dual, secondaryTranslation)
   if (!resolved) return null
 
   stageManager.clearStageOverrides(stageIds)
-  programManager.showVerses(reference, translation, dual, secondaryTranslation)
+  programManager.showVerses(reference, translation, dual, secondaryTranslation, transition)
   sessionManager.recordHistory(resolved.verses, reference, translation)
   const states = broadcastLiveStages(
     programManager,
@@ -409,6 +414,9 @@ export async function registerApiRoutes(
 
   app.post('/api/queue', async (request, reply) => {
     const body = queueBody.parse(request.body ?? {})
+    if (sessionManager.isQueueFull() && !isVerseInQueue(body.ref, sessionManager.getQueue())) {
+      return reply.status(409).send({ ok: false, error: 'Le déroulé est plein (20 versets).' })
+    }
     const queue = sessionManager.addToQueue(
       body.ref,
       body.translation,
@@ -419,7 +427,7 @@ export async function registerApiRoutes(
       return reply.status(409).send({
         ok: false,
         duplicate: true,
-        error: 'Ce verset est déjà dans la file d\'attente.',
+        error: 'Ce verset est déjà dans le déroulé.',
       })
     }
     broadcastSession(wsHub, sessionManager)
@@ -450,10 +458,11 @@ export async function registerApiRoutes(
     return { ok: true, queue }
   })
 
-  app.post('/api/queue/next', async (request) => {
-    const next = sessionManager.shiftQueue()
+  app.post('/api/queue/next', async (request, reply) => {
+    const { transition } = nextBody.parse(request.body ?? {})
+    const next = sessionManager.peekQueue()
     if (!next) {
-      return { ok: false, error: 'File d\'attente vide.' }
+      return reply.status(409).send({ ok: false, error: 'Le déroulé est vide.' })
     }
     const states = pushDisplay(
       programManager,
@@ -464,8 +473,17 @@ export async function registerApiRoutes(
       next.translation,
       next.dual,
       next.secondaryTranslation,
+      undefined,
+      transition,
     )
-    return { ok: true, states, state: states?.[0], queue: sessionManager.getQueue() }
+    if (!states) {
+      return reply
+        .status(404)
+        .send({ error: `Référence introuvable : ${next.reference} (${next.translation}).` })
+    }
+    const queue = sessionManager.removeFromQueue(next.id)
+    broadcastSession(wsHub, sessionManager)
+    return { ok: true, states, state: states[0], queue }
   })
 
   app.get('/api/history', async () => ({ history: sessionManager.getHistory() }))
@@ -552,7 +570,7 @@ export async function registerApiRoutes(
       truncated,
       message:
         truncated > 0
-          ? `${truncated} verset(s) non chargé(s) — la file est limitée à 20.`
+          ? `${truncated} verset(s) non chargé(s) — le déroulé est limité à 20.`
           : undefined,
     }
   })
@@ -573,6 +591,7 @@ export async function registerApiRoutes(
       body.dual,
       body.secondaryTranslation,
       body.stageIds,
+      body.transition,
     )
 
     if (!states) {
@@ -583,12 +602,13 @@ export async function registerApiRoutes(
   })
 
   app.post('/api/clear', async (request) => {
-    const { stageIds } = stageIdsBody.parse(request.body ?? {})
+    const { stageIds, toggle } = clearBody.parse(request.body ?? {})
     if (stageIds && stageIds.length > 0) {
       stageManager.setStageBlack(stageIds)
     } else {
       stageManager.clearStageOverrides()
-      programManager.setBlack()
+      if (toggle) programManager.toggleBlack()
+      else programManager.setBlack()
     }
     const states = broadcastLiveStages(
       programManager,

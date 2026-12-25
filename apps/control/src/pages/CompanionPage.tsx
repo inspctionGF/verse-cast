@@ -311,13 +311,13 @@ export function CompanionPage() {
     if (liveState.mode === 'black') return 'Écran noir'
     if (liveState.mode === 'empty') return 'Vide'
     if (liveState.mode === 'verse' && liveState.verses.length > 0) {
-      return liveState.reference ?? 'Verset en direct'
+      return liveState.verses[0]?.reference ?? 'Verset en direct'
     }
     return 'En attente'
   }, [connected, liveState])
 
   const liveReference =
-    liveState?.mode === 'verse' && liveState.reference ? liveState.reference : null
+    liveState?.mode === 'verse' ? (liveState.verses[0]?.reference ?? null) : null
 
   const runAction = useCallback(
     async (action: () => Promise<unknown>, haptic = true) => {
@@ -374,7 +374,7 @@ export function CompanionPage() {
 
   const handleArmSearchResult = useCallback(
     (result: SearchResult) => {
-      void armPreviewFromDefaults(result.reference, result.translation)
+      void armPreviewFromDefaults(result.reference, result.translationCode)
       setActiveTab('control')
     },
     [armPreviewFromDefaults],
@@ -489,7 +489,7 @@ export function CompanionPage() {
               </div>
               <div className="vc-companion-command-meta" aria-label="Stages en direct">
                 <span>{liveStageCount}</span>
-                <small>stage(s)</small>
+                <small>sortie(s)</small>
               </div>
             </section>
 
@@ -510,7 +510,7 @@ export function CompanionPage() {
                 </div>
                 {liveState?.mode === 'verse' && liveState.verses.length > 0 ? (
                   <VerseCard
-                    reference={liveState.reference}
+                    reference={liveReference ?? undefined}
                     verses={liveState.verses}
                     layout={liveState.layout}
                     variant="program"
@@ -599,7 +599,7 @@ export function CompanionPage() {
             <p className="vc-companion-footer-text">
               {preview
                 ? 'Confirmez l\'envoi avec le bouton ci-dessous.'
-                : `${liveStageCount} stage(s) en direct - transport immédiat`}
+                : `${liveStageCount} sortie(s) en direct - transport immédiat`}
             </p>
           </div>
         ) : null}
@@ -727,7 +727,7 @@ export function CompanionPage() {
             ) : null}
             <ul className="vc-companion-result-grid">
               {searchResults.map((result) => (
-                <li key={`${result.reference}-${result.translation}`}>
+                <li key={`${result.reference}-${result.translationCode}`}>
                   <button
                     type="button"
                     className="vc-companion-result-tile vc-companion-result-tile-wide"

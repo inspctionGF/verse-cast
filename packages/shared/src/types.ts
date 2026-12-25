@@ -157,7 +157,11 @@ export interface DisplayState {
   layout: 'single' | 'dual'
   verses: VersePayload[]
   theme: ThemeConfig
+  transition?: DisplayTransition
 }
+
+/** `cut` ignore la durée de transition du thème pour cet affichage. */
+export type DisplayTransition = 'cut' | 'fade'
 
 export interface Translation {
   id: number

@@ -1,126 +1,104 @@
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
+// Garantit un binaire better-sqlite3 compatible avec le Node courant.
+//
+// electron-builder remplace node_modules/better-sqlite3/build par la version Electron à chaque
+// création d'installateur. Le binaire du serveur est donc conservé à part, un fichier par ABI de
+// Node, et chargé par native-binding.ts. Rien ici ne modifie le module partagé.
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const moduleDir = path.join(root, 'node_modules', 'better-sqlite3')
-const binaryPath = path.join(moduleDir, 'build', 'Release', 'better_sqlite3.node')
-const nodeGypPath = path.join(root, 'node_modules', 'node-gyp', 'bin', 'node-gyp.js')
-
-// `--force` ignore le test de chargement et recompile systématiquement.
+const modulesDir = path.join(root, 'node_modules')
+const moduleDir = path.join(modulesDir, 'better-sqlite3')
+const packageFile = path.join(moduleDir, 'package.json')
 const force = process.argv.includes('--force')
 
-// Le serveur de dev (tsx) tourne sous le Node système courant. Si le binaire se
-// charge déjà sous ce Node (bon ABI), inutile de recompiler : on évite ainsi un
-// rebuild coûteux à chaque démarrage tout en garantissant un binaire compatible.
-function binaryLoadsUnderCurrentNode() {
-  if (!existsSync(binaryPath)) return false
-  try {
-    const requireFromRoot = createRequire(path.join(root, 'noop.cjs'))
-    requireFromRoot('better-sqlite3')
-    return true
-  } catch {
-    return false
-  }
+if (!existsSync(packageFile)) {
+  console.log('[sqlite] better-sqlite3 absent, rien à préparer.')
+  process.exit(0)
 }
-const packFallback = path.join(
-  root,
-  'apps',
-  'desktop',
-  '.pack',
-  'node_modules',
-  'better-sqlite3',
-  'build',
-  'Release',
-  'better_sqlite3.node',
-)
 
-function cleanEnv() {
+const requireFromRoot = createRequire(path.join(root, 'noop.cjs'))
+const { version } = requireFromRoot(packageFile)
+const target = path.join(
+  modulesDir,
+  '.cache',
+  'verse-cast',
+  `better-sqlite3-${version}-abi${process.versions.modules}-${process.platform}-${process.arch}.node`,
+)
+const label = `Node ${process.version} (ABI ${process.versions.modules})`
+
+/** Ouvre réellement une base dans un processus séparé : un simple require ne charge pas le binaire. */
+function loads(binary) {
+  if (!existsSync(binary)) return false
+  const script =
+    'const D=require(process.argv[1]);new D(":memory:",{nativeBinding:process.argv[2]}).close()'
+  return spawnSync(process.execPath, ['-e', script, moduleDir, binary], { stdio: 'ignore' }).status === 0
+}
+
+function install(binary) {
+  mkdirSync(path.dirname(target), { recursive: true })
+  const partial = `${target}.${process.pid}.tmp`
+  copyFileSync(binary, partial)
+  renameSync(partial, target)
+}
+
+function runIn(cwd, script, args) {
+  if (!existsSync(script)) return false
   const env = { ...process.env }
   delete env.NODE_PATH
   delete env.npm_config_node_gyp
-  return env
+  return spawnSync(process.execPath, [script, ...args], { cwd, stdio: 'inherit', env }).status === 0
 }
 
-function tryFreeDevPorts() {
-  spawnSync(process.execPath, [path.join(root, 'scripts', 'free-dev-ports.mjs')], {
-    cwd: root,
-    stdio: 'ignore',
-    env: cleanEnv(),
+if (!force && loads(target)) {
+  console.log(`[sqlite] Binaire prêt pour ${label}.`)
+  process.exit(0)
+}
+
+const shared = path.join(moduleDir, 'build', 'Release', 'better_sqlite3.node')
+if (!force && loads(shared)) {
+  install(shared)
+  console.log(`[sqlite] Binaire enregistré pour ${label}.`)
+  process.exit(0)
+}
+
+console.log(`[sqlite] Préparation du binaire pour ${label}…`)
+const workRoot = mkdtempSync(path.join(tmpdir(), 'versecast-sqlite-'))
+const workDir = path.join(workRoot, 'better-sqlite3')
+const built = path.join(workDir, 'build', 'Release', 'better_sqlite3.node')
+let ready = false
+
+try {
+  cpSync(moduleDir, workDir, {
+    recursive: true,
+    filter: (source) => path.relative(moduleDir, source).split(path.sep)[0] !== 'build',
   })
-}
-
-function rebuildWithStandardNodeGyp() {
-  if (!existsSync(nodeGypPath)) {
-    console.warn('[postinstall] node-gyp standard introuvable — fallback npm rebuild.')
-    return spawnSync('npm', ['rebuild', 'better-sqlite3'], {
-      cwd: root,
-      stdio: 'inherit',
-      shell: true,
-      env: cleanEnv(),
-    })
+  const steps = [
+    ['Téléchargement du binaire officiel', path.join(modulesDir, 'prebuild-install', 'bin.js'), []],
+    ['Compilation locale', path.join(modulesDir, 'node-gyp', 'bin', 'node-gyp.js'), ['rebuild', '--release']],
+  ]
+  for (const [step, script, args] of steps) {
+    console.log(`[sqlite] ${step}…`)
+    if (runIn(workDir, script, args) && loads(built)) {
+      install(built)
+      ready = loads(target)
+      if (ready) break
+    }
   }
-
-  // @electron/node-gyp (v10) ne reconnaît pas VS 2026 ; node-gyp npm (v12+) oui.
-  return spawnSync(
-    process.execPath,
-    [nodeGypPath, 'rebuild', '--release', `--directory=${moduleDir}`],
-    {
-      cwd: root,
-      stdio: 'inherit',
-      env: {
-        ...cleanEnv(),
-        npm_config_node_gyp: nodeGypPath,
-      },
-    },
-  )
+} finally {
+  rmSync(workRoot, { recursive: true, force: true })
 }
 
-function copyFromPackFallback() {
-  if (!existsSync(packFallback)) return false
-
-  mkdirSync(path.dirname(binaryPath), { recursive: true })
-  copyFileSync(packFallback, binaryPath)
-  console.log('[postinstall] Binaire better-sqlite3 copié depuis apps/desktop/.pack')
-  return true
+if (!ready) {
+  console.error('')
+  console.error(`[sqlite] Impossible de préparer better-sqlite3 pour ${label}.`)
+  console.error('Vérifiez la connexion internet, ou installez les outils de compilation C++, puis relancez :')
+  console.error('  npm run rebuild:sqlite')
+  process.exit(1)
 }
 
-if (!existsSync(path.join(moduleDir, 'package.json'))) {
-  console.log('[postinstall] better-sqlite3 absent — rien à compiler.')
-  process.exit(0)
-}
-
-if (!force && binaryLoadsUnderCurrentNode()) {
-  console.log(
-    `[postinstall] better-sqlite3 déjà compatible avec Node ${process.version} (ABI ${process.versions.modules}) — recompilation ignorée.`,
-  )
-  process.exit(0)
-}
-
-console.log('[postinstall] Compilation de better-sqlite3…')
-tryFreeDevPorts()
-
-const result = rebuildWithStandardNodeGyp()
-
-if (existsSync(binaryPath)) {
-  if (result.status !== 0) {
-    console.warn('[postinstall] Rebuild partiel — binaire existant conservé.')
-  } else {
-    console.log('[postinstall] better-sqlite3 prêt.')
-  }
-  process.exit(0)
-}
-
-console.warn('[postinstall] Rebuild échoué — tentative de copie depuis le cache .pack…')
-if (copyFromPackFallback()) {
-  process.exit(0)
-}
-
-console.error('')
-console.error('[postinstall] Échec : better_sqlite3.node introuvable.')
-console.error('Fermez VerseCast / Electron, puis relancez :')
-console.error('  node scripts/rebuild-better-sqlite3.mjs')
-console.error('')
-process.exit(1)
+console.log(`[sqlite] Binaire prêt pour ${label}.`)

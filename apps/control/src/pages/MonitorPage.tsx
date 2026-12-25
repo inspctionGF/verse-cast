@@ -61,7 +61,7 @@ export function MonitorPage() {
         {stageOptions.length > 1 ? (
           <Combobox
             value={stageId}
-            ariaLabel="Stage suivi par le moniteur pasteur"
+            ariaLabel="Sortie suivie par le moniteur pasteur"
             options={stageOptions}
             onChange={handleStageChange}
             className="vc-pastor-meta-picker"

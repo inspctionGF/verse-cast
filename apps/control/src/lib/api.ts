@@ -1,5 +1,6 @@
 import type {
   DisplayState,
+  DisplayTransition,
   HistoryEntry,
   NetworkInfo,
   NdiRuntimeState,
@@ -31,7 +32,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   } catch (error) {
     const hint =
       error instanceof TypeError
-        ? 'Connexion au serveur impossible. Vérifiez que VerseCast est lancé et que l\'image ne dépasse pas 5 Mo.'
+        ? 'Connexion au serveur impossible. Vérifiez que VerseCast est lancé.'
         : 'Erreur réseau.'
     throw new Error(hint)
   }
@@ -230,8 +231,14 @@ export function reorderQueue(ids: string[]): Promise<{ ok: boolean; queue: Queue
   })
 }
 
-export function displayNextInQueue(): Promise<{ ok: boolean; state?: DisplayState; queue: QueuedVerse[] }> {
-  return requestJson('/api/queue/next', { method: 'POST' })
+export function displayNextInQueue(
+  transition?: DisplayTransition,
+): Promise<{ ok: boolean; state?: DisplayState; queue: QueuedVerse[] }> {
+  return requestJson('/api/queue/next', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ transition }),
+  })
 }
 
 export function fetchHistory(): Promise<{ history: HistoryEntry[] }> {
@@ -242,6 +249,7 @@ export interface DisplayOptions {
   dual?: boolean
   secondaryTranslation?: string
   stageIds?: string[]
+  transition?: DisplayTransition
 }
 
 export function fetchStagesRuntime(): Promise<StagesRuntimeResponse> {
@@ -335,6 +343,14 @@ export function setBlackMode(stageIds?: string[]): Promise<{ ok: boolean; state:
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(stageIds ? { stageIds } : {}),
+  })
+}
+
+export function toggleBlackMode(): Promise<{ ok: boolean; state: DisplayState }> {
+  return requestJson('/api/clear', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ toggle: true }),
   })
 }
 

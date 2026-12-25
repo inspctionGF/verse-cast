@@ -254,7 +254,7 @@ export function PreferencesPanel({
                 <div>
                   <p className="vc-prefs-setting-card-title">Traduction principale</p>
                   <p className="vc-prefs-setting-card-desc">
-                    Définissez la langue par défaut pour la recherche, la file et l'affichage.
+                    Définissez la langue par défaut pour la recherche, le déroulé et l'affichage.
                   </p>
                 </div>
               </div>

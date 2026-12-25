@@ -1,0 +1,16 @@
+export const SHORTCUTS: ReadonlyArray<{ keys: string; label: string }> = [
+  { keys: 'Entrée', label: "Envoyer l'aperçu au programme" },
+  { keys: 'N ou Espace', label: 'Envoyer le verset suivant du déroulé' },
+  { keys: 'B ou Échap', label: 'Écran noir, puis retour' },
+  { keys: '← ↑ ↓ →', label: 'Parcourir la grille en aperçu' },
+  { keys: 'Q', label: "Ajouter l'aperçu au déroulé" },
+  { keys: 'C ou F', label: 'Transition coupe ou fondu' },
+  { keys: 'Ctrl+K', label: 'Rechercher ou lancer une commande' },
+  { keys: 'Maj+Entrée', label: 'Ajouter au déroulé depuis la recherche' },
+  { keys: 'Maj+clic', label: 'Sélectionner une plage de versets' },
+  { keys: 'Ctrl+1 à 4', label: "Changer d'espace" },
+  { keys: 'Ctrl+B', label: 'Afficher ou masquer le navigateur' },
+  { keys: 'Ctrl+I', label: "Afficher ou masquer l'inspecteur" },
+  { keys: 'Ctrl+,', label: 'Préférences' },
+  { keys: '?', label: 'Afficher cette aide' },
+]

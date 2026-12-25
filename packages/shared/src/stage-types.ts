@@ -1,4 +1,4 @@
-import type { DisplayState, ThemeConfig } from './types.js'
+import type { DisplayState, DisplayTransition, ThemeConfig } from './types.js'
 
 export const DEFAULT_STAGE_ID = 'main'
 export const STREAM_STAGE_ID = 'stream'
@@ -62,6 +62,7 @@ export interface ProgramState {
   translation: string
   dual: boolean
   secondaryTranslation?: string
+  transition?: DisplayTransition
 }
 
 export interface StageNetworkEndpoints {

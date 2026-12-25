@@ -1,4 +1,4 @@
-import type { ProgramState, VersePayload } from '@verse-cast/shared'
+import type { DisplayTransition, ProgramState, VersePayload } from '@verse-cast/shared'
 import { createDefaultProgramState } from '@verse-cast/shared'
 
 interface VerseSnapshot {
@@ -21,6 +21,7 @@ export class ProgramManager {
     translation: string,
     dual: boolean,
     secondaryTranslation?: string,
+    transition?: DisplayTransition,
   ): ProgramState {
     this.lastVerseSnapshot = { reference, translation, dual, secondaryTranslation }
     this.program = {
@@ -29,6 +30,7 @@ export class ProgramManager {
       translation,
       dual,
       secondaryTranslation,
+      transition,
     }
     return this.getProgram()
   }
@@ -38,7 +40,8 @@ export class ProgramManager {
       return this.setBlack()
     }
     if (this.program.mode === 'black') {
-      return this.clear()
+      this.program = createDefaultProgramState()
+      return this.getProgram()
     }
     if (this.lastVerseSnapshot) {
       const snap = this.lastVerseSnapshot
@@ -52,6 +55,13 @@ export class ProgramManager {
       ...this.program,
       mode: 'black',
     }
+    return this.getProgram()
+  }
+
+  /** Bascule l'écran noir : le contenu masqué revient à l'antenne au second appel. */
+  toggleBlack(): ProgramState {
+    if (this.program.mode !== 'black') return this.setBlack()
+    this.program = { ...this.program, mode: this.program.reference ? 'verse' : 'empty' }
     return this.getProgram()
   }
 

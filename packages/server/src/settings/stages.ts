@@ -60,10 +60,10 @@ export function saveStageRegistry(registry: StageRegistry): StageRegistry {
 
 function validateStageRegistry(registry: StageRegistry): void {
   if (registry.stages.length === 0) {
-    throw new Error('Au moins un stage est requis.')
+    throw new Error('Au moins une sortie est requise.')
   }
   if (registry.stages.length > MAX_STAGES) {
-    throw new Error(`Maximum ${MAX_STAGES} stages autorisés.`)
+    throw new Error(`Maximum ${MAX_STAGES} sorties autorisées.`)
   }
   const ndiNames = new Set<string>()
   for (const stage of registry.stages) {
@@ -73,11 +73,11 @@ function validateStageRegistry(registry: StageRegistry): void {
     ndiNames.add(stage.ndi.sourceName)
   }
   if (!registry.stages.some((stage) => stage.id === registry.previewStageId)) {
-    throw new Error('Stage de prévisualisation introuvable.')
+    throw new Error('Sortie de prévisualisation introuvable.')
   }
   for (const stageId of registry.liveStageIds) {
     if (!registry.stages.some((stage) => stage.id === stageId)) {
-      throw new Error(`Stage live introuvable : ${stageId}`)
+      throw new Error(`Sortie active introuvable : ${stageId}`)
     }
   }
 }
@@ -85,7 +85,7 @@ function validateStageRegistry(registry: StageRegistry): void {
 export function createStage(name: string, templateStageId?: string): StageConfig {
   const registry = getStageRegistry()
   if (registry.stages.length >= MAX_STAGES) {
-    throw new Error(`Maximum ${MAX_STAGES} stages autorisés.`)
+    throw new Error(`Maximum ${MAX_STAGES} sorties autorisées.`)
   }
 
   const template =
@@ -97,7 +97,7 @@ export function createStage(name: string, templateStageId?: string): StageConfig
   const stage: StageConfig = {
     ...structuredClone(template),
     id,
-    name: name.trim() || 'Nouveau stage',
+    name: name.trim() || 'Nouvelle sortie',
     ndi: {
       ...template.ndi,
       sourceName: `VerseCast-${id.slice(-6)}`,
@@ -159,7 +159,7 @@ export function updateStage(stageId: string, patch: StageConfigPatch): StageConf
 export function deleteStage(stageId: string): boolean {
   const registry = getStageRegistry()
   if (registry.stages.length <= 1) {
-    throw new Error('Impossible de supprimer le dernier stage.')
+    throw new Error('Impossible de supprimer la dernière sortie.')
   }
 
   registry.stages = registry.stages.filter((stage) => stage.id !== stageId)
@@ -181,12 +181,12 @@ export function deleteStage(stageId: string): boolean {
 export function reorderStages(stageIds: string[]): StageConfig[] {
   const registry = getStageRegistry()
   if (stageIds.length !== registry.stages.length) {
-    throw new Error('Ordre de stages invalide.')
+    throw new Error('Ordre des sorties invalide.')
   }
   const byId = new Map(registry.stages.map((stage) => [stage.id, stage]))
   registry.stages = stageIds.map((id) => {
     const stage = byId.get(id)
-    if (!stage) throw new Error(`Stage introuvable : ${id}`)
+    if (!stage) throw new Error(`Sortie introuvable : ${id}`)
     return stage
   })
   saveStageRegistry(registry)
@@ -196,7 +196,7 @@ export function reorderStages(stageIds: string[]): StageConfig[] {
 export function setPreviewStageId(stageId: string): StageRegistry {
   const registry = getStageRegistry()
   if (!registry.stages.some((stage) => stage.id === stageId)) {
-    throw new Error('Stage introuvable.')
+    throw new Error('Sortie introuvable.')
   }
   registry.previewStageId = stageId
   return saveStageRegistry(registry)

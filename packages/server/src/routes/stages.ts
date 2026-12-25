@@ -89,6 +89,7 @@ const stageNdiBody = z.object({
 
 function patchAffectsDisplay(body: z.infer<typeof updateStageBody>): boolean {
   return (
+    body.enabled !== undefined ||
     body.themeId !== undefined ||
     body.themeOverrides !== undefined ||
     body.contentOverride !== undefined ||
@@ -108,7 +109,7 @@ export function registerStageRoutes(
     const query = z.object({ stage: z.string().optional() }).parse(request.query)
     const stageId = query.stage ?? DEFAULT_STAGE_ID
     if (!getStageById(stageId)) {
-      return reply.status(404).send({ error: 'Stage introuvable.' })
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
     const program = programManager.getProgram()
     return {
@@ -126,7 +127,7 @@ export function registerStageRoutes(
       return { ok: true, stage, ...getRuntimeStageResponse(programManager, stageManager) }
     } catch (error) {
       return reply.status(400).send({
-        error: error instanceof Error ? error.message : 'Impossible de créer le stage.',
+        error: error instanceof Error ? error.message : 'Impossible de créer la sortie.',
       })
     }
   })
@@ -137,7 +138,7 @@ export function registerStageRoutes(
       const body = updateStageBody.parse(request.body ?? {})
       const stage = updateStage(id, body)
       if (!stage) {
-        return reply.status(404).send({ error: 'Stage introuvable.' })
+        return reply.status(404).send({ error: 'Sortie introuvable.' })
       }
       broadcastStageRegistry(wsHub)
       if (patchAffectsDisplay(body)) {
@@ -186,7 +187,7 @@ export function registerStageRoutes(
       return { ok: true, registry }
     } catch (error) {
       return reply.status(400).send({
-        error: error instanceof Error ? error.message : 'Stage introuvable.',
+        error: error instanceof Error ? error.message : 'Sortie introuvable.',
       })
     }
   })
@@ -200,7 +201,7 @@ export function registerStageRoutes(
       return { ok: true, registry }
     } catch (error) {
       return reply.status(400).send({
-        error: error instanceof Error ? error.message : 'Stages live invalides.',
+        error: error instanceof Error ? error.message : 'Sorties actives invalides.',
       })
     }
   })
@@ -208,7 +209,7 @@ export function registerStageRoutes(
   app.post('/api/stages/:id/sync', async (request, reply) => {
     const { id } = request.params as { id: string }
     if (!getStageById(id)) {
-      return reply.status(404).send({ error: 'Stage introuvable.' })
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
     const states = broadcastLiveStages(programManager, stageManager, wsHub, 'stage:state', [id])
     return { ok: true, state: states[0] ?? null }
@@ -218,7 +219,7 @@ export function registerStageRoutes(
     const { id } = request.params as { id: string }
     const { themeId } = z.object({ themeId: z.string().min(1).optional() }).parse(request.query ?? {})
     if (!getStageById(id)) {
-      return reply.status(404).send({ error: 'Stage introuvable.' })
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
     const stage = getStageById(id)!
     const activeThemeId = themeId ?? stage.themeId
@@ -239,7 +240,7 @@ export function registerStageRoutes(
       theme ? normalizeThemeConfig(theme) : undefined,
     )
     if (!stage) {
-      return reply.status(404).send({ error: 'Stage ou thème introuvable.' })
+      return reply.status(404).send({ error: 'Sortie ou thème introuvable.' })
     }
     broadcastStageRegistry(wsHub)
     const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme', [id])
@@ -250,7 +251,7 @@ export function registerStageRoutes(
     const { id } = request.params as { id: string }
     const stage = getStageById(id)
     if (!stage) {
-      return reply.status(404).send({ error: 'Stage introuvable.' })
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
     const { theme, themeId } = stageThemePreviewBody.parse(request.body ?? {})
     const activeId = themeId ?? stage.themeId
@@ -263,7 +264,7 @@ export function registerStageRoutes(
     const { id } = request.params as { id: string }
     const stage = getStageById(id)
     if (!stage) {
-      return reply.status(404).send({ error: 'Stage introuvable.' })
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
     const { theme, themeId } = stageThemePreviewBody.parse(request.body ?? {})
     const activeId = themeId ?? stage.themeId
@@ -276,7 +277,7 @@ export function registerStageRoutes(
   app.get('/api/stages/:id/ndi', async (request, reply) => {
     const { id } = request.params as { id: string }
     if (!getStageById(id)) {
-      return reply.status(404).send({ error: 'Stage introuvable.' })
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
     return getNdiStateForStage(id)
   })
@@ -291,7 +292,7 @@ export function registerStageRoutes(
       },
     })
     if (!stage) {
-      return reply.status(404).send({ error: 'Stage introuvable.' })
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
     const state = getNdiStateForStage(id)
     wsHub.broadcast({ type: 'ndi:stage:state', stageId: id, payload: state })

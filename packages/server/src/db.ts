@@ -11,6 +11,7 @@ import {
   type Translation,
   type VerseResult,
 } from '@verse-cast/shared'
+import { resolveSqliteBinding } from './native-binding.js'
 import { getDatabasePath } from './paths.js'
 
 const DB_PATH = getDatabasePath()
@@ -24,7 +25,11 @@ export function getDb(): Database.Database {
         `Base biblique introuvable : ${DB_PATH}. Exécutez "npm run db:import" d'abord.`,
       )
     }
-    dbInstance = new Database(DB_PATH, { readonly: true, fileMustExist: true })
+    dbInstance = new Database(DB_PATH, {
+      readonly: true,
+      fileMustExist: true,
+      nativeBinding: resolveSqliteBinding(),
+    })
     // La base biblique est en lecture seule (souvent dans Program Files, non
     // inscriptible). Le mode WAL exigerait d'y créer des fichiers -wal/-shm et
     // provoquerait « unable to open database file ». On reste donc en lecture
@@ -176,13 +181,7 @@ export function searchVerses(
     }))
   }
 
-  const ftsQuery = trimmed
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((term) => `${term.replace(/[^\p{L}\p{N}]/gu, '')}*`)
-    .filter(Boolean)
-    .join(' AND ')
-
+  const ftsQuery = buildFtsQuery(trimmed)
   if (!ftsQuery) return []
 
   const rows = db
@@ -218,11 +217,9 @@ export function searchVerses(
 
 function buildFtsQuery(query: string): string | null {
   const ftsQuery = query
-    .trim()
-    .split(/\s+/)
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
     .filter(Boolean)
-    .map((term) => `${term.replace(/[^\p{L}\p{N}]/gu, '')}*`)
-    .filter(Boolean)
+    .map((term) => `"${term}"*`)
     .join(' AND ')
   return ftsQuery || null
 }

@@ -1,0 +1,182 @@
+import { useState, type KeyboardEvent } from 'react'
+import { CalendarDays, ListOrdered, Save, Trash2, X } from 'lucide-react'
+import {
+  queueToAgendaItems,
+  suggestUniqueAgendaName,
+  type QueuedVerse,
+  type ServiceAgendaSummary,
+} from '@verse-cast/shared'
+import { useQueueExcerpts } from '../../hooks/useQueueExcerpts'
+import { AgendaSaveDialog } from '../AgendaSaveDialog'
+import { Tooltip } from '../Tooltip'
+
+interface RundownStripProps {
+  queue: QueuedVerse[]
+  agendas: ServiceAgendaSummary[]
+  selectedId: string | null
+  busy: boolean
+  onSelect: (item: QueuedVerse) => void
+  onRemove: (id: string) => void
+  onClear: () => void
+  onReorder: (ids: string[]) => void
+  onOpenAgendas: () => void
+  onSaveAgenda: (name: string, items: ReturnType<typeof queueToAgendaItems>, note?: string) => Promise<void>
+}
+
+const MAX_ITEMS = 20
+
+export function RundownStrip({
+  queue,
+  agendas,
+  selectedId,
+  busy,
+  onSelect,
+  onRemove,
+  onClear,
+  onReorder,
+  onOpenAgendas,
+  onSaveAgenda,
+}: RundownStripProps) {
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropId, setDropId] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const excerpts = useQueueExcerpts(queue)
+
+  function move(id: string, to: number) {
+    const ids = queue.map((item) => item.id)
+    const from = ids.indexOf(id)
+    if (from < 0 || to < 0 || to >= ids.length || from === to) return
+    ids.splice(from, 1)
+    ids.splice(to, 0, id)
+    onReorder(ids)
+  }
+
+  function handleKeyDown(event: KeyboardEvent, item: QueuedVerse, index: number) {
+    if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault()
+      move(item.id, index + (event.key === 'ArrowLeft' ? -1 : 1))
+    } else if (event.key === 'Delete') {
+      event.preventDefault()
+      onRemove(item.id)
+    }
+  }
+
+  return (
+    <div className="rg-panel">
+      <header className="rg-panel-head">
+        <ListOrdered className="rg-icon-sm" aria-hidden="true" />
+        <h2 className="rg-label">Déroulé</h2>
+        <span className="rg-count">
+          {queue.length} / {MAX_ITEMS}
+        </span>
+        <span className="rg-spacer" />
+        <button type="button" className="rg-btn rg-btn-quiet" onClick={onOpenAgendas}>
+          <CalendarDays className="rg-icon-sm" aria-hidden="true" />
+          <span className="rg-optional">Charger un agenda</span>
+        </button>
+        <button
+          type="button"
+          className="rg-btn rg-btn-quiet"
+          disabled={busy || queue.length === 0}
+          onClick={() => setSaving(true)}
+        >
+          <Save className="rg-icon-sm" aria-hidden="true" />
+          <span className="rg-optional">Enregistrer</span>
+        </button>
+        <button
+          type="button"
+          className="rg-btn rg-btn-quiet"
+          disabled={busy || queue.length === 0}
+          onClick={() => {
+            if (window.confirm(`Vider le déroulé (${queue.length} verset${queue.length > 1 ? 's' : ''}) ?`)) onClear()
+          }}
+        >
+          <Trash2 className="rg-icon-sm" aria-hidden="true" />
+          <span className="rg-optional">Vider</span>
+        </button>
+      </header>
+
+      {queue.length === 0 ? (
+        <p className="rg-empty rg-rundown-empty">
+          Le déroulé est vide. Ajoutez des versets avec Q, ou chargez un agenda.
+        </p>
+      ) : (
+        <ol className="rg-rundown vc-scroll">
+          {queue.map((item, index) => (
+            <li
+              key={item.id}
+              className="rg-cue-card"
+              data-next={index === 0 || undefined}
+              data-selected={selectedId === item.id || undefined}
+              data-dragging={dragId === item.id || undefined}
+              data-drop={dropId === item.id && dragId !== item.id ? true : undefined}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.setData('text/plain', item.reference)
+                setDragId(item.id)
+              }}
+              onDragEnd={() => {
+                setDragId(null)
+                setDropId(null)
+              }}
+              onDragOver={(event) => {
+                if (!dragId) return
+                event.preventDefault()
+                setDropId(item.id)
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                if (dragId) move(dragId, index)
+              }}
+            >
+              <button
+                type="button"
+                className="rg-cue-main"
+                data-hot
+                data-current={selectedId === item.id || undefined}
+                title="Mettre en aperçu. Alt+← ou → pour déplacer, Suppr pour retirer."
+                onClick={() => onSelect(item)}
+                onKeyDown={(event) => handleKeyDown(event, item, index)}
+              >
+                <span className="rg-cue-top">
+                  <span className="rg-badge">{index + 1}</span>
+                  <span className="rg-ref">{item.reference}</span>
+                  {index === 0 ? <span className="rg-cue-next">Suivant</span> : null}
+                </span>
+                <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>
+                <span className="rg-cue-meta">
+                  {item.translation}
+                  {item.dual && item.secondaryTranslation ? ` + ${item.secondaryTranslation}` : ''}
+                </span>
+              </button>
+              <Tooltip label="Retirer du déroulé" placement="top">
+                <button
+                  type="button"
+                  className="rg-cue-remove"
+                  aria-label={`Retirer ${item.reference} du déroulé`}
+                  onClick={() => onRemove(item.id)}
+                >
+                  <X className="rg-icon-sm" />
+                </button>
+              </Tooltip>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <AgendaSaveDialog
+        open={saving}
+        title="Enregistrer l'agenda"
+        description="Le déroulé actuel devient un agenda réutilisable."
+        initialName={suggestUniqueAgendaName('Agenda du culte', agendas)}
+        confirmLabel="Enregistrer"
+        busy={busy}
+        onConfirm={(name, note) =>
+          void onSaveAgenda(name, queueToAgendaItems(queue), note).then(() => setSaving(false))
+        }
+        onCancel={() => setSaving(false)}
+      />
+    </div>
+  )
+}

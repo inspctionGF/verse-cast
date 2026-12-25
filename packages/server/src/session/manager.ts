@@ -32,11 +32,12 @@ export class SessionManager {
     if (isVerseInQueue(reference, this.queue)) {
       return null
     }
-    if (this.queue.length >= MAX_QUEUE) {
-      this.queue.shift()
-    }
     this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation))
     return this.getQueue()
+  }
+
+  isQueueFull(): boolean {
+    return this.queue.length >= MAX_QUEUE
   }
 
   removeFromQueue(id: string): QueuedVerse[] {
@@ -58,8 +59,8 @@ export class SessionManager {
     return this.getQueue()
   }
 
-  shiftQueue(): QueuedVerse | null {
-    return this.queue.shift() ?? null
+  peekQueue(): QueuedVerse | null {
+    return this.queue[0] ? structuredClone(this.queue[0]) : null
   }
 
   replaceQueueFromAgenda(items: AgendaVerseItem[]): { queue: QueuedVerse[]; truncated: number } {

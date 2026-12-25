@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom'
 
 interface TooltipProps {
   label: string
-  children: ReactElement
+  children: ReactElement<React.HTMLAttributes<HTMLElement> & React.RefAttributes<HTMLElement>>
   placement?: 'top' | 'bottom'
 }
 
@@ -61,7 +61,7 @@ export function Tooltip({ label, children, placement = 'bottom' }: TooltipProps)
     return children as ReactNode
   }
 
-  const childRef = (children.props as { ref?: React.Ref<HTMLElement> }).ref
+  const childRef = children.props.ref
 
   const child = cloneElement(children, {
     ref: (node: HTMLElement | null) => {

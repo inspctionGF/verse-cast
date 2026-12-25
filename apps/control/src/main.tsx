@@ -1,6 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './styles/tokens.css'
+import './styles/regie.css'
+import './styles/studio.css'
+import './styles/console.css'
 import App from './App'
 import { applyAppTheme, readStoredAppTheme } from './lib/appTheme'
 

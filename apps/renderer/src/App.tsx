@@ -20,7 +20,10 @@ function isTransparentOutput(): boolean {
   return params.get('transparent') === '1'
 }
 
-function isStageMessage(message: WsMessage, stageId: string): boolean {
+function isStageMessage(
+  message: WsMessage,
+  stageId: string,
+): message is Extract<WsMessage, { payload: DisplayState }> {
   if (message.type === 'stage:state') {
     return message.stageId === stageId
   }

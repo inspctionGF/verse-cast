@@ -304,7 +304,7 @@ Modal accessible depuis la barre de régie ou le menu Fichier (bureau).
 - **Barre de titre** intégrée au panneau opérateur
 - **Projection multi-écrans** — assignation des stages aux moniteurs Windows
 - **Dialogue de confirmation** à la fermeture si NDI actif
-- Raccourcis clavier bureau (`Ctrl+1/2/3`, `F11`, etc.)
+- Raccourcis clavier bureau (`Ctrl+Maj+1/2/3`, `F11`, etc.)
 
 ---
 

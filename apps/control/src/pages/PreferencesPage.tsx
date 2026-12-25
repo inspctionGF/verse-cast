@@ -97,7 +97,7 @@ export function PreferencesPage() {
             onClick={handleBackToDeck}
           >
             <ArrowLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            Retour au deck
+            Retour à la régie
           </button>
 
           <div className="vc-prefs-page-nav-brand">

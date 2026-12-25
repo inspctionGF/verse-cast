@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CANONICAL_BOOKS, formatReference } from '@verse-cast/shared'
+import { resolveSqliteBinding } from './native-binding.js'
 import {
   clearData,
   createSchema,
@@ -200,7 +201,7 @@ async function importHelloaoTranslation(
 async function main(): Promise<void> {
   mkdirSync(dirname(DB_PATH), { recursive: true })
 
-  const db = new Database(DB_PATH)
+  const db = new Database(DB_PATH, { nativeBinding: resolveSqliteBinding() })
   createSchema(db)
   clearData(db)
 

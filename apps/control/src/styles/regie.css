@@ -1,0 +1,652 @@
+/* Couche « Régie » (DESIGN.md, phase 1) : surfaces plates, libellés de console, tally réservé. */
+
+/* Le rendu des versets (.verse-overlay-root) garde ses propres effets : il doit rester fidèle à la sortie. */
+:not(.verse-overlay-root *),
+:not(.verse-overlay-root *)::before,
+:not(.verse-overlay-root *)::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+body {
+  background: var(--rg-void);
+  color: var(--rg-ink);
+  font-family: var(--rg-font-ui);
+  font-size: var(--rg-text-md);
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+.vc-designer-page,
+.vc-prefs-page,
+.vc-companion-shell {
+  font-family: var(--rg-font-ui);
+}
+
+.vc-ref,
+kbd {
+  font-family: var(--rg-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+
+.vc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rg-line-strong) transparent;
+}
+
+.vc-scroll::-webkit-scrollbar-thumb {
+  border-radius: 0;
+  background: var(--rg-line-strong);
+}
+
+/* Cadre */
+.vc-shell,
+.vc-app-frame {
+  background: var(--rg-void);
+}
+
+.vc-brand-mark {
+  border-color: color-mix(in srgb, var(--rg-brass) 45%, transparent);
+  background: color-mix(in srgb, var(--rg-brass) 10%, transparent);
+  color: var(--rg-brass);
+}
+
+/* Transport */
+.vc-deck-header {
+  --vc-deck-h: 1.875rem;
+  --vc-deck-radius: var(--rg-radius-control);
+  border-bottom: 1px solid var(--rg-line);
+  background: var(--rg-chassis);
+  padding-block: 0.5625rem;
+  box-shadow: var(--rg-bevel);
+}
+
+.vc-deck-header .vc-input.vc-input-search {
+  background: var(--rg-field);
+  font-size: var(--rg-text-md);
+}
+
+/* Boutons */
+.vc-btn {
+  border-radius: var(--rg-radius-control);
+  font-size: var(--rg-text-sm);
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+button:active:not(:disabled),
+.vc-btn-toolbar:active:not(:disabled) {
+  transform: none;
+}
+
+.vc-btn-primary,
+.vc-btn-primary:hover:not(:disabled) {
+  border-color: var(--rg-ink);
+  background: var(--rg-ink);
+  color: var(--rg-void);
+}
+
+.vc-btn-primary:hover:not(:disabled) {
+  background: var(--rg-select-ink);
+}
+
+.vc-btn-secondary {
+  border-color: var(--rg-line-strong);
+  background: var(--rg-raised);
+  color: var(--rg-ink);
+}
+
+.vc-btn-secondary:hover:not(:disabled) {
+  border-color: var(--rg-select-line);
+  background: var(--rg-hover);
+}
+
+.vc-btn-ghost {
+  border-color: var(--rg-line-strong);
+  background: transparent;
+  color: var(--rg-ink-2);
+}
+
+.vc-btn-ghost:hover:not(:disabled) {
+  border-color: var(--rg-line-strong);
+  background: var(--rg-hover);
+  color: var(--rg-ink);
+}
+
+.vc-btn:disabled {
+  opacity: 0.4;
+}
+
+.vc-btn-primary.vc-btn-live-active {
+  border-color: var(--rg-program);
+  background: var(--rg-program);
+  color: var(--rg-on-tally);
+  box-shadow: none;
+}
+
+.vc-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rg-danger) 18%, transparent);
+}
+
+/* Bascule Studio / Direct */
+.vc-live-global-toggle {
+  font-family: var(--rg-font-label);
+  font-size: var(--rg-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vc-live-global-toggle-off {
+  border-color: var(--rg-line-strong);
+  background: var(--rg-raised);
+  color: var(--rg-ink-2);
+}
+
+.vc-live-global-toggle-on {
+  border-color: var(--rg-program);
+  background: var(--rg-program);
+  color: var(--rg-on-tally);
+  box-shadow: none;
+}
+
+/* Champs */
+.vc-input,
+.vc-combobox-trigger {
+  border-color: var(--rg-line-strong);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-field);
+}
+
+.vc-input:focus {
+  border-color: var(--rg-ink-2);
+  background: var(--rg-field);
+  box-shadow: 0 0 0 1px var(--rg-ink-2);
+}
+
+/* Pastilles d'état */
+.vc-live-pill,
+.vc-ndi-pill,
+.vc-live-mode-pill,
+.vc-stages-summary-pill,
+.vc-results-count-pill {
+  border-radius: var(--rg-radius-control);
+  font-family: var(--rg-font-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vc-live-pill-on {
+  background: var(--rg-signal-wash);
+  color: var(--rg-signal);
+}
+
+.vc-live-pill-on .vc-live-dot {
+  background: var(--rg-signal);
+}
+
+.vc-live-pill-off {
+  background: color-mix(in srgb, var(--rg-danger) 14%, transparent);
+  color: var(--rg-danger);
+}
+
+.vc-ndi-pill-active,
+[data-theme='light'] .vc-ndi-pill-active {
+  border-color: transparent;
+  background: var(--rg-signal-wash);
+  color: var(--rg-signal);
+}
+
+.vc-ndi-pill-active .vc-ndi-dot {
+  background: var(--rg-signal);
+  box-shadow: none;
+}
+
+.vc-ndi-pill-waiting,
+.vc-ndi-pill-loading,
+[data-theme='light'] .vc-ndi-pill-waiting {
+  border-color: transparent;
+  background: var(--rg-cue-wash);
+  color: var(--rg-cue);
+}
+
+.vc-ndi-pill-waiting .vc-ndi-dot,
+.vc-ndi-pill-loading .vc-ndi-dot {
+  background: var(--rg-cue);
+  box-shadow: none;
+}
+
+.vc-ndi-pill-error,
+[data-theme='light'] .vc-ndi-pill-error {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--rg-danger) 14%, transparent);
+  color: var(--rg-danger);
+}
+
+.vc-ndi-pill-error .vc-ndi-dot {
+  background: var(--rg-danger);
+  box-shadow: none;
+}
+
+.vc-live-mode-pill-on {
+  border-color: var(--rg-program-line) !important;
+  background: var(--rg-program-wash);
+  color: var(--rg-program);
+}
+
+.vc-live-mode-pill-pending,
+.vc-live-mode-pill-preview-only {
+  border-color: var(--rg-preview-line) !important;
+  background: var(--rg-preview-wash);
+  color: var(--rg-preview);
+}
+
+.vc-live-mode-pill-off {
+  background: transparent;
+  color: var(--rg-ink-3);
+}
+
+/* Panneaux */
+.vc-panel {
+  border: 1px solid var(--rg-line);
+  border-radius: var(--rg-radius-panel);
+  background: var(--rg-chassis);
+  box-shadow: var(--rg-bevel);
+}
+
+.vc-panel-header,
+.vc-collapsible-subpane-header,
+.vc-stages-pane-header,
+.vc-results-panel-header,
+.vc-nav-panel-header,
+.vc-preview-panel-header.vc-panel-header {
+  min-height: 2.25rem;
+  border-bottom: 1px solid var(--rg-line);
+  background: var(--rg-header);
+  padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+}
+
+.vc-collapsible-pane-collapsed > .vc-collapsible-pane-header {
+  border-bottom-color: transparent;
+}
+
+.vc-panel-title,
+.vc-nav-title,
+.vc-results-title,
+.vc-stages-title,
+.vc-panel-title-label,
+.vc-preview-panel-header .vc-panel-title-label {
+  color: var(--rg-ink-2);
+  font-family: var(--rg-font-label);
+  font-size: var(--rg-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vc-panel-title {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+}
+
+.vc-panel-title > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vc-nav-kicker,
+.vc-results-subtitle,
+.vc-stages-subtitle {
+  display: none;
+}
+
+.vc-preview-title-meta {
+  color: var(--rg-ink-3);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-label);
+}
+
+.vc-results-heading-icon,
+.vc-subpane-title-icon,
+.vc-nav-heading-icon,
+.vc-stages-heading-icon,
+.vc-preview-title-icon {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--rg-ink-3);
+}
+
+.vc-panel-collapse-btn {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-color: transparent;
+  border-radius: var(--rg-radius-control);
+  background: transparent;
+  color: var(--rg-ink-3);
+}
+
+.vc-panel-collapse-btn:hover {
+  border-color: var(--rg-line-strong);
+  background: var(--rg-hover);
+  color: var(--rg-ink);
+}
+
+.vc-live-scroll,
+.vc-results-pane-body,
+.vc-collapsible-subpane,
+.vc-history-pane-body,
+.vc-stages-pane-bottom:not(.vc-collapsible-pane-collapsed) {
+  background: var(--rg-chassis);
+}
+
+.vc-collapsible-subpane {
+  border-top-color: var(--rg-line);
+}
+
+/* Rangées et cartes */
+.vc-search-result-row,
+.vc-agenda-row,
+.vc-queue-row,
+.vc-agenda-item,
+.vc-history-badge,
+.vc-stage-strip,
+.vc-nav-cell,
+.vc-nav-toolbar-card,
+.vc-nav-context-card,
+.vc-broadcast-link-row,
+.vc-broadcast-companion-block {
+  border: 1px solid var(--rg-line);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-raised);
+  box-shadow: none;
+}
+
+.vc-search-result-row:hover,
+.vc-agenda-row:hover,
+.vc-queue-row:hover,
+.vc-stage-strip:hover,
+.vc-nav-cell:hover,
+.vc-broadcast-link-row:hover {
+  border-color: var(--rg-line-strong);
+  background: var(--rg-hover);
+  transform: none;
+}
+
+.vc-search-result-row-selected,
+.vc-agenda-row-selected,
+.vc-queue-row-selected,
+.vc-nav-cell-active,
+.vc-nav-verse-cell-active .vc-nav-cell {
+  border-color: var(--rg-select-line);
+  background: var(--rg-select-wash);
+  color: var(--rg-select-ink);
+  box-shadow: none;
+}
+
+.vc-search-result-row-pending {
+  border-color: var(--rg-preview-line);
+  border-left: 3px solid var(--rg-preview);
+  background: var(--rg-preview-wash);
+}
+
+.vc-search-result-row-selected .vc-search-result-actions,
+.vc-search-result-row-pending .vc-search-result-actions,
+.vc-search-result-actions {
+  border-left-color: var(--rg-line);
+  background: transparent;
+}
+
+.vc-stage-strip-preview {
+  border-color: var(--rg-select-line);
+  box-shadow: inset 2px 0 0 var(--rg-select);
+}
+
+.vc-stage-strip-live {
+  background: var(--rg-raised);
+}
+
+.vc-stage-strip-live-toggle {
+  border-radius: var(--rg-radius-control);
+}
+
+.vc-stage-strip-live-toggle:has(input:checked) {
+  border-color: var(--rg-program-line);
+  background: transparent;
+  color: var(--rg-program);
+}
+
+.vc-stage-strip-name {
+  font-weight: 600;
+}
+
+.vc-nav-tabs {
+  border-color: var(--rg-line);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-field);
+  box-shadow: none;
+}
+
+.vc-nav-tab-active,
+.vc-stage-tab-active,
+.vc-nav-density-btn-active {
+  border-color: var(--rg-select-line);
+  background: var(--rg-raised);
+  color: var(--rg-select-ink);
+  box-shadow: none;
+}
+
+/* Moniteurs : angles droits, tally sur la bordure */
+.vc-live-preview-stage-wrap {
+  background-image: var(--rg-dots);
+  background-size: 8px 8px;
+}
+
+.vc-preview-stage-shell:not(.vc-preview-stage-shell-large) {
+  border-radius: 0;
+  background: var(--rg-well);
+  box-shadow: 0 0 0 1px var(--rg-line);
+}
+
+.vc-preview-stage-shell-pending,
+.vc-preview-dual .vc-preview-stage-shell-pending {
+  outline: 2px solid var(--rg-preview);
+  outline-offset: 0;
+}
+
+.vc-preview-stage-shell-live,
+.vc-preview-dual .vc-preview-stage-shell-live {
+  outline: 2px solid var(--rg-program);
+  outline-offset: 0;
+  animation: rg-take 240ms var(--rg-ease);
+}
+
+.vc-preview-stage-live {
+  border-color: transparent;
+}
+
+.vc-preview-dual-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--rg-preview);
+  font-family: var(--rg-font-label);
+  font-size: var(--rg-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vc-preview-dual-label-live {
+  color: var(--rg-program);
+}
+
+.vc-preview-dual-label .vc-ref {
+  color: var(--rg-ink);
+  font-size: var(--rg-text-xs);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.vc-preview-black-btn-on,
+.vc-preview-black-btn-on:hover:not(:disabled) {
+  border-color: var(--rg-program);
+  background: var(--rg-program);
+  color: var(--rg-on-tally);
+}
+
+/* Verset en aperçu */
+.vc-pending-verse {
+  border: 1px solid var(--rg-preview-line);
+  border-left: 3px solid var(--rg-preview);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-raised);
+  box-shadow: none;
+}
+
+.vc-pending-verse-status {
+  background: var(--rg-preview-wash);
+  color: var(--rg-preview);
+}
+
+/* Pages Préférences et Designer */
+.vc-prefs-page,
+.vc-designer-page,
+[data-theme='light'] .vc-prefs-page {
+  background: var(--rg-void);
+  color: var(--rg-ink);
+}
+
+.vc-prefs-page-ambient,
+.vc-designer-page-ambient,
+[data-theme='light'] .vc-prefs-page-ambient {
+  display: none;
+}
+
+.vc-prefs-page-nav-shell,
+.vc-prefs-page-rail,
+.vc-prefs-page-main,
+.vc-designer-page-nav-shell,
+.vc-designer-page-panel,
+.vc-designer-page-preview,
+.vc-designer-canvas,
+.vc-designer-studio-shell,
+[data-theme='light'] .vc-prefs-page-nav-shell,
+[data-theme='light'] .vc-prefs-page-rail,
+[data-theme='light'] .vc-prefs-page-main {
+  border: 1px solid var(--rg-line);
+  border-radius: var(--rg-radius-panel);
+  background: var(--rg-chassis);
+  box-shadow: var(--rg-bevel);
+}
+
+.vc-prefs-card,
+.vc-prefs-general-hero,
+.vc-prefs-general-status-card,
+.vc-prefs-setting-card,
+.vc-prefs-ndi-hero,
+.vc-prefs-ndi-card,
+.vc-prefs-update-card,
+.vc-prefs-about-block,
+.vc-prefs-advanced-hero,
+.vc-prefs-advanced-card,
+.vc-prefs-advanced-callout,
+.vc-prefs-advanced-flow,
+.vc-prefs-page .vc-deck-settings-section,
+.vc-prefs-page .vc-deck-settings-switch-row,
+.vc-designer-preview-card,
+.vc-designer-feature-nav,
+.vc-designer-feature-workspace,
+[data-theme='light'] .vc-prefs-card,
+[data-theme='light'] .vc-prefs-general-hero,
+[data-theme='light'] .vc-prefs-general-status-card,
+[data-theme='light'] .vc-prefs-setting-card,
+[data-theme='light'] .vc-prefs-ndi-hero,
+[data-theme='light'] .vc-prefs-ndi-card,
+[data-theme='light'] .vc-prefs-update-card,
+[data-theme='light'] .vc-prefs-about-block,
+[data-theme='light'] .vc-prefs-advanced-card {
+  border: 1px solid var(--rg-line);
+  border-radius: var(--rg-radius-panel);
+  background: var(--rg-raised);
+  box-shadow: none;
+}
+
+.vc-prefs-page-tab-active,
+.vc-designer-feature-btn-active,
+[data-theme='light'] .vc-prefs-page-tab-active {
+  border-color: var(--rg-select-line);
+  background: var(--rg-select-wash);
+  color: var(--rg-select-ink);
+  box-shadow: none;
+}
+
+.vc-prefs-general-mark,
+.vc-prefs-setting-card-icon,
+.vc-prefs-ndi-hero-icon,
+.vc-prefs-page-nav-icon,
+.vc-prefs-advanced-hero-icon,
+.vc-designer-page-nav-icon,
+[data-theme='light'] .vc-prefs-general-mark,
+[data-theme='light'] .vc-prefs-setting-card-icon,
+[data-theme='light'] .vc-prefs-page-nav-icon {
+  border: 1px solid var(--rg-line-strong);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-raised);
+  box-shadow: none;
+  color: var(--rg-ink-2);
+}
+
+/* Surfaces flottantes */
+.vc-broadcast-panel-portal,
+.vc-combobox-menu,
+.vc-tip-label,
+.vc-toast-success {
+  border-radius: var(--rg-radius-panel);
+  background: var(--rg-raised);
+  box-shadow: var(--rg-float);
+}
+
+.vc-broadcast-panel-header {
+  background: var(--rg-header);
+}
+
+.vc-tip-label {
+  border-color: var(--rg-line-strong);
+}
+
+kbd {
+  border-radius: var(--rg-radius-control);
+}
+
+@keyframes rg-take {
+  from {
+    outline-color: transparent;
+  }
+  to {
+    outline-color: var(--rg-program);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-preview-stage-shell-live {
+    animation: none;
+  }
+}

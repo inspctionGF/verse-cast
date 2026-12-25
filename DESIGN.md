@@ -1,0 +1,499 @@
+# VerseCast — Direction artistique « Régie »
+
+> Refonte complète de l'interface de contrôle, pensée comme une console de régie broadcast.
+> Références : ProPresenter, OBS Studio (mode studio), vMix, Blackmagic ATEM, DaVinci Resolve.
+> Ce document fait autorité pour toute l'interface opérateur (`apps/control`). Le renderer (`apps/renderer`) et les thèmes d'affichage ne sont pas concernés.
+
+---
+
+## 1. Intention
+
+### 1.1 Le problème
+
+L'interface actuelle est une **application web élégante** : panneaux en verre dépoli, dégradés dorés, rayons généreux. C'est agréable en répétition, mais en plein culte l'opérateur a besoin d'autre chose :
+
+- savoir **en un regard** ce qui est à l'antenne et ce qui va l'être ;
+- agir **sans viser** (raccourcis, grandes cibles, positions fixes) ;
+- ne jamais douter de l'état d'une sortie (Grand écran, OBS, NDI).
+
+### 1.2 Le concept : la régie
+
+VerseCast devient un **instrument**, pas une page. Le modèle mental est celui d'une table de mixage vidéo :
+
+| Zone | Rôle | Équivalent |
+| --- | --- | --- |
+| **Aperçu** | Ce qui est préparé, invisible au public | Preview (ATEM, OBS mode studio) |
+| **Programme** | Ce que le public voit maintenant | Program |
+| **Envoyer** | Le geste qui fait passer l'Aperçu au Programme | TAKE / Transition |
+| **Grille** | Les versets disponibles sous forme de diapositives | Slide grid (ProPresenter) |
+| **Déroulé** | L'ordre prévu du culte | Playlist (ProPresenter), Rundown (vMix) |
+| **Multiview** | L'état de chaque sortie en parallèle | Multiview (ATEM) |
+| **Inspecteur** | Les propriétés de l'élément sélectionné | Inspector (Resolve) |
+
+### 1.3 Ce qui doit rester en mémoire
+
+**Le tally.** Rouge = à l'antenne, vert = en aperçu, ambre = prochain. Ces trois couleurs sont réservées, elles n'apparaissent nulle part ailleurs. Un opérateur qui a déjà touché une régie comprend l'écran sans formation.
+
+### 1.4 Principes
+
+1. **L'état avant la décoration.** Chaque pixel coloré porte une information. Le fond est neutre, graphite, silencieux.
+2. **Positions fixes.** Les commandes critiques (Envoyer, Écran noir, Suivant) ne bougent jamais, quelle que soit la disposition.
+3. **Densité maîtrisée.** Texte de base à 12–13 px, rangées de 28 px. On assume un outil professionnel, avec un mode « Confort » pour les écrans tactiles.
+4. **Redondance des signaux.** La couleur n'est jamais seule : libellé, icône et forme accompagnent chaque état.
+5. **Rien d'irréversible sans retour.** Une action à l'antenne doit toujours pouvoir être annulée par Écran noir en une touche.
+
+### 1.5 Ce que nous n'empruntons pas
+
+- La complexité des scènes et sources d'OBS : VerseCast n'est pas un logiciel de composition.
+- Les menus profonds de ProPresenter : tout réglage de direct est à un clic maximum.
+- Les effets de verre, le flou d'arrière-plan et les animations décoratives : coût en performance et en lisibilité pendant le direct.
+
+---
+
+## 2. Anatomie de l'écran — espace « Direct »
+
+```
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│ TRANSPORT  ◉ VerseCast │ Direct · Préparation · Sorties · Design │ ⌕ Ctrl+K │ 10:42:18 │ ■ ÉCRAN NOIR │
+├──────────────┬──────────────────────────────────────────────────────────┬─────────────────┤
+│ NAVIGATEUR   │  ┌──── APERÇU ────┐   ┌─────────┐   ┌─── PROGRAMME ───┐   │ INSPECTEUR      │
+│              │  │                │   │ ENVOYER │   │                 │   │                 │
+│ Bibliothèque │  │   16:9 vert    │   │  Coupe  │   │   16:9 rouge    │   │ Jean 3:16       │
+│ Agendas      │  │                │   │  Fondu  │   │                 │   │ LSG + KJV       │
+│ Historique   │  └────────────────┘   └─────────┘   └─────────────────┘   │ Thème, sortie   │
+│              ├──────────────────────────────────────────────────────────┤                 │
+│ Livres       │  GRILLE  Jean 3 · 36 versets           [Dense|Confort]   ├─────────────────┤
+│ Chapitres    │  ┌──┐ ┌──┐ ┌──┐ ┌──┐ ┌──┐ ┌──┐ ┌──┐ ┌──┐                  │ MULTIVIEW       │
+│ Versets      │  │1 │ │2 │ │3 │ │4 │ │5 │ │6 │ │7 │ │8 │   diapositives   │ ▣ Grand écran   │
+│              │  └──┘ └──┘ └──┘ └──┘ └──┘ └──┘ └──┘ └──┘                  │ ▣ OBS / Stream  │
+├──────────────┴──────────────────────────────────────────────────────────┴─────────────────┤
+│ DÉROULÉ  ① Jean 3:16 ▸ ② Rom 8:28 (SUIVANT) ▸ ③ Ps 23:1 ▸ …            Agenda du culte ▾  │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│ ÉTAT  ● Serveur · 2/2 sorties · NDI VerseCast-Main · LSG · Dernier envoi il y a 2 min       │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 2.1 Zones et dimensions par défaut (1920 × 1080)
+
+| Zone | Taille par défaut | Min | Redimensionnable | Repliable |
+| --- | --- | --- | --- | --- |
+| Transport | 48 px de haut | fixe | non | non |
+| Navigateur | 280 px | 220 px | oui (horizontal) | oui |
+| Moniteurs | 42 % de la hauteur centrale | 200 px | oui (vertical) | non |
+| Grille | reste du centre | 160 px | oui | oui |
+| Inspecteur | 320 px | 260 px | oui (horizontal) | oui |
+| Multiview | 40 % de la colonne droite | 120 px | oui (vertical) | oui |
+| Déroulé | 112 px | 72 px (rangée unique) | oui (vertical) | oui |
+| Barre d'état | 24 px | fixe | non | non |
+
+Toutes les poignées réutilisent `ResizeHandle` et la persistance de `StudioLayoutContext` (déjà implémentés) : glisser, flèches du clavier, Entrée ou double-clic pour réinitialiser.
+
+### 2.2 Correspondance avec les modules existants
+
+Aucun module n'est réécrit sans raison : la refonte **déplace et rhabille** l'existant.
+
+| Zone Régie | Module actuel | Évolution |
+| --- | --- | --- |
+| Transport | `vc-deck-header`, `SearchBar`, `ActionBar`, `ThemeSwitcher`, `PreferencesButton` | Regroupés, Écran noir sort de l'aperçu pour devenir permanent |
+| Navigateur | `BrowsePanel`, `AgendaPanel`, `HistoryPanel` | Onglets verticaux ; la liste de versets part dans la Grille |
+| Aperçu | `PendingVersePanel` + `PreviewStage` (état `pendingState`) | Devient un vrai moniteur 16:9 |
+| Programme | `LivePreview` (état `state`) | Moniteur rouge, verrouillé en lecture |
+| Envoyer | `activateVerse`, `displayReference` | Nouveau bloc de transition |
+| Grille | `SearchResults` + liste de versets de `BrowsePanel` | Une seule grille de diapositives pour les deux sources |
+| Inspecteur | `PendingVersePanel`, options de `StagesPanel` | Panneau contextuel |
+| Multiview | `StagesPanel` | Tuiles 16:9 avec tally |
+| Déroulé | `QueuePanel` | Rangée horizontale de cartes |
+| Barre d'état | `StudioStatusBar` | Enrichie |
+| Palette de commandes | raccourci `Ctrl+K` de `SearchBar` | Étendue aux commandes |
+
+---
+
+## 3. Espaces de travail
+
+Comme les pages de DaVinci Resolve, l'opérateur change d'espace selon le moment, pas de fenêtre. Les onglets sont dans le Transport, raccourcis `Ctrl+1` à `Ctrl+4`.
+
+| Espace | Moment | Contenu dominant |
+| --- | --- | --- |
+| **Direct** | Pendant le culte | Moniteurs, Grille, Déroulé, Écran noir |
+| **Préparation** | Avant le culte | Agendas en grand, Grille, Inspecteur ; moniteur Aperçu seul |
+| **Sorties** | Installation, technique | Matrice de routage : sortie × thème × traduction × NDI × écran × live |
+| **Design** | Création des thèmes | Page `DesignerPage` actuelle, intégrée sous le même Transport |
+
+Règles :
+
+- La disposition de chaque espace est mémorisée séparément.
+- En espace Préparation, tout envoi à l'antenne demande une confirmation (bandeau ambre « Vous n'êtes pas en Direct »).
+- L'Écran noir reste accessible dans **tous** les espaces.
+
+---
+
+## 4. Flux opérateur
+
+### 4.1 Mode studio (par défaut)
+
+1. L'opérateur tape `Jean 3:16` ou clique une diapositive : le verset va dans l'**Aperçu** (bordure verte).
+2. Il vérifie le rendu réel, avec le thème de la sortie sélectionnée.
+3. Il appuie sur **Entrée** ou sur **Envoyer** : la transition du thème s'exécute, le verset passe au **Programme** (bordure rouge).
+4. L'élément suivant du Déroulé se place automatiquement en Aperçu et se marque **SUIVANT** (ambre).
+
+### 4.2 Mode direct
+
+Un clic sur une diapositive l'envoie immédiatement à l'antenne. Ce mode correspond à l'actuel « Live global » (`liveOutputEnabled = true`). Le Transport affiche alors un bandeau rouge discret **DIRECT — chaque clic est diffusé**.
+
+### 4.3 Correspondance technique
+
+| Geste | Mode studio | Mode direct |
+| --- | --- | --- |
+| Clic diapositive | `setSelectedVerse` (Aperçu) | `activateVerse` (antenne) |
+| Entrée / Envoyer | `displayReference` de l'Aperçu | `displayReference` de la sélection |
+| Coupe / Fondu | Choix de la transition pour le prochain envoi | Idem |
+
+Changement de comportement à noter : aujourd'hui, avec le live global désactivé, Entrée ne fait rien. En mode studio, Entrée **envoie** l'Aperçu. C'est l'évolution centrale de la refonte.
+
+### 4.4 Transitions
+
+- **Coupe** : remplacement instantané.
+- **Fondu** : durée du thème de la sortie (champ de transition existant dans `packages/shared/src/themes.ts`).
+- **T-bar manuelle** (glisser pour doser le fondu) : hors périmètre v1, elle nécessiterait un pilotage image par image du renderer.
+
+---
+
+## 5. Système visuel
+
+### 5.1 Couleurs — thème « Régie nuit » (par défaut)
+
+Les surfaces sont graphite, légèrement froides, sans teinte bleue marquée : le contenu (les versets, les thèmes) doit rester la seule source de couleur riche.
+
+| Jeton | Valeur | Usage |
+| --- | --- | --- |
+| `--rg-void` | `#0A0B0D` | Fond de l'application, entre les panneaux |
+| `--rg-chassis` | `#111316` | Fond des panneaux |
+| `--rg-raised` | `#1A1D22` | Contrôles, en-têtes de panneau |
+| `--rg-well` | `#07080A` | Zones creuses : moniteurs, listes, champs |
+| `--rg-hover` | `#22262C` | Survol |
+| `--rg-line` | `#24282E` | Filets de séparation |
+| `--rg-line-strong` | `#353A42` | Bordures de contrôle |
+| `--rg-ink` | `#E8EAED` | Texte principal |
+| `--rg-ink-2` | `#A2A8B0` | Texte secondaire |
+| `--rg-ink-3` | `#6A717A` | Texte tertiaire, désactivé |
+| `--rg-focus` | `#E8EAED` | Anneau de focus (blanc, jamais coloré) |
+
+**Couleurs réservées (tally)** — interdites à tout autre usage :
+
+| Jeton | Valeur | Sens | Signal redondant |
+| --- | --- | --- | --- |
+| `--rg-program` | `#FF3B30` | À l'antenne | Libellé « PROGRAMME », point pulsé, icône `Radio` |
+| `--rg-preview` | `#2FD158` | En aperçu | Libellé « APERÇU », icône `Eye` |
+| `--rg-cue` | `#FFB020` | Suivant, attention, confirmation | Libellé « SUIVANT », icône `ChevronsRight` |
+
+**Couleurs fonctionnelles :**
+
+| Jeton | Valeur | Usage |
+| --- | --- | --- |
+| `--rg-signal` | `#47B8FF` | Données réseau : NDI, liens, WebSocket |
+| `--rg-danger` | `#FF6B5E` | Erreur système (distincte du rouge Programme par sa teinte plus claire et l'icône `TriangleAlert`) |
+| `--rg-brass` | `#D4A054` | Marque VerseCast : logo, espace Design. Héritage de l'or actuel |
+
+Chaque couleur tally a une variante `-wash` à 14 % d'opacité pour les fonds, et `-line` à 55 % pour les bordures.
+
+### 5.2 Thème « Régie jour »
+
+Pour les répétitions en salle éclairée. Mêmes rôles, tally assombri pour garder le contraste AA sur fond clair.
+
+| Jeton | Valeur |
+| --- | --- |
+| `--rg-void` | `#D9DCE0` |
+| `--rg-chassis` | `#ECEEF0` |
+| `--rg-raised` | `#F7F8F9` |
+| `--rg-well` | `#1A1D22` (les moniteurs restent sombres) |
+| `--rg-ink` | `#14171B` |
+| `--rg-ink-2` | `#4A5058` |
+| `--rg-program` | `#D92D20` |
+| `--rg-preview` | `#14883A` |
+| `--rg-cue` | `#B76E00` |
+
+### 5.3 Typographie
+
+| Rôle | Police | Graisse | Pourquoi |
+| --- | --- | --- | --- |
+| Interface | **Instrument Sans** | 400, 500, 600 | Grotesque nette, bien dessinée en petites tailles, accents français soignés |
+| Libellés de console | **Barlow Semi Condensed** | 600, capitales, interlettrage 0,06 em | L'esprit des sérigraphies de matériel broadcast ; gain de place horizontal |
+| Données | **JetBrains Mono** (déjà chargée) | 500, chiffres tabulaires | Références, horloges, compteurs : rien ne bouge quand les chiffres changent |
+
+Polices chargées depuis `fonts.bunny.net` (comme aujourd'hui), avec repli `system-ui`. DM Sans, Space Grotesk et Playfair Display sont retirées de l'interface opérateur ; elles restent disponibles pour les thèmes d'affichage.
+
+**Échelle (px) :**
+
+| Jeton | Taille / interligne | Usage |
+| --- | --- | --- |
+| `--rg-text-label` | 10 / 12, Barlow capitales | En-têtes de panneau, libellés tally |
+| `--rg-text-xs` | 11 / 14 | Métadonnées, barre d'état |
+| `--rg-text-sm` | 12 / 16 | Texte de base en mode Dense |
+| `--rg-text-md` | 13 / 18 | Texte de base en mode Confort, champs |
+| `--rg-text-lg` | 15 / 20 | Titres d'Inspecteur |
+| `--rg-text-xl` | 18 / 24, mono | Horloge du Transport |
+| `--rg-text-ref` | 13 / 16, mono 600 | Références bibliques partout |
+
+Alignement : texte aligné à gauche partout, justifié dans les blocs de lecture (extraits de verset de l'Inspecteur). Seules les cartes (diapositives, tuiles Multiview, cartes du Déroulé) centrent leur contenu.
+
+### 5.4 Espacement, rayons, élévation
+
+- **Grille de 4 px.** Pas autorisés : 2, 4, 6, 8, 12, 16, 24.
+- **Hauteurs :** rangée 28 px (Dense) ou 36 px (Confort) ; contrôle 26 / 32 px ; en-tête de panneau 28 px ; Transport 48 px ; barre d'état 24 px.
+- **Rayons :** 2 px pour les contrôles, 4 px pour les panneaux, 0 px pour les moniteurs (une image broadcast a des angles droits).
+- **Élévation :** pas d'ombres portées ni de flou. Un panneau se distingue par sa couleur `--rg-chassis` sur `--rg-void`, un filet de 1 px et un biseau interne `inset 0 1px 0 rgb(255 255 255 / 0.03)`.
+- **Gouttières :** 4 px entre panneaux. Ce sont les poignées de redimensionnement elles-mêmes.
+
+### 5.5 Iconographie
+
+- Bibliothèque `lucide-react` (déjà installée), 16 px, trait 1,75.
+- Icônes à 14 px dans les rangées denses, 20 px dans le Transport.
+- Correspondances fixes : `BookOpen` Bibliothèque, `CalendarDays` Agendas, `History` Historique, `LayoutGrid` Grille, `ListOrdered` Déroulé, `SlidersHorizontal` Inspecteur, `MonitorPlay` Programme, `Eye` Aperçu, `Radio` Antenne, `Cable` NDI, `Square` Écran noir, `ChevronsRight` Suivant, `Shuffle` Fondu, `Scissors` Coupe.
+
+### 5.6 Mouvement
+
+Le mouvement sert uniquement à confirmer une action ou un changement d'état.
+
+| Événement | Animation | Durée |
+| --- | --- | --- |
+| Envoi au Programme | Flash de la bordure rouge de 0 à 100 %, puis stabilisation | 240 ms |
+| Arrivée en Aperçu | Fondu enchaîné de l'image du moniteur | 160 ms |
+| Point « À l'antenne » | Pulsation d'opacité 100 → 45 % | 2 s, en boucle |
+| Survol, focus | Couleur et bordure uniquement | 120 ms |
+| Ouverture de panneau ou palette | Translation de 4 px et opacité | 160 ms, `cubic-bezier(0.2, 0, 0, 1)` |
+
+Interdits : rebonds, parallaxe, animations au chargement, mouvement continu en dehors du point d'antenne. `prefers-reduced-motion` coupe la pulsation et les translations.
+
+### 5.7 Texture
+
+Une seule exception à la neutralité : une **grille de repérage** très discrète (motif de points de 1 px tous les 8 px à 3 % d'opacité) dans les zones vides des moniteurs et de la Grille. Elle rappelle une mire et aide à percevoir les zones de sécurité.
+
+---
+
+## 6. Composants
+
+### 6.1 Transport
+
+De gauche à droite :
+
+1. **Marque** : logo VerseCast en laiton, 20 px.
+2. **Espaces** : onglets segmentés Direct, Préparation, Sorties, Design.
+3. **Recherche** : champ large, ouvre la palette de commandes (`Ctrl+K`).
+4. **Mode** : bascule Studio / Direct, rouge plein en mode Direct.
+5. **Horloge** : heure locale en mono 18 px, et chronomètre de culte (démarrer / arrêter, calculé côté client).
+6. **Écran noir** : bouton de 40 px de haut, contour rouge, libellé « ÉCRAN NOIR » et icône `Square`. Touche `B` ou `Échap`. Rempli en rouge quand il est actif.
+
+### 6.2 Moniteur
+
+```
+┌ APERÇU ───────────────────────────── Grand écran ▾ ┐   ← en-tête 24 px, libellé tally
+│                                                    │
+│                image 16:9 (PreviewStage)           │   ← bordure 2 px tally
+│              zone de sécurité 90 % en option       │
+│                                                    │
+└ Jean 3:16 · LSG ─────────────────────── Fondu 300 ms┘   ← pied mono
+```
+
+- **Aperçu** : bordure `--rg-preview`, libellé vert sur fond `-wash`.
+- **Programme** : bordure `--rg-program`, point pulsé, libellé « PROGRAMME · À L'ANTENNE ». Quand l'Écran noir est actif, l'image est remplacée par un noir avec la mention « ÉCRAN NOIR ».
+- **Sélecteur de sortie** : choisit quelle sortie (stage) le moniteur représente. Réutilise `previewStageId`.
+- **Sorties transparentes** : damier de `--rg-well` (comportement actuel de `PreviewStage`).
+- Le ratio 16:9 est garanti : le moniteur se met en boîte aux lettres dans son conteneur, il ne se déforme jamais.
+
+### 6.3 Bloc Envoyer
+
+Colonne étroite (96 px) entre les deux moniteurs :
+
+- Bouton **ENVOYER** carré de 72 px, fond `--rg-raised`. Il s'allume en rouge pendant la transition.
+- Choix **Coupe / Fondu** en dessous, sous forme de deux boutons segmentés.
+- Rappel de la touche : `Entrée`.
+- Sous 1400 px de large, le bloc passe sous les moniteurs, en rangée horizontale.
+
+### 6.4 Diapositive (Grille)
+
+Inspirée de ProPresenter : chaque verset est une carte au ratio 16:9.
+
+- Contenu : numéro du verset (mono, coin supérieur gauche), extrait du texte sur 3 lignes, référence en pied.
+- **États :**
+  - repos : bordure `--rg-line` ;
+  - survol : `--rg-line-strong` ;
+  - en Aperçu : bordure verte 2 px et pastille « A » ;
+  - au Programme : bordure rouge 2 px et pastille « P » ;
+  - dans le Déroulé : pastille ambre avec le numéro d'ordre.
+- Actions au survol : `ListPlus` (ajouter au Déroulé), `Send` (envoyer directement).
+- Taille réglable par un curseur dans l'en-tête de la Grille (de 4 à 10 colonnes), comme le zoom de ProPresenter.
+- Source : chapitre ouvert dans le Navigateur, **ou** résultats de recherche (en-tête « Résultats · 12 »).
+
+### 6.5 Carte du Déroulé
+
+- Carte de 160 × 72 px : numéro d'ordre, référence (mono), traduction(s), extrait sur une ligne.
+- **États :** passé (opacité 45 %), au Programme (bordure rouge), **SUIVANT** (bordure ambre, libellé), à venir (neutre).
+- Glisser-déposer pour réordonner (logique actuelle de `QueuePanel`).
+- Menu d'en-tête : charger un agenda, enregistrer comme agenda, vider.
+- Limite affichée : « 7 / 20 ».
+
+### 6.6 Tuile Multiview
+
+- Miniature 16:9 de la sortie, avec son nom et son nom NDI en pied.
+- Tally sur la bordure : rouge si la sortie est en live et affiche un verset, gris si elle est désactivée.
+- Interrupteur « Live » (logique actuelle `onToggleLive`), menu : personnaliser (ouvre l'espace Design), projection écran (version bureau).
+
+### 6.7 Inspecteur
+
+Panneau contextuel. Il affiche toujours un titre en `--rg-text-lg`, puis des sections repliables avec des libellés en capitales.
+
+| Sélection | Sections |
+| --- | --- |
+| Verset | Texte complet (justifié), traduction principale, double langue, ajouter au Déroulé |
+| Sortie | Thème, traduction forcée, nom NDI, écran de projection, sortie transparente |
+| Carte du Déroulé | Mêmes champs que le verset, plus le bouton retirer |
+| Rien | Raccourcis clavier et état du système |
+
+### 6.8 Palette de commandes (`Ctrl+K`)
+
+- Une entrée unique pour tout : références (« jn 3 16 »), livres, agendas, commandes (« écran noir », « sortie OBS live », « espace Préparation »).
+- Résultats groupés par type, avec icône et raccourci à droite.
+- `Entrée` exécute, `Maj+Entrée` ajoute au Déroulé, `Tab` met en Aperçu.
+
+### 6.9 Barre d'état
+
+Base : `StudioStatusBar`, à enrichir.
+
+| Élément | Source | Disponible |
+| --- | --- | --- |
+| Serveur connecté | `connected` | Oui |
+| Sorties live (2/2) | `liveStageIds`, `stages` | Oui |
+| État NDI par sortie | `useNdiState` | Oui |
+| Traduction | `translation` | Oui |
+| Dernier envoi | horodatage de `history` | Oui |
+| Images par seconde NDI, latence | — | **Non : à exposer par le serveur** |
+
+---
+
+## 7. Disposition et adaptation
+
+| Largeur | Disposition |
+| --- | --- |
+| ≥ 1600 px | Régie complète (section 2) |
+| 1180 – 1599 px | L'Inspecteur devient un tiroir à droite, ouvert à la demande ; le Multiview passe en rangée sous les moniteurs |
+| 720 – 1179 px | Programme et Aperçu empilés à gauche ; dock à onglets à droite (Grille, Navigateur, Déroulé). C'est la disposition « split » actuelle |
+| < 720 px | Vue unique et barre d'onglets en bas (disposition « compact » actuelle). Pour piloter depuis un téléphone, on oriente vers la page Companion |
+
+Règles de disposition :
+
+- Les dispositions sont sauvegardées **par espace de travail** et nommables (« Culte du dimanche », « Conférence »), comme les collections de scènes d'OBS.
+- « Réinitialiser la disposition » est accessible depuis la barre d'état et le menu Affichage de la version bureau.
+- Les moniteurs ne descendent jamais sous 200 px de large : en dessous, l'Aperçu se masque et le Programme reste.
+- En version bureau, les panneaux Multiview et Programme peuvent être **détachés** dans une fenêtre Electron séparée, pour un second écran de régie (phase 4).
+
+---
+
+## 8. Raccourcis clavier
+
+| Touche | Action | Espace |
+| --- | --- | --- |
+| `Entrée` | Envoyer l'Aperçu au Programme | Direct |
+| `Maj+Entrée` ou `Q` | Ajouter la sélection au Déroulé | Tous |
+| `Espace` ou `N` | Envoyer l'élément SUIVANT du Déroulé | Direct |
+| `B` ou `Échap` | Écran noir (bascule) | Tous |
+| `C` / `F` | Transition Coupe / Fondu | Direct |
+| `←` `→` `↑` `↓` | Naviguer dans la Grille | Direct, Préparation |
+| `Ctrl+K` | Palette de commandes | Tous |
+| `Ctrl+1` … `Ctrl+4` | Changer d'espace | Tous |
+| `Ctrl+B` / `Ctrl+I` | Masquer le Navigateur / l'Inspecteur | Tous |
+| `Ctrl+,` | Préférences | Tous |
+| `?` | Afficher l'aide des raccourcis | Tous |
+
+Les raccourcis à une lettre sont ignorés quand le focus est dans un champ de saisie (comportement actuel conservé).
+
+---
+
+## 9. Fiabilité et accessibilité en direct
+
+- **Contraste :** texte AA minimum (4,5:1) ; libellés tally AAA sur leur fond `-wash`.
+- **Focus :** anneau blanc de 2 px avec un décalage de 2 px, jamais masqué. Toute la régie est utilisable au clavier.
+- **Daltonisme :** chaque état tally a un libellé et une forme (pastilles « A », « P », numéro ambre). Testé en simulation deutéranopie et protanopie.
+- **Cibles :** 26 px minimum en mode Dense, 40 px en mode Confort, 40 px en permanence pour ENVOYER et ÉCRAN NOIR.
+- **Perte de connexion :** bandeau rouge plein sous le Transport, « Connexion au serveur perdue — l'antenne garde la dernière image ». Les commandes d'envoi sont désactivées et l'Écran noir reste actif via le serveur local.
+- **Confirmations :** vider le Déroulé, supprimer une sortie, envoyer depuis l'espace Préparation. Jamais pour Écran noir ni pour Envoyer en espace Direct.
+- **Performance :** aucun `backdrop-filter`, aucune ombre floue animée. Les moniteurs sont les seuls éléments lourds. Cible : 60 images par seconde pendant les redimensionnements.
+
+---
+
+## 10. Micro-copie — glossaire
+
+Interface entièrement en français. Les termes broadcast sont traduits, jamais laissés en anglais.
+
+| Concept | Terme affiché | À éviter |
+| --- | --- | --- |
+| Program | Programme | Live, On air |
+| Preview | Aperçu | Preview, Pending |
+| Take | Envoyer | Take, Go |
+| Cut / Mix | Coupe / Fondu | Cut, Mix |
+| Rundown, playlist | Déroulé | Playlist, File |
+| Stage, output | Sortie | Stage (on garde l'identifiant technique `stage` dans le code) |
+| Black | Écran noir | Kache écran, Black |
+| Next | Suivant | Next |
+| Inspector | Inspecteur | Propriétés |
+| Workspace | Espace | Page, Mode |
+
+Ton : impératif court sur les boutons (« Envoyer », « Ajouter au déroulé »), constat factuel dans les états (« 2 sorties en live »), aucune exclamation.
+
+---
+
+## 11. Plan de migration
+
+La feuille `index.css` fait plus de 12 000 lignes. On ne la réécrit pas d'un bloc : on introduit les nouveaux jetons et on remplace zone par zone.
+
+### Phase 1 — Fondations (sans changement de disposition)
+
+- Créer `apps/control/src/styles/tokens.css` avec les jetons `--rg-*` des deux thèmes.
+- Redéfinir les anciennes variables `--vc-*` à partir des nouvelles (`--vc-bg: var(--rg-void)`, etc.) pour que toute l'application bascule d'un coup sur la nouvelle palette.
+- Charger Instrument Sans et Barlow Semi Condensed ; appliquer l'échelle typographique.
+- Supprimer `backdrop-filter`, les dégradés décoratifs et les ombres floues de `.vc-panel`.
+
+### Phase 2 — Régie Direct
+
+- Composants `Monitor`, `TakeBlock`, `SlideGrid`, `RundownStrip`, `MultiviewTile` dans `components/regie/`.
+- Faire évoluer `StudioWorkspace` vers la grille de la section 2 (navigateur, centre à deux rangées, colonne droite, Déroulé en bas).
+- Introduire le mode studio (section 4) dans `ControlPage`.
+
+### Phase 3 — Inspecteur et palette
+
+- `Inspector` contextuel, palette de commandes étendue.
+- Enrichissement de la barre d'état.
+
+### Phase 4 — Espaces et fenêtres
+
+- Onglets d'espaces, dispositions nommées par espace.
+- Intégration de `DesignerPage` comme espace Design.
+- Panneaux détachables (version bureau).
+- Exposition des images par seconde et de la latence NDI par le serveur.
+
+Chaque phase est livrable seule et ne touche pas aux données (agendas, thèmes, base biblique).
+
+### État au 24 décembre 2026
+
+Livré : phases 1 à 3, onglets d'espaces, espace Design sous le Transport, images par seconde NDI dans la barre d'état (version bureau).
+
+Écarts assumés :
+
+- Entre 1180 et 1599 px, l'Inspecteur reste une colonne repliable (`Ctrl+I`) plutôt qu'un tiroir : les commandes critiques ne changent pas de place.
+- Une référence tapée ouvre tout le chapitre dans la Grille. Après un envoi depuis un chapitre, le verset suivant se place en Aperçu ; après un envoi depuis le Déroulé, c'est l'élément SUIVANT.
+- Un mot-clé demande deux `Entrée` : la première met le premier résultat en Aperçu, la seconde envoie.
+- Les flèches ne changent que l'Aperçu, même en mode direct.
+
+Reste à faire : dispositions nommées, mode Confort, panneaux détachables, latence NDI.
+
+---
+
+## 12. Critères d'acceptation
+
+- [ ] Un nouvel opérateur identifie ce qui est à l'antenne en moins de 2 secondes, sans explication.
+- [ ] Le rouge, le vert et l'ambre n'apparaissent que pour Programme, Aperçu et Suivant.
+- [ ] ENVOYER, ÉCRAN NOIR et SUIVANT gardent la même position dans toutes les dispositions ≥ 1180 px.
+- [ ] Un culte complet se pilote au clavier seul.
+- [ ] Aucun texte de l'interface n'est en anglais et aucun caractère accentué n'est corrompu.
+- [ ] Les deux thèmes (nuit, jour) passent les contrôles de contraste AA.
+- [ ] Redimensionner un panneau ne fait jamais descendre l'affichage sous 60 images par seconde.
+- [ ] Les dispositions survivent à un redémarrage de l'application.

@@ -1,0 +1,217 @@
+import { memo, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { LayoutGrid, ListPlus, Send, ZoomIn } from 'lucide-react'
+import {
+  normalizeThemeConfig,
+  resolveOverlayBackground,
+  resolveOverlayBackgroundImage,
+  type QueuedVerse,
+  type SearchResult,
+  type ThemeConfig,
+  type VerseResult,
+} from '@verse-cast/shared'
+import { referenceCovers } from '../../lib/verse-utils'
+
+export type Slide = SearchResult | VerseResult
+
+interface SlideGridProps {
+  slides: Slide[]
+  title: string
+  source: 'chapter' | 'results'
+  resultCount: number
+  hasChapter: boolean
+  emptyState: ReactNode
+  theme: ThemeConfig
+  columns: number
+  previewReference: string | null
+  previewTranslation: string | null
+  programReference: string | null
+  programTranslation: string | null
+  queue: QueuedVerse[]
+  canSend: boolean
+  onSourceChange: (source: 'chapter' | 'results') => void
+  onColumnsChange: (columns: number) => void
+  onSelect: (slide: Slide, extend: boolean) => void
+  onQueue: (slide: Slide) => void
+  onSend: (slide: Slide) => void
+}
+
+export const GRID_COLUMNS = { min: 2, max: 10 } as const
+
+interface SlideCardProps {
+  slide: Slide
+  label: string
+  isPreview: boolean
+  isProgram: boolean
+  queueIndex: number
+  canSend: boolean
+  onSelect: SlideGridProps['onSelect']
+  onQueue: SlideGridProps['onQueue']
+  onSend: SlideGridProps['onSend']
+}
+
+const SlideCard = memo(function SlideCard({
+  slide,
+  label,
+  isPreview,
+  isProgram,
+  queueIndex,
+  canSend,
+  onSelect,
+  onQueue,
+  onSend,
+}: SlideCardProps) {
+  const states = [isProgram ? 'au programme' : '', isPreview ? 'en aperçu' : ''].filter(Boolean).join(', ')
+
+  return (
+    <li className="rg-slide" data-preview={isPreview || undefined} data-program={isProgram || undefined}>
+      <button
+        type="button"
+        className="rg-slide-main"
+        data-hot
+        data-current={isPreview || undefined}
+        aria-label={`${slide.reference}${states ? `, ${states}` : ''}. ${slide.text}`}
+        onClick={(event) => onSelect(slide, event.shiftKey)}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onQueue(slide)
+        }}
+      >
+        <span className="rg-slide-picture">
+          <span className="rg-slide-text">{slide.text}</span>
+        </span>
+        <span className="rg-slide-foot">
+          <span className="rg-ref">{label}</span>
+          <span className="rg-badges">
+            {queueIndex >= 0 ? <span className="rg-badge rg-badge-cue">{queueIndex + 1}</span> : null}
+            {isPreview ? <span className="rg-badge rg-badge-preview">A</span> : null}
+            {isProgram ? <span className="rg-badge rg-badge-program">P</span> : null}
+          </span>
+        </span>
+      </button>
+      <span className="rg-slide-actions">
+        <button
+          type="button"
+          title="Ajouter au déroulé"
+          aria-label={`Ajouter ${slide.reference} au déroulé`}
+          onClick={() => onQueue(slide)}
+        >
+          <ListPlus className="rg-icon-sm" />
+        </button>
+        {canSend ? (
+          <button
+            type="button"
+            title="Envoyer directement au programme"
+            aria-label={`Envoyer ${slide.reference} au programme`}
+            onClick={() => onSend(slide)}
+          >
+            <Send className="rg-icon-sm" />
+          </button>
+        ) : null}
+      </span>
+    </li>
+  )
+})
+
+export function SlideGrid({
+  slides,
+  title,
+  source,
+  resultCount,
+  hasChapter,
+  emptyState,
+  theme,
+  columns,
+  previewReference,
+  previewTranslation,
+  programReference,
+  programTranslation,
+  queue,
+  canSend,
+  onSourceChange,
+  onColumnsChange,
+  onSelect,
+  onQueue,
+  onSend,
+}: SlideGridProps) {
+  const listRef = useRef<HTMLUListElement>(null)
+  const manyTranslations = useMemo(
+    () => new Set(slides.map((slide) => slide.translationCode)).size > 1,
+    [slides],
+  )
+
+  const slideStyle = useMemo(() => {
+    const normalized = normalizeThemeConfig(theme)
+    const transparent = Boolean(normalized.outputTransparent)
+    return {
+      '--slide-bg': transparent ? undefined : resolveOverlayBackground(normalized, false),
+      '--slide-image': transparent ? undefined : resolveOverlayBackgroundImage(normalized, false),
+      '--slide-image-opacity': normalized.backgroundImageOpacity ?? 1,
+      '--slide-ink': transparent ? undefined : normalized.textColor,
+      '--slide-columns': columns,
+      fontFamily: normalized.fontFamily,
+    } as CSSProperties
+  }, [theme, columns])
+
+  useEffect(() => {
+    listRef.current?.querySelector('[data-preview]')?.scrollIntoView({ block: 'nearest' })
+  }, [previewReference, slides])
+
+  const matches = (slide: Slide, reference: string | null, translation: string | null) =>
+    referenceCovers(reference, slide.reference) && (!manyTranslations || slide.translationCode === translation)
+
+  return (
+    <div className="rg-panel">
+      <header className="rg-panel-head">
+        <LayoutGrid className="rg-icon-sm" aria-hidden="true" />
+        <h2 className="rg-label">{title}</h2>
+        {hasChapter && resultCount > 0 ? (
+          <div className="rg-segment rg-segment-sm" role="group" aria-label="Contenu de la grille">
+            <button type="button" aria-pressed={source === 'chapter'} onClick={() => onSourceChange('chapter')}>
+              Chapitre
+            </button>
+            <button type="button" aria-pressed={source === 'results'} onClick={() => onSourceChange('results')}>
+              Résultats
+              <span className="rg-count">{resultCount}</span>
+            </button>
+          </div>
+        ) : null}
+        <span className="rg-spacer" />
+        {source === 'chapter' && slides.length > 0 ? (
+          <span className="rg-hint rg-hint-optional">Maj+clic pour une plage</span>
+        ) : null}
+        <label className="rg-zoom" title="Nombre de colonnes">
+          <ZoomIn className="rg-icon-sm" aria-hidden="true" />
+          <span className="sr-only">Taille des diapositives</span>
+          <input
+            type="range"
+            min={GRID_COLUMNS.min}
+            max={GRID_COLUMNS.max}
+            value={GRID_COLUMNS.max + GRID_COLUMNS.min - columns}
+            aria-valuetext={`${columns} colonnes`}
+            onChange={(event) => onColumnsChange(GRID_COLUMNS.max + GRID_COLUMNS.min - Number(event.target.value))}
+          />
+        </label>
+      </header>
+      {slides.length === 0 ? (
+        <div className="rg-empty">{emptyState}</div>
+      ) : (
+        <ul ref={listRef} className="rg-slides vc-scroll" style={slideStyle}>
+          {slides.map((slide) => (
+            <SlideCard
+              key={`${slide.translationCode}-${slide.id}`}
+              slide={slide}
+              label={source === 'chapter' ? String(slide.verse) : `${slide.reference}${manyTranslations ? ` · ${slide.translationCode}` : ''}`}
+              isPreview={matches(slide, previewReference, previewTranslation)}
+              isProgram={matches(slide, programReference, programTranslation)}
+              queueIndex={queue.findIndex((item) => referenceCovers(item.reference, slide.reference))}
+              canSend={canSend}
+              onSelect={onSelect}
+              onQueue={onQueue}
+              onSend={onSend}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

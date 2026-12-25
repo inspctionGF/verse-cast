@@ -212,12 +212,12 @@ function buildMenuSections(options: ApplicationMenuOptions): MenuSectionDef[] {
   }
 
   const windowItems: MenuSectionDef['items'] = [
-    { id: 'window.focus-control', label: 'Panneau opérateur', accelerator: 'CmdOrCtrl+1' },
-    { id: 'window.focus-output', label: 'Sortie OBS', accelerator: 'CmdOrCtrl+2' },
+    { id: 'window.focus-control', label: 'Panneau opérateur', accelerator: 'CmdOrCtrl+Shift+1' },
+    { id: 'window.focus-output', label: 'Sortie OBS', accelerator: 'CmdOrCtrl+Shift+2' },
     {
       id: 'window.focus-pastor-monitor',
       label: 'Moniteur pasteur',
-      accelerator: 'CmdOrCtrl+3',
+      accelerator: 'CmdOrCtrl+Shift+3',
     },
     'separator',
     { id: 'window.minimize', label: 'Réduire' },

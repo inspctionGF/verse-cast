@@ -1,54 +1,44 @@
 import { useEffect, useState } from 'react'
-import type { SearchResult, VersePayload, VerseResult } from '@verse-cast/shared'
+import type { VersePayload } from '@verse-cast/shared'
 import { fetchVersePreview } from '../lib/api'
-import type { VerseSelectionOptions } from '../lib/verse-utils'
-import { resolveSelectionDisplay } from '../lib/verse-utils'
+
+export interface PendingVerseRequest {
+  reference: string
+  translation: string
+  dual: boolean
+  secondaryTranslation?: string
+}
 
 interface PendingPreview {
   verses: VersePayload[]
   layout: 'single' | 'dual'
 }
 
-export function usePendingVerse(
-  selectedVerse: SearchResult | VerseResult | null,
-  translation: string,
-  dualMode: boolean,
-  secondaryTranslation: string,
-  selectionOptions: VerseSelectionOptions | null = null,
-) {
+export function usePendingVerse(request: PendingVerseRequest | null) {
   const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const reference = request?.reference
+  const translation = request?.translation ?? ''
+  const dual = request?.dual ?? false
+  const secondaryTranslation = request?.secondaryTranslation
+
   useEffect(() => {
-    if (!selectedVerse) {
+    setError(null)
+    if (!reference) {
       setPendingPreview(null)
       setLoading(false)
-      setError(null)
       return
     }
 
-    const { translationCode, dual, secondaryTranslation: secondary } = resolveSelectionDisplay(
-      selectedVerse,
-      translation,
-      dualMode,
-      secondaryTranslation,
-      selectionOptions,
-    )
-
     let cancelled = false
     setLoading(true)
-    setError(null)
-
-    fetchVersePreview(selectedVerse.reference, translationCode, {
-      dual,
-      secondaryTranslation: secondary,
-    })
+    fetchVersePreview(reference, translation, { dual, secondaryTranslation })
       .then((data) => {
-        if (cancelled) return
-        setPendingPreview(data)
+        if (!cancelled) setPendingPreview(data)
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (cancelled) return
         setPendingPreview(null)
         setError(err instanceof Error ? err.message : 'Impossible de charger le verset.')
@@ -60,7 +50,7 @@ export function usePendingVerse(
     return () => {
       cancelled = true
     }
-  }, [selectedVerse, translation, dualMode, secondaryTranslation, selectionOptions])
+  }, [reference, translation, dual, secondaryTranslation])
 
   return { pendingPreview, loading, error }
 }

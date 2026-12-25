@@ -144,6 +144,8 @@ export const themeConfigSchema = z.object({
   verseContainer: verseContainerSchema.optional(),
 })
 
+export const transitionSchema = z.enum(['cut', 'fade'])
+
 export const stageIdsBody = z.object({
   stageIds: z.array(z.string().min(1)).optional(),
 })

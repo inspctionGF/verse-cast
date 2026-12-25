@@ -2,7 +2,7 @@ import type { ProgramState, StageDisplayState, WsMessage } from '@verse-cast/sha
 import type { ProgramManager } from '../display/program-manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
-import { getStageRegistry, resolveTargetStageIds } from '../settings/stages.js'
+import { getStageRegistry } from '../settings/stages.js'
 
 export function broadcastStageRegistry(wsHub: WsHub): void {
   wsHub.broadcastStageRegistry(getStageRegistry())
@@ -19,12 +19,10 @@ export function broadcastLiveStages(
   stageIds?: string[],
 ): StageDisplayState[] {
   const program = programManager.getProgram()
-  const liveTargets = resolveTargetStageIds(stageIds)
-  const subscribed = wsHub.getSubscribedOutputStageIds()
-  const targets = [...new Set([...liveTargets, ...subscribed])]
-  const states = targets.map((targetStageId) =>
-    stageManager.composeStageState(targetStageId, program),
-  )
+  const states =
+    stageIds && stageIds.length > 0
+      ? stageManager.composeAll(program, stageIds)
+      : stageManager.composeEvery(program)
   wsHub.broadcastStageStates(states, messageType)
   return states
 }
@@ -40,7 +38,7 @@ export function getRuntimeStageResponse(
   const program = programManager.getProgram()
   return {
     registry: stageManager.getRegistry(),
-    states: stageManager.composeLive(program),
+    states: stageManager.composeEvery(program),
     program,
   }
 }

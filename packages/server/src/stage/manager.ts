@@ -56,7 +56,8 @@ export class StageManager {
       }
     }
 
-    if (program.mode === 'empty' || override === 'empty') {
+    const live = Boolean(stage?.enabled) && getLiveStageIds().includes(stageId)
+    if (!live || program.mode === 'empty' || override === 'empty') {
       return {
         stageId,
         mode: 'empty',
@@ -100,6 +101,7 @@ export class StageManager {
       layout: resolved.layout,
       verses: resolved.verses,
       theme,
+      transition: program.transition,
     }
   }
 
@@ -108,8 +110,12 @@ export class StageManager {
     return targets.map((stageId) => this.composeStageState(stageId, program))
   }
 
-  composeLive(program: ProgramState): StageDisplayState[] {
-    return this.composeAll(program, getLiveStageIds())
+  /** État de chaque sortie déclarée ; une sortie désactivée est composée vide. */
+  composeEvery(program: ProgramState): StageDisplayState[] {
+    return this.composeAll(
+      program,
+      getStageRegistry().stages.map((stage) => stage.id),
+    )
   }
 
   composePreview(program: ProgramState): StageDisplayState {
