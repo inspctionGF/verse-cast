@@ -1,0 +1,91 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { contentKindOf, findTextFit, resolveContentTheme, type ContentKind, type DisplayState } from '@verse-cast/shared'
+
+interface Scene {
+  id: number
+  kind: ContentKind
+  /** Scène quittée, figée le temps du fondu. */
+  outgoing: { kind: ContentKind; state: DisplayState } | null
+}
+
+/**
+ * Copie identique dans apps/control et apps/renderer.
+ * Versets et chants ont chacun leur scène : passer de l'un à l'autre fond deux images complètes,
+ * fond compris, au lieu de changer brusquement le style du texte encore visible.
+ */
+export function useContentScenes(state: DisplayState): Scene & { durationMs: number } {
+  const hidden = state.mode !== 'verse'
+  const kind = hidden ? null : contentKindOf(state.verses)
+  const [stored, setStored] = useState<Scene>(() => ({ id: 0, kind: kind ?? 'verse', outgoing: null }))
+  const previousRef = useRef(state)
+
+  let scene = stored
+  const durationMs = Math.max(0, resolveContentTheme(state.theme, kind ?? stored.kind).transitionMs ?? 0)
+  if (kind && kind !== stored.kind) {
+    const previous = previousRef.current
+    const fades = state.transition !== 'cut' && durationMs > 0 && previous.mode === 'verse' && previous.verses.length > 0
+    scene = {
+      id: stored.id + 1,
+      kind,
+      outgoing: fades ? { kind: stored.kind, state: { ...previous, timer: undefined } } : null,
+    }
+    setStored(scene)
+  } else if (hidden && stored.outgoing) {
+    // L'écran noir n'attend jamais la fin d'un fondu.
+    scene = { ...stored, outgoing: null }
+    setStored(scene)
+  }
+
+  useEffect(() => {
+    previousRef.current = state
+  })
+
+  const fading = scene.outgoing !== null
+  useEffect(() => {
+    if (!fading) return
+    const timer = window.setTimeout(() => setStored((current) => ({ ...current, outgoing: null })), durationMs)
+    return () => window.clearTimeout(timer)
+  }, [scene.id, fading, durationMs])
+
+  return { ...scene, durationMs }
+}
+
+/** Fondu d'une scène entière : `in` apparaît, `out` disparaît, `none` reste. */
+export function useSceneFade(direction: 'in' | 'out' | 'none', durationMs: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (direction === 'none') return
+    const frames = direction === 'in' ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }]
+    const animation = ref.current?.animate(frames, { duration: durationMs, easing: 'ease', fill: 'forwards' })
+    return () => animation?.cancel()
+  }, [direction, durationMs])
+  return ref
+}
+
+/** Réduit le texte du bloc jusqu'à ce que ses éléments tiennent dans sa hauteur. */
+export function useTextFit(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const fit = () => {
+      const first = box.firstElementChild as HTMLElement | null
+      const last = box.lastElementChild as HTMLElement | null
+      if (!first || !last) return
+      const apply = (value: number) => box.style.setProperty('--vc-fit', String(value))
+      apply(
+        enabled
+          ? findTextFit((value) => {
+              apply(value)
+              return last.offsetTop + last.offsetHeight - first.offsetTop > box.clientHeight
+            })
+          : 1,
+      )
+    }
+    fit()
+    // Une police web peut arriver après le premier affichage et changer la hauteur.
+    document.fonts?.addEventListener('loadingdone', fit)
+    return () => document.fonts?.removeEventListener('loadingdone', fit)
+  })
+  return ref
+}

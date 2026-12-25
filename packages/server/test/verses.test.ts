@@ -37,6 +37,16 @@ test('la double langue affiche les deux traductions', async () => {
   assert.deepEqual(state.verses.map((verse: { text: string }) => verse.text), ['Verset 16 Verset 17', 'Vèsè 16 Vèsè 17'])
 })
 
+test('un long passage devient un seul paragraphe numéroté', async () => {
+  await server.call('POST', '/api/display', { ref: 'Jean 3:16-19', translation: 'LSG' })
+  assert.equal((await live()).verses.length, 4)
+  await server.call('POST', '/api/display', { ref: 'Jean 3:16-20', translation: 'LSG' })
+  const { verses } = await live()
+  assert.equal(verses.length, 1)
+  assert.equal(verses[0].reference, 'Jean 3:16-20')
+  assert.match(verses[0].text, /^16 Verset 16 17 Verset 17 /)
+})
+
 test("une référence introuvable ne change pas l'antenne", async () => {
   await server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: 'LSG' })
   assert.equal((await server.call('POST', '/api/display', { ref: 'Jean 4:1', translation: 'LSG' })).status, 404)

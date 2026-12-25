@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict'
+import { after, before, beforeEach, test } from 'node:test'
+import {
+  createEmptyContentPane,
+  DEFAULT_THEME,
+  findTextFit,
+  formatSongCredits,
+  resolveContentTheme,
+  resolvePaneRenderItems,
+  songCreditsLine,
+  withContentTheme,
+  type SongCreditsStyle,
+  type ThemeConfig,
+} from '@verse-cast/shared'
+import { startTestServer } from './harness.js'
+
+test('les chants suivent les versets tant qu’on ne les modifie pas', () => {
+  const edited = withContentTheme(DEFAULT_THEME, 'verse', { ...DEFAULT_THEME, fontSize: 40 })
+  assert.equal(resolveContentTheme(edited, 'song').fontSize, 40)
+})
+
+test('modifier un style ne touche jamais l’autre', () => {
+  const song = { ...resolveContentTheme(DEFAULT_THEME, 'song'), fontSize: 90, backgroundColor: '#123456' }
+  const split = withContentTheme(DEFAULT_THEME, 'song', song)
+  assert.equal(resolveContentTheme(split, 'verse').fontSize, DEFAULT_THEME.fontSize)
+  const both = withContentTheme(split, 'verse', { ...resolveContentTheme(split, 'verse'), fontSize: 30 })
+  assert.equal(resolveContentTheme(both, 'song').fontSize, 90)
+  assert.equal(resolveContentTheme(both, 'song').backgroundColor, '#123456')
+  assert.equal(resolveContentTheme(both, 'verse').fontSize, 30)
+  // Un réglage absent du style des chants ne vient pas des versets.
+  const boxed = withContentTheme(both, 'verse', { ...DEFAULT_THEME, referenceBox: { enabled: true } })
+  assert.equal(resolveContentTheme(boxed, 'song').referenceBox, undefined)
+})
+
+test('la transparence de la sortie vaut pour les deux styles', () => {
+  const split = withContentTheme(DEFAULT_THEME, 'song', resolveContentTheme(DEFAULT_THEME, 'song'))
+  assert.equal(resolveContentTheme({ ...split, outputTransparent: true }, 'song').outputTransparent, true)
+})
+
+test('les crédits s’affichent sur les diapositives choisies', () => {
+  const text = formatSongCredits({ title: 'Grâce', author: 'John Newton', copyright: 'Domaine public', ccli: '22025' })
+  assert.equal(text, 'Grâce — John Newton · Domaine public · CCLI n° 22025')
+  const line = (show: SongCreditsStyle['show'], first: boolean, last: boolean) =>
+    songCreditsLine(
+      {
+        verses: [
+          {
+            reference: '',
+            text: '',
+            translationCode: '',
+            bookId: 0,
+            chapter: 0,
+            verse: 1,
+            song: { id: 'a', slide: 0, label: '', credits: { text, first, last } },
+          },
+        ],
+      },
+      { ...DEFAULT_THEME, songCredits: { show, align: 'center', size: 20, license: '777' } },
+    )
+  assert.equal(line('first', true, false), `${text} · Licence CCLI n° 777`)
+  assert.equal(line('first', false, true), null)
+  assert.ok(line('last', false, true))
+  assert.equal(line('both', false, false), null)
+  assert.ok(line('both', false, true))
+  assert.ok(line('always', false, false))
+  assert.equal(line('off', true, true), null)
+})
+
+test('le texte ne rétrécit que s’il dépasse', () => {
+  assert.equal(findTextFit(() => false), 1)
+  const fit = findTextFit((value) => value > 0.6)
+  assert.ok(fit <= 0.6 && fit >= 0.58)
+})
+
+test('un élément sans cadre respecte la place et la taille choisies', () => {
+  const context = { verses: [], layout: 'single' as const, isDual: false, compact: false }
+  const theme = { ...DEFAULT_THEME, watermarkUrl: '/uploads/logo.png' }
+  const layout = { top: 5, left: 4, width: 12, height: 14 }
+  const logo = resolvePaneRenderItems({ ...createEmptyContentPane('watermark', 0), layout }, theme, context)[0]!
+  assert.deepEqual([logo.style.left, logo.style.width, logo.style.height], ['4%', '12%', '14%'])
+  const text = { ...createEmptyContentPane('static-text', 0), layout }
+  const plain = resolvePaneRenderItems({ ...text, box: undefined }, theme, context)[0]!
+  assert.deepEqual([plain.style.left, plain.style.maxWidth, plain.style.width], ['4%', '12%', 'fit-content'])
+})
+
+let server: Awaited<ReturnType<typeof startTestServer>>
+before(async () => {
+  server = await startTestServer()
+})
+after(() => server.close())
+beforeEach(() => server.call('DELETE', '/api/stages/main/theme/draft'))
+
+const liveTheme = async () => (await server.call('GET', '/api/monitor/state?stage=main')).body.state.theme as ThemeConfig
+const draft = (theme: ThemeConfig, themeId: string) =>
+  server.call('POST', '/api/stages/main/theme/preview', { theme, themeId })
+const separate = withContentTheme(DEFAULT_THEME, 'song', { ...DEFAULT_THEME, fontSize: 88 })
+
+test('un thème enregistré garde le style des chants et remplace l’ancien fond de la sortie', async () => {
+  const themeOverrides = { backgroundColor: '#ff0000' }
+  assert.equal((await server.call('PATCH', '/api/stages/main', { themeOverrides })).status, 200)
+  assert.equal((await liveTheme()).backgroundColor, '#ff0000')
+  const { preset } = (await server.call('POST', '/api/themes', { name: 'Culte', theme: separate })).body
+  assert.equal((await server.call('POST', '/api/stages/main/theme', { themeId: preset.id })).status, 200)
+  const theme = await liveTheme()
+  assert.equal(resolveContentTheme(theme, 'song').fontSize, 88)
+  assert.equal(theme.backgroundColor, DEFAULT_THEME.backgroundColor)
+
+  // Le fond propre à la sortie revient avec son thème.
+  await server.call('PATCH', '/api/stages/main', { themeId: 'default' })
+  assert.equal((await liveTheme()).backgroundColor, '#ff0000')
+  await server.call('PATCH', '/api/stages/main', { themeId: preset.id })
+  assert.equal((await liveTheme()).backgroundColor, DEFAULT_THEME.backgroundColor)
+
+  // Rattacher les chants aux versets doit effacer le style enregistré, pas le laisser revenir.
+  await draft({ ...theme, song: null }, preset.id)
+  assert.equal(resolveContentTheme(await liveTheme(), 'song').fontSize, DEFAULT_THEME.fontSize)
+  await server.call('DELETE', '/api/stages/main/theme/draft')
+  assert.equal(resolveContentTheme(await liveTheme(), 'song').fontSize, 88)
+
+  assert.equal((await server.call('DELETE', `/api/themes/${preset.id}`)).status, 200)
+  assert.equal((await liveTheme()).song, null)
+  assert.equal((await server.call('DELETE', '/api/themes/default')).status, 404)
+})
+
+test('un réglage non diffusé reste dans Design jusqu’à l’enregistrement', async () => {
+  const { themeId, theme } = (await server.call('GET', '/api/stages/main/theme')).body
+  const send = (live: boolean) =>
+    server.call('POST', '/api/stages/main/theme/preview', { theme: { ...theme, fontSize: 33 }, themeId, live })
+  await send(false)
+  assert.equal((await liveTheme()).fontSize, theme.fontSize)
+  assert.equal((await server.call('GET', '/api/stages/main/theme')).body.theme.fontSize, 33)
+  await send(true)
+  assert.equal((await liveTheme()).fontSize, 33)
+  await send(false)
+  assert.equal((await liveTheme()).fontSize, theme.fontSize)
+})
+
+test('renommer un thème comme un autre est refusé sans rien effacer', async () => {
+  const a = (await server.call('POST', '/api/themes', { name: 'A', theme: DEFAULT_THEME })).body.preset
+  await server.call('POST', '/api/themes', { name: 'B', theme: DEFAULT_THEME })
+  assert.equal((await server.call('PUT', `/api/themes/${a.id}`, { name: 'b', theme: DEFAULT_THEME })).status, 409)
+  const names = (await server.call('GET', '/api/themes')).body.presets.map((item: { name: string }) => item.name)
+  assert.ok(names.includes('A') && names.includes('B'))
+})

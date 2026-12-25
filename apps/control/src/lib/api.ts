@@ -18,6 +18,7 @@ import type {
   StageConfig,
   StageDisplayState,
   StageRegistry,
+  StageThemeDraft,
   StagesRuntimeResponse,
   ProgramState,
   ThemeConfig,
@@ -108,31 +109,6 @@ export function setActiveTheme(themeId: string): Promise<{ ok: boolean; state: D
   })
 }
 
-export function previewTheme(
-  theme: ThemeConfig,
-  themeId?: string,
-  stageId?: string,
-): Promise<{ ok: boolean; state: DisplayState; draft: ThemeDraft }> {
-  const normalized = normalizeThemeConfig(theme)
-  return requestJson('/api/themes/preview', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ theme: normalized, themeId, stageId }),
-  })
-}
-
-export function persistThemeDraft(
-  theme: ThemeConfig,
-  themeId?: string,
-): Promise<{ ok: boolean; draft: ThemeDraft }> {
-  const normalized = normalizeThemeConfig(theme)
-  return requestJson('/api/themes/draft', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ theme: normalized, themeId }),
-  })
-}
-
 export function fetchStageTheme(
   stageId: string,
   themeId?: string,
@@ -140,23 +116,10 @@ export function fetchStageTheme(
   stageId: string
   themeId: string
   theme: ThemeConfig
-  draft: ThemeDraft | null
+  draft: StageThemeDraft | null
 }> {
   const params = themeId ? `?themeId=${encodeURIComponent(themeId)}` : ''
   return requestJson(`/api/stages/${stageId}/theme${params}`)
-}
-
-export function persistStageThemeDraft(
-  stageId: string,
-  theme: ThemeConfig,
-  themeId?: string,
-): Promise<{ ok: boolean; draft: ThemeDraft }> {
-  const normalized = normalizeThemeConfig(theme)
-  return requestJson(`/api/stages/${stageId}/theme/draft`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ theme: normalized, themeId }),
-  })
 }
 
 export function updateCustomTheme(
@@ -326,30 +289,34 @@ export function setLiveStageIds(stageIds: string[]): Promise<{ ok: boolean; regi
 export function previewStageTheme(
   stageId: string,
   theme: ThemeConfig,
-  themeId?: string,
-): Promise<{ ok: boolean; state?: DisplayState; draft: ThemeDraft }> {
+  themeId: string,
+  live: boolean,
+): Promise<{ ok: boolean }> {
   const normalized = normalizeThemeConfig(theme)
   return requestJson(`/api/stages/${stageId}/theme/preview`, {
     method: 'POST',
+    // Le dernier réglage part même si l'on quitte la page.
+    keepalive: true,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ theme: normalized, themeId }),
+    body: JSON.stringify({ theme: normalized, themeId, live }),
   })
 }
 
-export function setStageTheme(
-  stageId: string,
-  themeId: string,
-  theme?: ThemeConfig,
-): Promise<{ ok: boolean; stage: StageConfig }> {
-  const body: { themeId: string; theme?: ThemeConfig } = { themeId }
-  if (theme) {
-    body.theme = normalizeThemeConfig(theme)
-  }
+export function setStageTheme(stageId: string, themeId: string): Promise<{ ok: boolean; stage: StageConfig }> {
   return requestJson(`/api/stages/${stageId}/theme`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ themeId }),
   })
+}
+
+/** Abandonne les réglages non enregistrés de la sortie. */
+export function discardStageTheme(stageId: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/stages/${stageId}/theme/draft`, { method: 'DELETE' })
+}
+
+export function deleteTheme(themeId: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/themes/${themeId}`, { method: 'DELETE' })
 }
 
 export function setBlackMode(stageIds?: string[]): Promise<{ ok: boolean; state: DisplayState }> {

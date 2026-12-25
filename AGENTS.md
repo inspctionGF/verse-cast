@@ -7,7 +7,8 @@
 - `packages/shared` est consommé depuis `dist` : le recompiler après toute modification.
 - `npm run dev` libère les ports 3847 à 3849 en arrêtant les processus qui les occupent.
 - Pour tester sans toucher aux données réelles, lancer le serveur avec `PORT`, `SETTINGS_PATH`, `AGENDAS_PATH`, `SONGS_DB_PATH`, `TIMER_PATH`, `CONTROL_DIST` et `RENDERER_DIST` pointant vers un dossier temporaire.
-- `VerseOverlay.tsx`, `TimerOverlay.tsx` et `useVerseCrossfade.ts` existent en double (`apps/control` et `apps/renderer`) : modifier les deux.
+- `VerseOverlay.tsx`, `TimerOverlay.tsx`, `overlay-scenes.ts` et `useVerseCrossfade.ts` existent en double (`apps/control` et `apps/renderer`) : modifier les deux.
 - better-sqlite3 (v13 et plus) embarque un binaire commun à Node et Electron : aucune recompilation. Le paquet bureau ne garde que ceux du système courant (`scripts/prepare-desktop-pack.mjs`).
 - Chants : bibliothèque dans `songs.sqlite`, à côté de `settings.json`. Éditeur : `song-draft.ts` (modèle), `song-tidy.ts` (collage, RTF, LRC), `SongEditor.tsx`.
 - Licence MIT/Apache-2.0 : ne copier aucun code de LyricDisplay (GPL-3.0) et ne jamais fusionner la branche `gpl/lyricdisplay-editor`, qui en contient. La GPL est incompatible avec la bibliothèque NDI embarquée.
+- Thèmes : `ThemeConfig` décrit les versets, `theme.song` le style complet des chants (`null` = ils suivent les versets). Toujours passer par `resolveContentTheme` et `withContentTheme`. Pour effacer un champ dans un brouillon, envoyer `null` ou `[]` : `undefined` disparaît du JSON et l'ancienne valeur revient.

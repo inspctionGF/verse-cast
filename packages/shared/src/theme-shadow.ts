@@ -72,8 +72,18 @@ export function getTextShadowParams(theme: ThemeConfig): TextShadowParams {
   return parseTextShadow(theme.textShadow)
 }
 
+/** Contour dessiné par des ombres nettes : rendu identique dans OBS, NDI et les navigateurs. */
+function buildTextOutline(width: number, color: string): string[] {
+  if (width <= 0) return []
+  const steps = Math.max(8, Math.ceil(width * 4))
+  return Array.from({ length: steps }, (_, index) => {
+    const angle = (index / steps) * Math.PI * 2
+    return `${(Math.cos(angle) * width).toFixed(2)}px ${(Math.sin(angle) * width).toFixed(2)}px 0 ${color}`
+  })
+}
+
 export function resolveTextShadow(theme: ThemeConfig): string {
-  return buildTextShadow(getTextShadowParams(theme))
+  return [...buildTextOutline(theme.outlineWidth ?? 0, theme.outlineColor ?? '#000000'), buildTextShadow(getTextShadowParams(theme))].join(', ')
 }
 
 export function applyTextShadowParams(

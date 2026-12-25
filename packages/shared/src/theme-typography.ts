@@ -44,3 +44,40 @@ export function resolveVerseTypography(
       fontSize * (compact ? PLACEHOLDER_BODY_RATIO_COMPACT : PLACEHOLDER_BODY_RATIO),
   }
 }
+
+/** Taille réduite par `--vc-fit` quand le texte dépasse (voir `fitTextToBox`). */
+export function fittedSize(size: number): string {
+  return `calc(${size}px * var(--vc-fit, 1))`
+}
+
+export interface VerseBodyTextStyle {
+  fontSize: string
+  fontStyle?: 'italic'
+  textTransform?: 'uppercase'
+  color?: string
+}
+
+/** Style du texte principal (`index` 0) ou de la deuxième langue (`index` 1). */
+export function resolveBodyTextStyle(theme: ThemeConfig, size: number, index = 0): VerseBodyTextStyle {
+  return {
+    fontSize: fittedSize(index === 1 ? size * (theme.secondaryScale ?? 1) : size),
+    ...(theme.italic ? { fontStyle: 'italic' as const } : {}),
+    ...(theme.uppercase ? { textTransform: 'uppercase' as const } : {}),
+    ...(index === 1 && theme.secondaryColor ? { color: theme.secondaryColor } : {}),
+  }
+}
+
+const MIN_FIT = 0.2
+
+/** Le plus grand facteur, entre 0,2 et 1, pour lequel `overflows` est faux. */
+export function findTextFit(overflows: (fit: number) => boolean): number {
+  if (!overflows(1)) return 1
+  let low = MIN_FIT
+  let high = 1
+  for (let step = 0; step < 7; step += 1) {
+    const middle = (low + high) / 2
+    if (overflows(middle)) high = middle
+    else low = middle
+  }
+  return Math.floor(low * 100) / 100
+}

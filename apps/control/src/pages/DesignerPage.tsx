@@ -1,130 +1,144 @@
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { ThemeConfig, ThemeDraft, ThemePreset } from '@verse-cast/shared'
+import { fetchStageTheme, fetchThemes, setStageTheme, toggleBlackMode } from '../lib/api'
+import type { ContentKind, ThemeConfig, ThemePreset } from '@verse-cast/shared'
+import { DesignWorkspace } from '../components/design/DesignWorkspace'
+import { sampleState } from '../components/design/samples'
 import { DesktopTitleBar } from '../components/DesktopTitleBar'
-import { DesignerPreviewPanel } from '../components/DesignerPreviewPanel'
+import { PreviewStage } from '../components/PreviewStage'
 import { TransportBar } from '../components/regie/TransportBar'
-import { ThemeEditorPanel } from '../components/ThemeEditorPanel'
-import { useDesignerPreview } from '../hooks/useDesignerPreview'
+import { Toast } from '../components/Toast'
 import { useDisplayState } from '../hooks/useDisplayState'
 import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
-import { useStageActions } from '../hooks/useStages'
-import { DesignerThemeProvider } from '../contexts/DesignerThemeContext'
-import { fetchThemes, toggleBlackMode } from '../lib/api'
+
+interface LoadedTheme {
+  key: string
+  theme: ThemeConfig
+  hasDraft: boolean
+  live: boolean
+}
+
+type ToastState = { message: string; tone: 'success' | 'error' | 'info' }
 
 export function DesignerPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const integratedTitleBar = useIntegratedTitleBar()
-  const {
-    state,
-    connected,
-    registry,
-    stageStates,
-    previewStageId,
-    refreshStages,
-  } = useDisplayState('control')
+  const { state, connected, registry, previewStageId, refreshStages } = useDisplayState('control')
   const stages = registry?.stages ?? []
-  const { setPreview } = useStageActions(refreshStages)
+  const stage = stages.find((item) => item.id === searchParams.get('stage')) ?? stages.find((item) => item.id === previewStageId) ?? stages[0]
 
-  const [themePresets, setThemePresets] = useState<ThemePreset[]>([])
-  const [activeThemeId, setActiveThemeId] = useState('default')
-  const [themeDraft, setThemeDraft] = useState<ThemeDraft | null>(null)
-  const [editorTheme, setEditorTheme] = useState<ThemeConfig | null>(null)
-  const [transitionPreviewAlternate, setTransitionPreviewAlternate] = useState(false)
+  const [presets, setPresets] = useState<ThemePreset[]>([])
+  const [loaded, setLoaded] = useState<LoadedTheme | null>(null)
+  const [kind, setKind] = useState<ContentKind>('verse')
+  const [toast, setToast] = useState<ToastState | null>(null)
+  const toastTimerRef = useRef<number>(undefined)
+  const versionRef = useRef(0)
 
-  const stageParam = searchParams.get('stage')
+  const notify = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
+    window.clearTimeout(toastTimerRef.current)
+    setToast({ message, tone })
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500)
+  }, [])
 
-  useEffect(() => {
-    fetchThemes()
-      .then((data) => {
-        setThemePresets(data.presets)
-        setActiveThemeId(data.activeThemeId)
-        setThemeDraft(data.themeDraft ?? null)
-      })
-      .catch(console.error)
+  const stageId = stage?.id
+  const themeId = stage?.themeId
+
+  const load = useCallback(async (targetStage: string, targetTheme: string) => {
+    const version = (versionRef.current += 1)
+    const [{ presets: nextPresets }, { theme, draft }] = await Promise.all([fetchThemes(), fetchStageTheme(targetStage, targetTheme)])
+    if (version !== versionRef.current) return
+    setPresets(nextPresets)
+    setLoaded({ key: `${targetStage}:${targetTheme}:${version}`, theme, hasDraft: draft !== null, live: draft !== null && draft.live !== false })
   }, [])
 
   useEffect(() => {
-    if (!stageParam) return
-    if (previewStageId === stageParam) return
-    if (!stages.some((stage) => stage.id === stageParam)) return
-    void setPreview(stageParam)
-  }, [stageParam, previewStageId, stages, setPreview])
+    if (!stageId || !themeId) return
+    load(stageId, themeId).catch(() => notify('Thème indisponible.', 'error'))
+  }, [stageId, themeId, load, notify])
 
-  const preview = useDesignerPreview({
-    state,
-    stageStates,
-    stages,
-    previewStageId,
-    editorTheme,
-    transitionPreviewAlternate,
-  })
+  /** Après un enregistrement, le thème de la sortie peut avoir changé d'identifiant. */
+  const reload = useCallback(async () => {
+    const runtime = await refreshStages()
+    const current = runtime.registry.stages.find((item) => item.id === stageId)
+    if (current) await load(current.id, current.themeId)
+  }, [refreshStages, stageId, load])
 
-  async function reloadThemes() {
-    const data = await fetchThemes()
-    setThemePresets(data.presets)
-    setActiveThemeId(data.activeThemeId)
-    setThemeDraft(data.themeDraft ?? null)
-  }
-
-  function handleSelectStage(stageId: string) {
-    if (previewStageId !== stageId) {
-      void setPreview(stageId)
+  async function pickTheme(preset: ThemePreset) {
+    if (!stage || preset.id === stage.themeId) return
+    if (loaded?.hasDraft || (await fetchStageTheme(stage.id).catch(() => null))?.draft) {
+      if (!window.confirm('Des modifications ne sont pas enregistrées. Changer de thème et les perdre ?')) return
     }
-    const params = new URLSearchParams(searchParams)
-    params.set('stage', stageId)
-    setSearchParams(params, { replace: true })
+    try {
+      await setStageTheme(stage.id, preset.id)
+      await refreshStages()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Changement de thème impossible.', 'error')
+    }
   }
-
-  function handleToggleBlack() {
-    toggleBlackMode().catch(console.error)
-  }
-
-  const stageLabel = preview.activePreviewStage?.name ?? 'principale'
 
   return (
-    <div className={`vc-designer-page${integratedTitleBar ? ' vc-designer-page-with-titlebar' : ''}`}>
-      <div className="vc-designer-page-ambient" aria-hidden="true" />
-      <div className="vc-designer-page-grain" aria-hidden="true" />
-
+    <div className={`rg-app${integratedTitleBar ? ' rg-app-with-titlebar' : ''}`}>
       {integratedTitleBar ? <DesktopTitleBar /> : null}
 
-      <TransportBar space="design" black={state.mode === 'black'} onToggleBlack={handleToggleBlack}>
-        <h1 className="rg-design-title">
-          Thème de la sortie <strong>{stageLabel}</strong>
-        </h1>
+      <TransportBar space="design" black={state.mode === 'black'} onToggleBlack={() => void toggleBlackMode().catch(() => notify('Écran noir indisponible.', 'error'))}>
+        <span className="rg-label">Sortie</span>
+        <div className="rg-segment" role="group" aria-label="Sortie à mettre en forme">
+          {stages.map((item) => (
+            <button key={item.id} type="button" aria-pressed={item.id === stageId} onClick={() => setSearchParams({ stage: item.id }, { replace: true })}>
+              {item.name}
+            </button>
+          ))}
+        </div>
       </TransportBar>
 
-      <main className="vc-designer-page-body">
-        <DesignerThemeProvider previewTheme={editorTheme} setPreviewTheme={setEditorTheme}>
-          <DesignerPreviewPanel
-            previewState={preview.previewState}
-            forceTransparent={preview.forceTransparent}
-            connected={connected}
-            stages={stages}
-            activePreviewStageId={preview.activePreviewStageId}
-            modeLabel={preview.modeLabel}
-            isLive={preview.isLive}
-            onSelectStage={handleSelectStage}
-          />
+      <main className="rg-design">
+        <h1 className="sr-only">Design des thèmes</h1>
+        <aside className="rg-panel rg-design-gallery" aria-label="Thèmes">
+          <header className="rg-panel-head">
+            <h2 className="rg-label">Thèmes</h2>
+            <span className="rg-count">{presets.length}</span>
+          </header>
+          <ul className="vc-scroll">
+            {presets.map((preset) => (
+              <li key={preset.id}>
+                <button type="button" aria-pressed={preset.id === themeId} disabled={!connected} onClick={() => void pickTheme(preset)}>
+                  <ThemeThumbnail theme={preset.theme} kind={kind} />
+                  <span className="rg-row-title">{preset.name}</span>
+                  {preset.theme.song ? <span className="rg-hint">chants à part</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
 
-          <ThemeEditorPanel
-            presets={themePresets}
-            activeThemeId={activeThemeId}
-            themeDraft={themeDraft}
-            previewStageId={preview.activePreviewStageId}
-            previewStageName={preview.activePreviewStage?.name}
-            previewStageThemeId={preview.activePreviewStage?.themeId}
-            previewStageRuntimeTheme={preview.tabStageState?.theme ?? null}
-            onSaved={async () => {
-              await reloadThemes()
-              await refreshStages()
-            }}
-            onDraftChange={setEditorTheme}
-            onPreviewTransition={() => setTransitionPreviewAlternate((value) => !value)}
+        {stage && loaded?.key.startsWith(`${stage.id}:${stage.themeId}:`) ? (
+          <DesignWorkspace
+            key={loaded.key}
+            stage={stage}
+            presets={presets}
+            initialTheme={loaded.theme}
+            hasDraft={loaded.hasDraft}
+            initialLive={loaded.live}
+            kind={kind}
+            onKindChange={setKind}
+            onReload={reload}
+            notify={notify}
           />
-        </DesignerThemeProvider>
+        ) : (
+          <p className="rg-empty">{connected ? 'Chargement du thème…' : 'Connexion au serveur…'}</p>
+        )}
       </main>
+
+      {toast ? <Toast message={toast.message} tone={toast.tone} /> : null}
     </div>
   )
 }
+
+const ThemeThumbnail = memo(function ThemeThumbnail({ theme, kind }: { theme: ThemeConfig; kind: ContentKind }) {
+  const state = useMemo(() => sampleState(theme, kind, 'short'), [theme, kind])
+  return (
+    <span className="rg-tile-screen" aria-hidden="true">
+      <PreviewStage state={state} />
+    </span>
+  )
+})

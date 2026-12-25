@@ -1,4 +1,4 @@
-import type { ThemeConfig } from './types.js'
+import type { SongStyle, ThemeConfig } from './types.js'
 
 export interface ThemePreset {
   id: string
@@ -43,6 +43,47 @@ export const DEFAULT_THEME: ThemeConfig = {
   textShadowOpacity: 0.6,
   textShadowColor: '#000000',
   showTranslationBadge: true,
+  italic: false,
+  uppercase: false,
+  outlineWidth: 0,
+  outlineColor: '#000000',
+  secondaryColor: null,
+  secondaryScale: 1,
+  showReference: true,
+  autoFit: true,
+  song: null,
+}
+
+/** Style de chant d'un thème intégré : grand texte, sans titre, à partir du style des versets. */
+function songStyle(verse: ThemeConfig, patch: Partial<SongStyle>): SongStyle {
+  const { song: _song, outputTransparent: _transparent, ...style } = verse
+  return { ...style, showReference: false, fontWeight: 700, lineHeight: 1.25, ...patch }
+}
+
+const WORSHIP: ThemeConfig = {
+  ...DEFAULT_THEME,
+  backgroundColor: '#0b1b2b',
+  backgroundGradient: 'linear-gradient(160deg, #0b1b2b 0%, #143a4f 100%)',
+  referenceColor: '#8fd3e8',
+}
+
+const BANNER: ThemeConfig = {
+  ...DEFAULT_THEME,
+  versePlacement: 'lower-bar',
+  lowerThirdBar: true,
+  lowerThirdBarOpacity: 0.72,
+  fontSize: 42,
+  textAlign: 'left',
+  safePaddingY: 40,
+}
+
+const DAYLIGHT: ThemeConfig = {
+  ...DEFAULT_THEME,
+  backgroundColor: '#f4f1ea',
+  textColor: '#1b1d22',
+  referenceColor: '#8a3b1f',
+  textShadowOpacity: 0,
+  textShadow: '0px 0px 0px rgba(0, 0, 0, 0)',
 }
 
 export const BUILTIN_THEME_PRESETS: ThemePreset[] = [
@@ -103,6 +144,41 @@ export const BUILTIN_THEME_PRESETS: ThemePreset[] = [
       fontSize: 54,
       outputTransparent: false,
     },
+  },
+  {
+    id: 'louange',
+    name: 'Louange',
+    builtin: true,
+    theme: {
+      ...WORSHIP,
+      song: songStyle(WORSHIP, {
+        fontSize: 78,
+        secondaryScale: 0.75,
+        secondaryColor: '#a9dcec',
+        backgroundGradient: 'linear-gradient(200deg, #3a1c4a 0%, #0f1c33 70%)',
+      }),
+    },
+  },
+  {
+    id: 'bandeau',
+    name: 'Bandeau vidéo',
+    builtin: true,
+    theme: {
+      ...BANNER,
+      song: songStyle(BANNER, {
+        versePlacement: 'lower-third',
+        lowerThirdBar: false,
+        textAlign: 'center',
+        fontSize: 60,
+        outlineWidth: 3,
+      }),
+    },
+  },
+  {
+    id: 'lumiere',
+    name: 'Lumière',
+    builtin: true,
+    theme: { ...DAYLIGHT, song: songStyle(DAYLIGHT, { fontSize: 74, secondaryColor: '#8a3b1f', secondaryScale: 0.8 }) },
   },
 ]
 

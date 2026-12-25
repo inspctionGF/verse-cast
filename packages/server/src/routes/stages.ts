@@ -11,6 +11,7 @@ import {
   getPreviewStageId,
   getStageById,
   getStageTheme,
+  clearStageThemeDraft,
   getStageThemeDraft,
   reorderStages,
   saveStageThemeDraft,
@@ -75,12 +76,12 @@ const liveStageIdsBody = z.object({
 
 const stageThemeBody = z.object({
   themeId: z.string().min(1),
-  theme: themeConfigSchema.optional(),
 })
 
 const stageThemePreviewBody = z.object({
   theme: themeConfigSchema,
   themeId: z.string().min(1).optional(),
+  live: z.boolean().default(true),
 })
 
 const stageNdiBody = z.object({
@@ -226,19 +227,15 @@ export function registerStageRoutes(
     return {
       stageId: id,
       themeId: activeThemeId,
-      theme: getStageTheme(id, activeThemeId),
+      theme: getStageTheme(id, activeThemeId, { editing: true }),
       draft: getStageThemeDraft(id, activeThemeId),
     }
   })
 
   app.post('/api/stages/:id/theme', async (request, reply) => {
     const { id } = request.params as { id: string }
-    const { themeId, theme } = stageThemeBody.parse(request.body ?? {})
-    const stage = applyStageThemeSave(
-      id,
-      themeId,
-      theme ? normalizeThemeConfig(theme) : undefined,
-    )
+    const { themeId } = stageThemeBody.parse(request.body ?? {})
+    const stage = applyStageThemeSave(id, themeId)
     if (!stage) {
       return reply.status(404).send({ error: 'Sortie ou thème introuvable.' })
     }
@@ -247,31 +244,28 @@ export function registerStageRoutes(
     return { ok: true, stage, states }
   })
 
-  app.post('/api/stages/:id/theme/draft', async (request, reply) => {
-    const { id } = request.params as { id: string }
-    const stage = getStageById(id)
-    if (!stage) {
-      return reply.status(404).send({ error: 'Sortie introuvable.' })
-    }
-    const { theme, themeId } = stageThemePreviewBody.parse(request.body ?? {})
-    const activeId = themeId ?? stage.themeId
-    const normalized = normalizeThemeConfig(theme)
-    const draft = saveStageThemeDraft(id, activeId, normalized)
-    return { ok: true, draft }
-  })
-
   app.post('/api/stages/:id/theme/preview', async (request, reply) => {
     const { id } = request.params as { id: string }
     const stage = getStageById(id)
     if (!stage) {
       return reply.status(404).send({ error: 'Sortie introuvable.' })
     }
-    const { theme, themeId } = stageThemePreviewBody.parse(request.body ?? {})
+    const { theme, themeId, live } = stageThemePreviewBody.parse(request.body ?? {})
     const activeId = themeId ?? stage.themeId
     const normalized = normalizeThemeConfig(theme)
-    const draft = saveStageThemeDraft(id, activeId, normalized)
+    const draft = saveStageThemeDraft(id, activeId, normalized, live)
     const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme', [id])
     return { ok: true, draft, states, state: states[0] }
+  })
+
+  app.delete('/api/stages/:id/theme/draft', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    if (!getStageById(id)) {
+      return reply.status(404).send({ error: 'Sortie introuvable.' })
+    }
+    clearStageThemeDraft(id)
+    broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme', [id])
+    return { ok: true, theme: getStageTheme(id) }
   })
 
   app.get('/api/stages/:id/ndi', async (request, reply) => {

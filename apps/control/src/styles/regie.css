@@ -16,7 +16,6 @@ body {
   font-feature-settings: 'ss01', 'cv11';
 }
 
-.vc-designer-page,
 .vc-prefs-page,
 .vc-companion-shell {
   font-family: var(--rg-font-ui);
@@ -528,14 +527,12 @@ button:active:not(:disabled),
 
 /* Pages Préférences et Designer */
 .vc-prefs-page,
-.vc-designer-page,
 [data-theme='light'] .vc-prefs-page {
   background: var(--rg-void);
   color: var(--rg-ink);
 }
 
 .vc-prefs-page-ambient,
-.vc-designer-page-ambient,
 [data-theme='light'] .vc-prefs-page-ambient {
   display: none;
 }
@@ -543,11 +540,6 @@ button:active:not(:disabled),
 .vc-prefs-page-nav-shell,
 .vc-prefs-page-rail,
 .vc-prefs-page-main,
-.vc-designer-page-nav-shell,
-.vc-designer-page-panel,
-.vc-designer-page-preview,
-.vc-designer-canvas,
-.vc-designer-studio-shell,
 [data-theme='light'] .vc-prefs-page-nav-shell,
 [data-theme='light'] .vc-prefs-page-rail,
 [data-theme='light'] .vc-prefs-page-main {
@@ -571,9 +563,6 @@ button:active:not(:disabled),
 .vc-prefs-advanced-flow,
 .vc-prefs-page .vc-deck-settings-section,
 .vc-prefs-page .vc-deck-settings-switch-row,
-.vc-designer-preview-card,
-.vc-designer-feature-nav,
-.vc-designer-feature-workspace,
 [data-theme='light'] .vc-prefs-card,
 [data-theme='light'] .vc-prefs-general-hero,
 [data-theme='light'] .vc-prefs-general-status-card,
@@ -590,7 +579,6 @@ button:active:not(:disabled),
 }
 
 .vc-prefs-page-tab-active,
-.vc-designer-feature-btn-active,
 [data-theme='light'] .vc-prefs-page-tab-active {
   border-color: var(--rg-select-line);
   background: var(--rg-select-wash);
@@ -603,7 +591,6 @@ button:active:not(:disabled),
 .vc-prefs-ndi-hero-icon,
 .vc-prefs-page-nav-icon,
 .vc-prefs-advanced-hero-icon,
-.vc-designer-page-nav-icon,
 [data-theme='light'] .vc-prefs-general-mark,
 [data-theme='light'] .vc-prefs-setting-card-icon,
 [data-theme='light'] .vc-prefs-page-nav-icon {

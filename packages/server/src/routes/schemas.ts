@@ -84,7 +84,7 @@ const backgroundVariantSchema = z.object({
   customCss: z.string().optional(),
 })
 
-export const themeConfigSchema = z.object({
+const themeStyleSchema = z.object({
   fontFamily: z.string(),
   fontSize: z.number(),
   fontWeight: z.number(),
@@ -142,6 +142,26 @@ export const themeConfigSchema = z.object({
   referenceBox: verseContentBoxSchema.optional(),
   verseBodyBox: verseContentBoxSchema.optional(),
   verseContainer: verseContainerSchema.optional(),
+  italic: z.boolean().optional(),
+  uppercase: z.boolean().optional(),
+  outlineWidth: z.number().min(0).max(12).optional(),
+  outlineColor: z.string().optional(),
+  secondaryColor: z.string().nullable().optional(),
+  secondaryScale: z.number().min(0.4).max(1.5).optional(),
+  showReference: z.boolean().optional(),
+  autoFit: z.boolean().optional(),
+  songCredits: z
+    .object({
+      show: z.enum(['off', 'first', 'last', 'both', 'always']),
+      align: z.enum(['left', 'center', 'right']),
+      size: z.number().min(10).max(60),
+      license: z.string().max(40).optional(),
+    })
+    .optional(),
+})
+
+export const themeConfigSchema = themeStyleSchema.extend({
+  song: themeStyleSchema.omit({ outputTransparent: true }).nullable().optional(),
 })
 
 export const transitionSchema = z.enum(['cut', 'fade'])

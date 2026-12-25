@@ -38,7 +38,15 @@ export interface SongSlide {
 }
 
 /** Contenu figé au moment de l'envoi : modifier ou supprimer le chant ne touche pas l'antenne. */
+/** Crédits prêts à afficher, avec la place de la diapositive dans le chant. */
+export interface SongCredits {
+  text: string
+  first: boolean
+  last: boolean
+}
+
 export interface SongProgram {
+  credits?: SongCredits
   cue: SongCue
   title: string
   text: string

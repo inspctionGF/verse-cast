@@ -27,7 +27,7 @@ function createBible(path: string): void {
       db,
       code,
       books,
-      [16, 17, 18].map((verse) => ({
+      [16, 17, 18, 19, 20, 21].map((verse) => ({
         bookOrder: john.order,
         chapter: 3,
         verse,

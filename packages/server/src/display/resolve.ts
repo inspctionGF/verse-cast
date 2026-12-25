@@ -1,5 +1,5 @@
 import type { SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
-import { buildSongSlides, formatReference, getBookByOrder, parseReference, songCueReference } from '@verse-cast/shared'
+import { buildSongSlides, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference } from '@verse-cast/shared'
 import { getVersesByReference, toVersePayload } from '../db.js'
 import { getSong } from '../songs/store.js'
 
@@ -31,9 +31,15 @@ function labelRange(verses: VersePayload[], bookOrder: number): VersePayload[] {
   return [{ ...first, reference }, ...verses.slice(1)]
 }
 
+/** À partir de ce nombre, les versets forment un seul paragraphe numéroté pour tenir à l'écran. */
+const LONG_PASSAGE = 5
+
 function mergeRange(verses: VersePayload[]): VersePayload | null {
   const first = verses[0]
-  return first ? { ...first, text: verses.map((verse) => verse.text).join(' ') } : null
+  const numbered = verses.length >= LONG_PASSAGE
+  return first
+    ? { ...first, text: verses.map((verse) => (numbered ? `${verse.verse} ${verse.text.trim()}` : verse.text)).join(' ') }
+    : null
 }
 
 export function resolveDisplayVerses(
@@ -49,10 +55,9 @@ export function resolveDisplayVerses(
   if (primary.length === 0) return null
 
   if (!dual || !secondaryTranslation) {
-    return {
-      verses: labelRange(primary.map(toVersePayload), parsed.bookOrder),
-      layout: 'single',
-    }
+    const verses = labelRange(primary.map(toVersePayload), parsed.bookOrder)
+    const passage = verses.length >= LONG_PASSAGE ? mergeRange(verses) : null
+    return { verses: passage ? [passage] : verses, layout: 'single' }
   }
 
   const secondary = getVersesByReference(secondaryTranslation, parsed)
@@ -74,7 +79,7 @@ export function resolveSongVerses(song: SongProgram, label: string, dual: boolea
     bookId: 0,
     chapter: 0,
     verse: song.cue.slide + 1,
-    song: { ...song.cue, label },
+    song: { ...song.cue, label, ...(song.credits ? { credits: song.credits } : {}) },
   }
   const primary: VersePayload = { ...payload, reference: song.title, text: song.text }
   if (!dual || !song.translation) return { verses: [primary], layout: 'single' }
@@ -93,13 +98,19 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
   }
 
   const song = getSong(target.song.id)
-  const slide = song && buildSongSlides(song)[target.song.slide]
+  const slides = song ? buildSongSlides(song) : []
+  const slide = slides[target.song.slide]
   if (!song || !slide) return null
   const program: SongProgram = {
     cue: target.song,
     title: song.title,
     text: slide.text,
     translation: slide.translation,
+    credits: {
+      text: formatSongCredits(song),
+      first: target.song.slide === 0,
+      last: target.song.slide === slides.length - 1,
+    },
   }
   const reference = songCueReference(song.title, slide, target.song.slide)
   return { ...resolveSongVerses(program, reference, target.dual), reference, song: program }

@@ -1,16 +1,5 @@
 import type { BackgroundVariant, ThemeConfig } from './types.js'
 
-/** Champs d'apparence du fond persistés par stage (indépendamment du preset partagé). */
-export function pickStageBackgroundOverrides(theme: ThemeConfig): Partial<ThemeConfig> {
-  return {
-    activeBackgroundVariantId: theme.activeBackgroundVariantId,
-    backgroundImage: theme.backgroundImage ?? null,
-    backgroundImageFit: theme.backgroundImageFit ?? 'cover',
-    backgroundImageOpacity: theme.backgroundImageOpacity ?? 1,
-    backgroundVariants: theme.backgroundVariants,
-  }
-}
-
 export function backgroundImageFileLabel(url: string | null | undefined): string | null {
   if (!url) return null
   const segment = url.split('/').filter(Boolean).pop()

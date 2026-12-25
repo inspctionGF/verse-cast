@@ -83,28 +83,3 @@ export function resolveVerseLayerMotion(
     transition: animate ? resolveVerseTransition(theme) : undefined,
   }
 }
-
-export function resolveWatermarkStyle(
-  position: WatermarkPosition | undefined,
-  compact: boolean,
-): Record<string, string | number> {
-  const inset = compact ? 16 : 48
-  const base: Record<string, string | number> = {
-    position: 'absolute',
-    maxWidth: compact ? 96 : 220,
-    maxHeight: compact ? 96 : 220,
-    pointerEvents: 'none',
-    objectFit: 'contain',
-    zIndex: 8,
-  }
-  switch (position ?? 'bottom-left') {
-    case 'top-left':
-      return { ...base, top: inset, left: inset }
-    case 'top-right':
-      return { ...base, top: inset, right: inset }
-    case 'bottom-right':
-      return { ...base, bottom: inset, right: inset }
-    default:
-      return { ...base, bottom: inset, left: inset }
-  }
-}

@@ -2,7 +2,6 @@ import type { ContentPane, ContentPaneStyle, ContentPaneType, ThemeConfig, Verse
 import { resolveVerseBlockLayout } from './theme-layout.js'
 import { resolveVerseTypography } from './theme-typography.js'
 import { resolveTextShadow } from './theme-shadow.js'
-import { resolveWatermarkStyle } from './overlay-styles.js'
 import { displayVerseText, translationBadgeLabel } from './verse-text.js'
 import { verseCastAssetUrl } from './urls.js'
 import {
@@ -201,10 +200,12 @@ function buildPaneRenderStyles(
     }
   }
 
+  // Un texte garde la même place avec ou sans cadre ; une image s'inscrit dans les dimensions choisies.
+  const isLabel = pane.type === 'static-text' || pane.type === 'translation-badge'
   return {
     style: {
-      ...resolvePaneLayoutStyle(pane, context.compact),
       ...textStyle,
+      ...(isLabel ? resolvePaneBadgeLayoutStyle(pane, context.compact) : resolvePaneLayoutStyle(pane, context.compact)),
       display: 'flex',
       alignItems: 'center',
       justifyContent: resolvePaneFlexAlign(textAlign),
@@ -342,12 +343,14 @@ function resolvePaneContent(
       return {
         kind: 'image',
         src,
+        // Le cadre de l'élément donne déjà la position : l'image s'y inscrit en entier.
         imageStyle: {
-          ...resolveWatermarkStyle(theme.watermarkPosition, context.compact),
-          position: 'relative',
+          display: 'block',
+          width: '100%',
+          height: '100%',
+          objectFit: 'contain',
+          objectPosition: 'left top',
           opacity: theme.watermarkOpacity ?? 0.35,
-          maxWidth: '100%',
-          maxHeight: '100%',
         },
       }
     }

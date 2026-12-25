@@ -1,4 +1,4 @@
-import type { SongCue } from './song-types.js'
+import type { SongCredits, SongCue } from './song-types.js'
 import type { TimerOverlayState } from './timer.js'
 
 export type TextAlignOption = 'left' | 'center' | 'right'
@@ -95,7 +95,32 @@ export interface BackgroundVariant {
   customCss?: string
 }
 
+export interface SongCreditsStyle {
+  show: 'off' | 'first' | 'last' | 'both' | 'always'
+  align: TextAlignOption
+  size: number
+  /** Numéro de licence CCLI de l'église. */
+  license?: string
+}
+
+/** Style complet des chants ; la transparence vient toujours du thème. */
+export type SongStyle = Omit<ThemeConfig, 'song' | 'outputTransparent'>
+
 export interface ThemeConfig {
+  /** Style propre aux chants. `null` ou absent : les chants suivent les versets. */
+  song?: SongStyle | null
+  italic?: boolean
+  uppercase?: boolean
+  outlineWidth?: number
+  outlineColor?: string
+  /** Deuxième langue : couleur (`null` = celle du texte) et taille par rapport à la première. */
+  secondaryColor?: string | null
+  secondaryScale?: number
+  /** Référence biblique ou titre du chant. */
+  showReference?: boolean
+  /** Réduit le texte qui dépasse au lieu de le laisser sortir de l'écran. */
+  autoFit?: boolean
+  songCredits?: SongCreditsStyle
   fontFamily: string
   fontSize: number
   fontWeight: number
@@ -154,7 +179,7 @@ export interface VersePayload {
   chapter: number
   verse: number
   /** Présent pour un chant : le texte garde alors ses retours à la ligne. */
-  song?: SongCue & { label: string }
+  song?: SongCue & { label: string; credits?: SongCredits }
 }
 
 export interface DisplayState {

@@ -88,17 +88,30 @@ export function setActiveThemeId(themeId: string): ThemePreset | null {
   return preset
 }
 
+function assertThemeNameFree(themes: ThemePreset[], name: string, exceptId?: string): void {
+  if (!themes.some((item) => item.id !== exceptId && themeNameKey(item.name) === themeNameKey(name))) return
+  const error = new Error('Un thème personnalisé porte déjà ce nom.')
+  error.name = 'ThemeNameExistsError'
+  throw error
+}
+
+/** Les sorties qui utilisaient ce thème reviennent au thème « Classique ». */
+export function deleteCustomTheme(id: string): boolean {
+  const settings = readSettings()
+  if (!settings.customThemes.some((item) => item.id === id)) return false
+  settings.customThemes = settings.customThemes.filter((item) => item.id !== id)
+  settings.stages = settings.stages?.map((stage) => (stage.themeId === id ? { ...stage, themeId: 'default', themeOverridesFor: stage.themeOverridesFor ?? id } : stage))
+  settings.stageThemeDrafts = settings.stageThemeDrafts?.filter((draft) => draft.themeId !== id)
+  if (settings.activeThemeId === id) settings.activeThemeId = 'default'
+  writeSettings(settings)
+  return true
+}
+
 export function saveCustomTheme(name: string, theme: ThemeConfig): ThemePreset {
   const settings = readSettings()
   const normalizedName = normalizeThemeName(name)
-  const nameKey = themeNameKey(normalizedName)
   const themeData = { ...DEFAULT_THEME, ...theme }
-
-  if (settings.customThemes.some((item) => themeNameKey(item.name) === nameKey)) {
-    const error = new Error('Un thème personnalisé porte déjà ce nom.')
-    error.name = 'ThemeNameExistsError'
-    throw error
-  }
+  assertThemeNameFree(settings.customThemes, normalizedName)
 
   const preset: ThemePreset = {
     id: `custom-${Date.now()}`,
@@ -122,8 +135,8 @@ export function updateCustomTheme(
   if (index === -1) return null
 
   const normalizedName = normalizeThemeName(name)
-  const nameKey = themeNameKey(normalizedName)
   const themeData = { ...DEFAULT_THEME, ...theme }
+  assertThemeNameFree(settings.customThemes, normalizedName, id)
 
   const preset: ThemePreset = {
     ...settings.customThemes[index],
@@ -131,16 +144,7 @@ export function updateCustomTheme(
     theme: themeData,
   }
 
-  settings.customThemes = settings.customThemes.filter(
-    (item) => item.id === id || themeNameKey(item.name) !== nameKey,
-  )
-
-  const nextIndex = settings.customThemes.findIndex((item) => item.id === id)
-  if (nextIndex === -1) {
-    settings.customThemes.push(preset)
-  } else {
-    settings.customThemes[nextIndex] = preset
-  }
+  settings.customThemes[index] = preset
 
   settings.themeDraft = null
   writeSettings(settings)

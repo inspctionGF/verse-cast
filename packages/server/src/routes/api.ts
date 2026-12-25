@@ -21,6 +21,7 @@ import {
   getActiveThemeId,
   getThemeDraft,
   listThemePresets,
+  deleteCustomTheme,
   saveCustomTheme,
   saveThemeDraft,
   setActiveThemeId,
@@ -348,12 +349,30 @@ export async function registerApiRoutes(
   app.put('/api/themes/:id', async (request, reply) => {
     const { id } = request.params as { id: string }
     const body = updateThemeBody.parse(request.body ?? {})
-    const preset = updateCustomTheme(id, body.name, body.theme)
+    let preset: ReturnType<typeof updateCustomTheme>
+    try {
+      preset = updateCustomTheme(id, body.name, body.theme)
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ThemeNameExistsError') {
+        return reply.status(409).send({ error: error.message })
+      }
+      throw error
+    }
     if (!preset) {
       return reply.status(404).send({ error: 'Thème introuvable.' })
     }
     const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme')
     return { ok: true, preset, state: states[0], states }
+  })
+
+  app.delete('/api/themes/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    if (!deleteCustomTheme(id)) {
+      return reply.status(404).send({ error: 'Seuls les thèmes personnalisés peuvent être supprimés.' })
+    }
+    wsHub.broadcastStageRegistry(stageManager.getRegistry())
+    broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme')
+    return { ok: true }
   })
 
   app.post('/api/themes', async (request, reply) => {

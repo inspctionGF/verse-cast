@@ -12,22 +12,3 @@ export function Toast({ message, tone = 'info' }: ToastProps) {
     </div>
   )
 }
-
-export type ThemeSyncStatus = 'saved' | 'dirty' | 'syncing' | 'saving' | 'error'
-
-export function themeSyncStatusLabel(status: ThemeSyncStatus): string {
-  switch (status) {
-    case 'saved':
-      return 'Synchronisé'
-    case 'dirty':
-      return 'Modifications sauvegardées'
-    case 'syncing':
-      return 'Synchronisation…'
-    case 'saving':
-      return 'Enregistrement…'
-    case 'error':
-      return 'Erreur de synchronisation'
-    default:
-      return ''
-  }
-}

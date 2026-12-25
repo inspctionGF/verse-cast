@@ -349,6 +349,14 @@ Panneau contextuel. Il affiche toujours un titre en `--rg-text-lg`, puis des sec
 | Carte du Déroulé | Mêmes champs que le verset, plus le bouton retirer |
 | Rien | Raccourcis clavier et état du système |
 
+### 6.7 bis Espace Design
+
+Trois colonnes : galerie des thèmes, scène, réglages. Le sélecteur **Versets / Chants** au-dessus de la scène décide de ce que les réglages modifient, et la galerie montre le même contenu.
+
+- Les chants suivent les versets jusqu'au premier réglage, qui les sépare. « Suivre les versets » les rattache.
+- Les réglages restent invisibles sur la sortie jusqu'à « Enregistrer ». « Montrer en direct » (rouge, car il touche l'antenne) les diffuse au fur et à mesure. « Abandonner » revient au thème enregistré.
+- Un geste de curseur compte pour une seule annulation.
+
 ### 6.8 Palette de commandes (`Ctrl+K`)
 
 - Une entrée unique pour tout : références (« jn 3 16 »), livres, agendas, commandes (« écran noir », « sortie OBS live », « espace Préparation »).

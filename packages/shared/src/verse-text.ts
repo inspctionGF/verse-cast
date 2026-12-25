@@ -12,8 +12,5 @@ export function displayVerseText(verse: VersePayload): string {
 
 /** « LSG · KWK » ; vide pour un chant, qui n'a pas de traduction biblique. */
 export function translationBadgeLabel(verses: VersePayload[]): string {
-  return verses
-    .map((verse) => verse.translationCode)
-    .filter(Boolean)
-    .join(' · ')
+  return [...new Set(verses.map((verse) => verse.translationCode).filter(Boolean))].join(' · ')
 }

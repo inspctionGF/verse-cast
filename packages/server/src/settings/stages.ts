@@ -7,7 +7,6 @@ import {
   createDefaultStages,
   getThemePreset,
   normalizeThemeConfig,
-  pickStageBackgroundOverrides,
 } from '@verse-cast/shared'
 import { readSettingsFile, writeSettingsFile } from './file.js'
 import { listThemePresets } from './themes.js'
@@ -118,6 +117,30 @@ export type StageConfigPatch = Partial<Omit<StageConfig, 'id' | 'output' | 'ndi'
   electron?: Partial<StageConfig['electron']>
 }
 
+type ThemeOverrides = Pick<StageConfig, 'themeOverrides' | 'themeOverridesFor'>
+
+/** Réglages propres à la sortie pour ce thème. La transparence vaut pour tous. */
+function overridesForTheme(stage: StageConfig, themeId: string): StageConfig['themeOverrides'] {
+  if ((stage.themeOverridesFor ?? stage.themeId) === themeId) return stage.themeOverrides
+  const outputTransparent = stage.themeOverrides?.outputTransparent
+  return outputTransparent === undefined ? undefined : { outputTransparent }
+}
+
+/** Un fond choisi pour une sortie reste lié à son thème : il s'efface avec un autre et revient avec lui. */
+function nextThemeOverrides(current: StageConfig, patch: StageConfigPatch): ThemeOverrides {
+  if (patch.themeOverrides) {
+    return {
+      themeOverrides: { ...overridesForTheme(current, patch.themeId ?? current.themeId), ...patch.themeOverrides },
+      themeOverridesFor: undefined,
+    }
+  }
+  const changes = patch.themeId !== undefined && patch.themeId !== current.themeId
+  return {
+    themeOverrides: current.themeOverrides,
+    themeOverridesFor: current.themeOverridesFor ?? (changes && current.themeOverrides ? current.themeId : undefined),
+  }
+}
+
 export function updateStage(stageId: string, patch: StageConfigPatch): StageConfig | null {
   const registry = getStageRegistry()
   const index = registry.stages.findIndex((stage) => stage.id === stageId)
@@ -137,9 +160,7 @@ export function updateStage(stageId: string, patch: StageConfigPatch): StageConf
       ...patch.electron,
     },
     contentOverride: patch.contentOverride ?? current.contentOverride,
-    themeOverrides: patch.themeOverrides
-      ? { ...current.themeOverrides, ...patch.themeOverrides }
-      : current.themeOverrides,
+    ...nextThemeOverrides(current, patch),
   }
 
   registry.stages[index] = next
@@ -209,44 +230,29 @@ export function setLiveStageIds(stageIds: string[]): StageRegistry {
   return saveStageRegistry(registry)
 }
 
-export function getStageTheme(stageId: string, themeIdOverride?: string): ThemeConfig {
+/** `editing` : inclut un brouillon que Design garde hors antenne. */
+export function getStageTheme(
+  stageId: string,
+  themeIdOverride?: string,
+  { editing = false }: { editing?: boolean } = {},
+): ThemeConfig {
   const stage = getStageById(stageId)
   if (!stage) {
     return { ...DEFAULT_THEME }
   }
 
   const themeId = themeIdOverride ?? stage.themeId
-  const settings = readSettings()
-  const draft = settings.stageThemeDrafts?.find(
-    (item) => item.stageId === stageId && item.themeId === themeId,
-  )
+  const draft = getStageThemeDraft(stageId, themeId)
+  const preset = getThemePreset(themeId) ?? listThemePresets().find((item) => item.id === themeId)
+  const overrides = overridesForTheme(stage, themeId)
+  const saved = { ...DEFAULT_THEME, ...preset?.theme, ...overrides }
+  if (!draft || (!editing && draft.live === false)) return normalizeThemeConfig(saved)
 
-  const presets = listThemePresets()
-  const preset =
-    getThemePreset(themeId) ?? presets.find((item) => item.id === themeId)
-  const presetTheme = preset?.theme ?? {}
-
-  if (draft) {
-    const outputTransparentOverride =
-      stage.themeOverrides?.outputTransparent !== undefined
-        ? { outputTransparent: stage.themeOverrides.outputTransparent }
-        : stage.output.transparent
-          ? { outputTransparent: true }
-          : {}
-
-    return normalizeThemeConfig({
-      ...DEFAULT_THEME,
-      ...presetTheme,
-      ...stage.themeOverrides,
-      ...draft.theme,
-      ...outputTransparentOverride,
-    })
-  }
-
+  const outputTransparent = overrides?.outputTransparent ?? (stage.output.transparent || undefined)
   return normalizeThemeConfig({
-    ...DEFAULT_THEME,
-    ...presetTheme,
-    ...stage.themeOverrides,
+    ...saved,
+    ...draft.theme,
+    ...(outputTransparent === undefined ? {} : { outputTransparent }),
   })
 }
 
@@ -269,6 +275,7 @@ export function saveStageThemeDraft(
   stageId: string,
   themeId: string,
   theme: ThemeConfig,
+  live = true,
 ): StageThemeDraft {
   const settings = readSettings()
   const draft: StageThemeDraft = {
@@ -276,6 +283,7 @@ export function saveStageThemeDraft(
     themeId,
     theme: { ...DEFAULT_THEME, ...theme },
     updatedAt: new Date().toISOString(),
+    live,
   }
   const drafts = settings.stageThemeDrafts ?? []
   settings.stageThemeDrafts = [
@@ -297,26 +305,27 @@ export function clearStageThemeDraft(stageId: string, themeId?: string): void {
   writeSettings(settings)
 }
 
-export function applyStageThemeSave(
-  stageId: string,
-  themeId: string,
-  theme?: ThemeConfig,
-): StageConfig | null {
-  const presets = listThemePresets()
-  if (!presets.some((item) => item.id === themeId)) return null
+/** Applique un thème qui vient d'être enregistré : il contient déjà les réglages propres à la sortie. */
+export function applyStageThemeSave(stageId: string, themeId: string): StageConfig | null {
+  const before = getStageById(stageId)
+  const stage = setStageThemeId(stageId, themeId)
+  if (!stage || before?.themeId !== themeId || (stage.themeOverridesFor ?? themeId) !== themeId) return stage
 
-  clearStageThemeDraft(stageId)
-
-  const patch: StageConfigPatch = { themeId }
-  if (theme) {
-    patch.themeOverrides = pickStageBackgroundOverrides(normalizeThemeConfig(theme))
+  const registry = getStageRegistry()
+  const outputTransparent = stage.themeOverrides?.outputTransparent
+  const saved: StageConfig = {
+    ...stage,
+    themeOverrides: outputTransparent === undefined ? undefined : { outputTransparent },
+    themeOverridesFor: undefined,
   }
-
-  return updateStage(stageId, patch)
+  saveStageRegistry({ ...registry, stages: registry.stages.map((item) => (item.id === stageId ? saved : item)) })
+  return saved
 }
 
 export function setStageThemeId(stageId: string, themeId: string): StageConfig | null {
-  return applyStageThemeSave(stageId, themeId)
+  if (!listThemePresets().some((item) => item.id === themeId)) return null
+  clearStageThemeDraft(stageId)
+  return updateStage(stageId, { themeId })
 }
 
 export function getPreviewStageId(): string {

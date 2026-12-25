@@ -34,6 +34,8 @@ export interface StageConfig {
   enabled: boolean
   themeId: string
   themeOverrides?: Partial<ThemeConfig>
+  /** Thème auquel ces réglages sont liés ; absent : le thème actuel de la sortie. */
+  themeOverridesFor?: string
   contentOverride?: StageContentOverride
   output: StageOutputConfig
   ndi: StageNdiConfig
@@ -51,6 +53,8 @@ export interface StageThemeDraft {
   themeId: string
   theme: ThemeConfig
   updatedAt: string
+  /** `false` : visible seulement dans Design. Absent : ancien brouillon, déjà à l'antenne. */
+  live?: boolean
 }
 
 export interface StageDisplayState extends DisplayState {

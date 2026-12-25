@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import type { DisplayState, ThemeConfig } from '@verse-cast/shared'
+import type { ContentKind, DisplayState, ThemeConfig } from '@verse-cast/shared'
 import {
   applyReferenceBoxFromContentPanes,
   backgroundVariantCssClass,
@@ -16,6 +16,10 @@ import {
   resolveOverlayBackgroundSize,
   resolvePaneRenderItems,
   resolveSortedContentPanes,
+  resolveBodyTextStyle,
+  resolveContentTheme,
+  songCreditsLine,
+  fittedSize,
   resolveTextShadow,
   resolveThemeForRender,
   resolveVerseBlockLayout,
@@ -36,6 +40,7 @@ import {
   type VersePaneContext,
   type VerseContentBoxKind,
 } from '@verse-cast/shared'
+import { useContentScenes, useSceneFade, useTextFit } from '../hooks/overlay-scenes'
 import { TimerOverlay } from './TimerOverlay'
 import { useVerseCrossfade, type VerseSnapshot } from '../hooks/useVerseCrossfade'
 import { useThemeWebFont } from '../hooks/useThemeWebFont'
@@ -119,7 +124,7 @@ function VerseContentParts({ snapshot, theme, compact, container }: VerseContent
             <p
               style={{
                 color: theme.referenceColor,
-                fontSize: typography.referenceFontSize,
+                fontSize: fittedSize(typography.referenceFontSize),
                 fontWeight: referenceFontWeight,
                 letterSpacing: referenceLetterSpacing,
                 margin: 0,
@@ -150,7 +155,7 @@ function VerseContentParts({ snapshot, theme, compact, container }: VerseContent
             <p
               key={`${snapshot.key}-body-${verse.translationCode}-${index}`}
               style={{
-                fontSize: typography.verseFontSize,
+                ...resolveBodyTextStyle(theme, typography.verseFontSize, index),
                 fontWeight: theme.fontWeight,
                 lineHeight: theme.lineHeight,
                 whiteSpace: 'pre-line',
@@ -253,9 +258,11 @@ function VerseContainerPlacementLayer({
 }: LegacyVerseTextLayerProps) {
   const isDual = snapshot.layout === 'dual' && snapshot.verses.length >= 2
   const containerStyle = resolveVerseContainerInlineStyle(theme.verseContainer, compact)
+  const fitRef = useTextFit(theme.autoFit !== false)
 
   return (
     <div
+      ref={fitRef}
       style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex, {
         display: 'flex',
         flexDirection: 'column',
@@ -317,7 +324,7 @@ function VerseBoxLayoutLayer({
           <p
             style={{
               color: theme.referenceColor,
-              fontSize: typography.referenceFontSize,
+              fontSize: fittedSize(typography.referenceFontSize),
               fontWeight: referenceFontWeight,
               letterSpacing: referenceLetterSpacing,
               margin: 0,
@@ -347,7 +354,7 @@ function VerseBoxLayoutLayer({
             <p
               key={`${snapshot.key}-body-${verse.translationCode}-${index}`}
               style={{
-                fontSize: typography.verseFontSize,
+                ...resolveBodyTextStyle(theme, typography.verseFontSize, index),
                 fontWeight: theme.fontWeight,
                 lineHeight: theme.lineHeight,
                 whiteSpace: 'pre-line',
@@ -383,6 +390,7 @@ function LegacyVerseTextLayer({
 }: LegacyVerseTextLayerProps) {
   const isDual = snapshot.layout === 'dual' && snapshot.verses.length >= 2
   const typography = resolveVerseTypography(theme, { compact, dual: isDual })
+  const fitRef = useTextFit(theme.autoFit !== false)
   const textShadow = resolveTextShadow(theme)
   const letterSpacing =
     theme.letterSpacing !== undefined && theme.letterSpacing !== null
@@ -393,6 +401,7 @@ function LegacyVerseTextLayer({
 
   return (
     <div
+      ref={fitRef}
       style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex, {
         display: 'flex',
         flexDirection: 'column',
@@ -413,44 +422,46 @@ function LegacyVerseTextLayer({
               isDual && index === 0 ? '1px solid rgba(255,255,255,0.12)' : undefined,
           }}
         >
-          <div
-            style={{
-              marginBottom: compact ? 6 : 20,
-              width: '100%',
-              display: 'flex',
-              justifyContent:
-                theme.textAlign === 'left'
-                  ? 'flex-start'
-                  : theme.textAlign === 'right'
-                    ? 'flex-end'
-                    : 'center',
-            }}
-          >
-            {verse.reference && wrapVerseContentBox(
-              theme,
-              'reference',
-              compact,
-              <p
-                style={{
-                  color: theme.referenceColor,
-                  fontSize: typography.referenceFontSize,
-                  fontWeight: referenceFontWeight,
-                  letterSpacing: referenceLetterSpacing,
-                  margin: 0,
-                  textShadow,
-                }}
-              >
-                {verse.reference}
-              </p>,
-            )}
-          </div>
+          {verse.reference ? (
+            <div
+              style={{
+                marginBottom: compact ? 6 : 20,
+                width: '100%',
+                display: 'flex',
+                justifyContent:
+                  theme.textAlign === 'left'
+                    ? 'flex-start'
+                    : theme.textAlign === 'right'
+                      ? 'flex-end'
+                      : 'center',
+              }}
+            >
+              {wrapVerseContentBox(
+                theme,
+                'reference',
+                compact,
+                <p
+                  style={{
+                    color: theme.referenceColor,
+                    fontSize: fittedSize(typography.referenceFontSize),
+                    fontWeight: referenceFontWeight,
+                    letterSpacing: referenceLetterSpacing,
+                    margin: 0,
+                    textShadow,
+                  }}
+                >
+                  {verse.reference}
+                </p>,
+              )}
+            </div>
+          ) : null}
           {wrapVerseContentBox(
             theme,
             'verse-body',
             compact,
             <p
               style={{
-                fontSize: typography.verseFontSize,
+                ...resolveBodyTextStyle(theme, typography.verseFontSize, index),
                 fontWeight: theme.fontWeight,
                 lineHeight: theme.lineHeight,
                 whiteSpace: 'pre-line',
@@ -570,8 +581,49 @@ function renderTextLayer(
   return <LegacyVerseTextLayer {...props} />
 }
 
-export function VerseOverlay({ state, compact = false, forceTransparent = false }: VerseOverlayProps) {
-  const normalized = normalizeThemeConfig(state.theme ?? {})
+/** Titre des versets et des chants masqué sans toucher à la clé du fondu. */
+function withoutReference(snapshot: VerseSnapshot): VerseSnapshot {
+  return { ...snapshot, verses: snapshot.verses.map((verse) => ({ ...verse, reference: '' })) }
+}
+
+export function VerseOverlay(props: VerseOverlayProps) {
+  const { state, compact = false, forceTransparent = false } = props
+  const { kind, outgoing, durationMs } = useContentScenes(state)
+  const transparent = forceTransparent || Boolean(state.theme?.outputTransparent)
+  const size = compact ? { width: '100%', height: '100%' } : { width: '1920px', height: '1080px' }
+
+  return (
+    <div style={{ ...size, position: 'relative', overflow: 'hidden' }}>
+      {outgoing ? (
+        // Sur fond opaque, l'ancienne image reste entière dessous : le fondu ne laisse pas voir le vide.
+        <SceneLayer key={outgoing.kind} fade={transparent ? 'out' : 'none'} durationMs={durationMs}>
+          <OverlayScene {...props} state={outgoing.state} kind={outgoing.kind} />
+        </SceneLayer>
+      ) : null}
+      <SceneLayer key={kind} fade={outgoing ? 'in' : 'none'} durationMs={durationMs}>
+        <OverlayScene {...props} kind={kind} />
+      </SceneLayer>
+    </div>
+  )
+}
+
+interface SceneLayerProps {
+  fade: 'in' | 'out' | 'none'
+  durationMs: number
+  children: ReactNode
+}
+
+function SceneLayer({ fade, durationMs, children }: SceneLayerProps) {
+  const ref = useSceneFade(fade, durationMs)
+  return (
+    <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
+      {children}
+    </div>
+  )
+}
+
+function OverlayScene({ state, kind, compact = false, forceTransparent = false }: VerseOverlayProps & { kind: ContentKind }) {
+  const normalized = normalizeThemeConfig(resolveContentTheme(state.theme ?? {}, kind))
   const baseTheme: ThemeConfig = resolveThemeForRender(normalized)
   const theme = applyReferenceBoxFromContentPanes(baseTheme)
   useThemeWebFont(normalized)
@@ -588,14 +640,18 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
 
   const isBlack = state.mode === 'black'
   const isEmpty = state.mode === 'empty' || state.verses.length === 0
-  const { hidden, active, incoming, incomingOpacity, isTransitioning } = useVerseCrossfade(
+  const { hidden, active: activeVerses, incoming: incomingVerses, incomingOpacity, isTransitioning } = useVerseCrossfade(
     state,
     state.transition === 'cut' ? 0 : theme.transitionMs,
   )
+  const showReference = theme.showReference !== false
+  const active = showReference ? activeVerses : withoutReference(activeVerses)
+  const incoming = incomingVerses && !showReference ? withoutReference(incomingVerses) : incomingVerses
   const activeOpacity = incoming ? 1 - incomingOpacity : 1
   const [timerVisible, setTimerVisible] = useState(false)
   const layout = resolveVerseBlockLayout(theme, compact)
   const badgeSnapshot = incoming ?? active
+  const credits = hidden ? null : songCreditsLine(badgeSnapshot, theme)
   const textAlign = theme.textAlign ?? 'center'
   const fontFamily = theme.fontFamily
   const textShadow = resolveTextShadow(theme)
@@ -806,6 +862,27 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
           {translationBadgeLabel(badgeSnapshot.verses)}
         </div>
       )}
+
+      {credits ? (
+        <p
+          style={{
+            position: 'absolute',
+            left: compact ? 20 : 80,
+            right: compact ? 20 : 80,
+            bottom: compact ? 7 : 28,
+            zIndex: 2,
+            margin: 0,
+            fontSize: (theme.songCredits?.size ?? 20) * (compact ? 0.5 : 1),
+            fontWeight: 500,
+            lineHeight: 1.3,
+            opacity: 0.75,
+            textAlign: theme.songCredits?.align ?? 'center',
+            textShadow,
+          }}
+        >
+          {credits}
+        </p>
+      ) : null}
 
       {state.timer && !isBlack ? (
         <TimerOverlay timer={state.timer} theme={theme} onVisibleChange={setTimerVisible} />
