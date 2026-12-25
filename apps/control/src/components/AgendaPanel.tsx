@@ -15,6 +15,7 @@ import { CollapsiblePane } from './CollapsiblePane'
 import { AgendaItems } from './AgendaItems'
 import { AgendaSaveDialog } from './AgendaSaveDialog'
 import { Tooltip } from './Tooltip'
+import { useDialogs } from './dialogs/DialogsProvider'
 
 interface AgendaPanelProps {
   agendas: ServiceAgendaSummary[]
@@ -72,6 +73,7 @@ export function AgendaPanel({
   onExport,
 }: AgendaPanelProps) {
   const importInputRef = useRef<HTMLInputElement>(null)
+  const { confirm } = useDialogs()
   const [saveMode, setSaveMode] = useState<SaveMode>(null)
 
   function openSaveNew() {
@@ -109,13 +111,12 @@ export function AgendaPanel({
       const payload = JSON.parse(text) as unknown
       await onImport(payload)
     } catch {
-      window.alert('Impossible de lire ce fichier d\'agenda.')
+      await confirm({ title: 'Fichier illisible', message: 'Ce fichier n’est pas un agenda VerseCast.', confirmLabel: 'Fermer', cancelLabel: null })
     }
   }
 
-  function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Supprimer l'agenda « ${name} » ?`)) return
-    void onDelete(id)
+  async function handleDelete(id: string, name: string) {
+    if (await confirm({ title: `Supprimer l’agenda « ${name} » ?`, message: 'Les chants et le déroulé en cours ne changent pas.', confirmLabel: 'Supprimer', danger: true })) await onDelete(id)
   }
 
   const saveDialogOpen = saveMode != null
@@ -275,7 +276,7 @@ export function AgendaPanel({
                       type="button"
                       className="vc-btn vc-btn-ghost vc-agenda-detail-action-btn"
                       disabled={busy}
-                      onClick={() => handleDelete(selectedAgenda.id, selectedAgenda.name)}
+                      onClick={() => void handleDelete(selectedAgenda.id, selectedAgenda.name)}
                       aria-label="Supprimer cet agenda"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />

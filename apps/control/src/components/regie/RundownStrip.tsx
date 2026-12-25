@@ -5,17 +5,20 @@ import {
   suggestUniqueAgendaName,
   type QueuedVerse,
   type ServiceAgendaSummary,
+  type StageConfig,
   MAX_QUEUE_ITEMS,
 } from '@verse-cast/shared'
 import { useQueueExcerpts } from '../../hooks/useQueueExcerpts'
 import { AgendaSaveDialog } from '../AgendaSaveDialog'
 import { Tooltip } from '../Tooltip'
 import { ContentIcon } from './ContentIcon'
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface RundownStripProps {
   queue: QueuedVerse[]
   agendas: ServiceAgendaSummary[]
   selectedId: string | null
+  stages: StageConfig[]
   busy: boolean
   onSelect: (item: QueuedVerse) => void
   onRemove: (id: string) => void
@@ -30,6 +33,7 @@ export function RundownStrip({
   queue,
   agendas,
   selectedId,
+  stages,
   busy,
   onSelect,
   onRemove,
@@ -41,6 +45,7 @@ export function RundownStrip({
   const [dragId, setDragId] = useState<string | null>(null)
   const [dropId, setDropId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const { confirm } = useDialogs()
   const excerpts = useQueueExcerpts(queue)
 
   function move(id: string, to: number) {
@@ -89,7 +94,8 @@ export function RundownStrip({
           className="rg-btn rg-btn-quiet"
           disabled={busy || queue.length === 0}
           onClick={() => {
-            if (window.confirm(`Vider le déroulé (${queue.length} élément${queue.length > 1 ? 's' : ''}) ?`)) onClear()
+            const count = `${queue.length} élément${queue.length > 1 ? 's' : ''}`
+            void confirm({ title: 'Vider le déroulé ?', message: `${count} à retirer. Les agendas enregistrés ne changent pas.`, confirmLabel: 'Vider', danger: true }).then((accepted) => accepted && onClear())
           }}
         >
           <Trash2 className="rg-icon-sm" aria-hidden="true" />
@@ -150,6 +156,7 @@ export function RundownStrip({
                 <span className="rg-cue-meta">
                   {item.song ? (item.dual ? 'Avec traduction' : 'Paroles') : item.translation}
                   {item.dual && item.secondaryTranslation ? ` + ${item.secondaryTranslation}` : ''}
+                  {item.stageIds ? ` → ${stages.filter((stage) => item.stageIds!.includes(stage.id)).map((stage) => stage.name).join(', ') || 'toutes'}` : ''}
                 </span>
               </button>
               <Tooltip label="Retirer du déroulé" placement="top">

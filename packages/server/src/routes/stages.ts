@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { DEFAULT_STAGE_ID, normalizeThemeConfig } from '@verse-cast/shared'
+import { DEFAULT_STAGE_ID, normalizeThemeConfig, OVERLAY_POSITIONS, type OverlayPosition } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
@@ -35,7 +35,27 @@ const createStageBody = z.object({
   role: stageRoleSchema.default('public'),
 })
 
+const hexColor = z.string().regex(/^#[\da-f]{6}$/i)
+const mediaUrl = z.string().regex(/^\/(uploads|fonds)\/[\w.-]+$/).nullable()
+const ratio = z.number().min(0).max(1)
+
+const screenSchema = z.object({
+  background: z.object({ mode: z.enum(['theme', 'color', 'image']), color: hexColor, url: mediaUrl, opacity: ratio }),
+  alwaysBackground: z.boolean(),
+  overlay: z.object({
+    enabled: z.boolean(),
+    url: mediaUrl,
+    position: z.enum(OVERLAY_POSITIONS.map((item) => item.id) as [OverlayPosition, ...OverlayPosition[]]),
+    scale: z.number().min(1).max(100),
+    opacity: ratio,
+    blur: z.number().min(0).max(100),
+    marginX: z.number().min(-2000).max(2000),
+    marginY: z.number().min(-2000).max(2000),
+  }),
+})
+
 const updateStageBody = z.object({
+  screen: screenSchema.optional(),
   name: z.string().min(1).optional(),
   role: stageRoleSchema.optional(),
   enabled: z.boolean().optional(),
@@ -98,6 +118,7 @@ function patchAffectsDisplay(body: z.infer<typeof updateStageBody>): boolean {
   return (
     body.enabled !== undefined ||
     body.role !== undefined ||
+    body.screen !== undefined ||
     body.themeId !== undefined ||
     body.themeOverrides !== undefined ||
     body.contentOverride !== undefined ||

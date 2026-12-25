@@ -1,21 +1,21 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import {
   BACKGROUND_IMAGE_FIT_OPTIONS,
   getActiveBackgroundVariant,
   updateActiveVariantField,
-  verseCastAssetUrl,
   type BackgroundVariant,
   type ThemeConfig,
 } from '@verse-cast/shared'
-import { uploadImage } from '../../lib/upload-image'
 import { Combobox } from '../Combobox'
+import { MediaThumb } from '../MediaThumb'
 import { ColorField, SegmentField, SliderField } from './fields'
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 const MODES = [
   { value: 'color', label: 'Couleur' },
   { value: 'gradient', label: 'Dégradé' },
-  { value: 'image', label: 'Image' },
+  { value: 'image', label: 'Média' },
 ] as const
 
 type Mode = (typeof MODES)[number]['value']
@@ -32,14 +32,12 @@ function readGradient(css: string | null | undefined, color: string) {
 interface BackgroundFieldsProps {
   theme: ThemeConfig
   onChange: (theme: ThemeConfig, burst?: string) => void
-  notify: (message: string, tone?: 'success' | 'error' | 'info') => void
 }
 
-export function BackgroundFields({ theme, onChange, notify }: BackgroundFieldsProps) {
+export function BackgroundFields({ theme, onChange }: BackgroundFieldsProps) {
   const background = getActiveBackgroundVariant(theme)
   const [picked, setPicked] = useState<Mode | null>(null)
-  const [busy, setBusy] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const { pickImage } = useDialogs()
   const current: Mode = background.backgroundImage ? 'image' : background.backgroundGradient ? 'gradient' : 'color'
   // « Image » reste ouvert le temps de choisir un fichier.
   const mode = picked === 'image' && current !== 'image' ? 'image' : current
@@ -68,16 +66,9 @@ export function BackgroundFields({ theme, onChange, notify }: BackgroundFieldsPr
     }
   }
 
-  async function pickImage(file: File | undefined) {
-    if (!file) return
-    setBusy(true)
-    try {
-      set({ backgroundImage: await uploadImage(file) })
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Envoi de l’image impossible.', 'error')
-    } finally {
-      setBusy(false)
-    }
+  async function chooseImage() {
+    const url = await pickImage()
+    if (url) set({ backgroundImage: url })
   }
 
   return (
@@ -100,12 +91,12 @@ export function BackgroundFields({ theme, onChange, notify }: BackgroundFieldsPr
       {mode === 'image' ? (
         <>
           {background.backgroundImage ? (
-            <img className="rg-design-image" src={verseCastAssetUrl(background.backgroundImage)} alt="Image de fond actuelle" />
+            <MediaThumb className="rg-design-image" url={background.backgroundImage} />
           ) : null}
           <div className="rg-design-row">
-            <button type="button" className="rg-btn" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <button type="button" className="rg-btn" onClick={() => void chooseImage()}>
               <ImagePlus className="rg-icon-sm" aria-hidden="true" />
-              {background.backgroundImage ? 'Remplacer' : 'Choisir une image'}
+              {background.backgroundImage ? 'Remplacer' : 'Choisir un média'}
             </button>
             {background.backgroundImage ? (
               <button type="button" className="rg-btn rg-btn-quiet" onClick={() => pickMode('color')}>
@@ -113,16 +104,6 @@ export function BackgroundFields({ theme, onChange, notify }: BackgroundFieldsPr
                 Retirer
               </button>
             ) : null}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(event) => {
-                void pickImage(event.target.files?.[0])
-                event.target.value = ''
-              }}
-            />
           </div>
           {background.backgroundImage ? (
             <>

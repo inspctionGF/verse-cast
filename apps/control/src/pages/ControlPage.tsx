@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Eraser, Eye, Frame, Radio, Settings2, TriangleAlert, WifiOff } from 'lucide-react'
+import { LayoutGrid, Eraser, Eye, Frame, MonitorUp, Radio, Settings2, TriangleAlert, WifiOff } from 'lucide-react'
 import type {
   BookTreeItem,
   DisplayState,
@@ -15,6 +15,7 @@ import type {
   VerseResult,
 } from '@verse-cast/shared'
 import {
+  activeOverlay,
   getBookByOrder,
   isVerseInQueue,
   normalizeThemeConfig,
@@ -33,12 +34,14 @@ import { Multiview } from '../components/regie/Multiview'
 import { Navigator, type NavigatorTab } from '../components/regie/Navigator'
 import { Omnibox, type OmniboxCommand } from '../components/regie/Omnibox'
 import { OutputsMatrix } from '../components/regie/OutputsMatrix'
+import { OutputsPreview } from '../components/regie/OutputsPreview'
 import { RundownStrip } from '../components/regie/RundownStrip'
 import { HistoryList } from '../components/regie/HistoryList'
 import { ServiceClock } from '../components/regie/ServiceClock'
 import { ServiceTimer } from '../components/regie/ServiceTimer'
 import { ShortcutsDialog } from '../components/regie/ShortcutsDialog'
 import { SlideGrid, type Slide } from '../components/regie/SlideGrid'
+import { TargetBar, targetableStages, toggleTarget } from '../components/regie/TargetBar'
 import { TakeBlock } from '../components/regie/TakeBlock'
 import { TransportBar } from '../components/regie/TransportBar'
 import { SongsPanel } from '../components/regie/SongsPanel'
@@ -65,7 +68,7 @@ import { useSessionState } from '../hooks/useSessionState'
 import { useSongs } from '../hooks/useSongs'
 import { useStableCallback } from '../hooks/useStableCallback'
 import { useStageActions } from '../hooks/useStages'
-import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
+import { useIntegratedTitleBar, useVerseCastDesktop } from '../hooks/useVerseCastDesktop'
 import {
   addAllToQueue,
   addToQueue,
@@ -107,6 +110,8 @@ interface Selection {
   /** Traductions propres à l'élément (déroulé, historique) ; sinon réglages de l'opérateur. */
   options: VerseSelectionOptions | null
   queueId: string | null
+  /** Sorties prévues pour cet élément ; sinon celles choisies par l'opérateur. */
+  stageIds?: string[]
   origin: 'chapter' | 'results' | 'song' | 'rundown' | 'history'
 }
 
@@ -143,6 +148,7 @@ const fromQueue = (item: QueuedVerse): Selection => ({
     secondaryTranslation: item.secondaryTranslation,
   },
   queueId: item.id,
+  stageIds: item.stageIds,
   origin: 'rundown',
 })
 
@@ -168,6 +174,7 @@ function ControlDeck() {
   const { showView, toggleNavigator, toggleSide } = useStudioLayoutActions()
   const { theme: appTheme, toggleTheme } = useAppTheme()
   const integratedTitleBar = useIntegratedTitleBar()
+  const desktop = useVerseCastDesktop()
   const { state, connected, queue, history, timer, receivers, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
     useDisplayState('control')
   const { updateStageConfig, addStage, removeStage, setPreview } = useStageActions(refreshStages)
@@ -206,6 +213,7 @@ function ControlDeck() {
   const [songDual, setSongDual] = useSessionState('song-dual', true)
   const [selection, setSelection] = useSessionState<Selection | null>('selection', null)
   const [transition, setTransition] = useSessionState<DisplayTransition>('transition', 'fade')
+  const [chosenTargets, setChosenTargets] = useSessionState<string[] | null>('targets', null)
   const [columns, setColumns] = useSessionState('columns', 6)
   const [safeArea, setSafeArea] = useSessionState('safe-area', false)
   const [navigatorTab, setNavigatorTab] = useSessionState<NavigatorTab>('navigator-tab', 'library')
@@ -214,6 +222,7 @@ function ControlDeck() {
   const [confirming, setConfirming] = useState<'take' | 'next' | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [projectionStageId, setProjectionStageId] = useState<string | null>(null)
+  const [previewingOutputs, setPreviewingOutputs] = useState(false)
   const [offline, setOffline] = useState(false)
   /** Augmente à chaque connexion : une coupure garde les données affichées, un retour les recharge. */
   const [connection, setConnection] = useState(0)
@@ -447,10 +456,22 @@ function ControlDeck() {
   )
   const content = useMemo(() => resolveContent(selection), [resolveContent, selection])
 
+  /** Sorties visées, ou `null` pour toutes. Une sortie supprimée depuis ne compte plus. */
+  const targetsOf = (item: Selection | null): string[] | null => {
+    const known = (item?.stageIds ?? chosenTargets)?.filter((id) => stages.some((stage) => stage.id === id))
+    return known?.length ? known : null
+  }
+  const targets = targetsOf(selection)
+  const changeTargets = (next: string[] | null) => {
+    if (selection?.stageIds) setSelection({ ...selection, stageIds: next ?? stages.map((stage) => stage.id) })
+    else setChosenTargets(next)
+  }
+
   const toRequest = (item: Selection) => {
     const { translation: code, dual, secondaryTranslation } = resolveContent(item)
     const { song } = item.verse
-    if (song) return { reference: item.verse.reference, translation: '', dual, secondaryTranslation: undefined, song }
+    const stageIds = targetsOf(item) ?? undefined
+    if (song) return { reference: item.verse.reference, translation: '', dual, secondaryTranslation: undefined, song, stageIds }
     const bilingual = dual && Boolean(secondaryTranslation) && secondaryTranslation !== code
     return {
       reference: item.verse.reference,
@@ -458,6 +479,7 @@ function ControlDeck() {
       dual: bilingual,
       secondaryTranslation: bilingual ? secondaryTranslation : undefined,
       song: undefined,
+      stageIds,
     }
   }
 
@@ -500,8 +522,8 @@ function ControlDeck() {
     const content = songContent
       ? selectSongVerses(pendingPreview.verses, songContent === 'hide' ? 'lyrics' : songContent)
       : pendingPreview
-    return { mode: 'verse', transition: 'cut', theme: state.theme, ...content }
-  }, [selection, pendingPreview, songContent, state.theme])
+    return { mode: 'verse', transition: 'cut', theme: state.theme, overlay: activeOverlay(previewStage?.screen), ...content }
+  }, [selection, pendingPreview, songContent, state.theme, previewStage?.screen])
 
   const handleContentChange = useStableCallback((patch: Partial<InspectorContent>) => {
     if (selection?.verse.song) {
@@ -543,7 +565,7 @@ function ControlDeck() {
     if (sent.verse.song) {
       const following = await songSlideAfter(sent.verse.song)
       if (following) {
-        setSelection({ verse: following, options: sent.options, queueId: null, origin: 'song' })
+        setSelection({ verse: following, options: sent.options, queueId: null, stageIds: sent.stageIds, origin: 'song' })
         return
       }
     }
@@ -595,7 +617,7 @@ function ControlDeck() {
     setConfirming(null)
     return run(async () => {
       const sent = queue[0]!
-      const data = await displayNextInQueue(transition)
+      const data = await displayNextInQueue(transition, chosenTargets ?? undefined)
       setQueue(data.queue)
       if (sent.song) await cueAfter(fromQueue(sent), data.queue)
       else if (!selection || selection.origin === 'rundown' || selection.origin === 'song') {
@@ -653,13 +675,13 @@ function ControlDeck() {
       })
       return
     }
-    const { reference, translation: code, dual, secondaryTranslation, song } = toRequest(item)
+    const { reference, translation: code, dual, secondaryTranslation, song, stageIds } = toRequest(item)
     if (isVerseInQueue(reference, queue, song)) {
       notify(`${reference} est déjà dans le déroulé.`)
       return
     }
     void run(async () => {
-      setQueue((await addToQueue(reference, code, dual, secondaryTranslation, song)).queue)
+      setQueue((await addToQueue(reference, code, dual, secondaryTranslation, song, stageIds)).queue)
     })
   })
 
@@ -675,7 +697,7 @@ function ControlDeck() {
     })
   })
 
-  const clearProgram = useStableCallback(() => void run(async () => void (await resetDisplay())))
+  const clearProgram = useStableCallback(() => void run(async () => void (await resetDisplay(targets ?? undefined))))
 
   const handleSubmit = useStableCallback(() => {
     if (searching) {
@@ -749,7 +771,7 @@ function ControlDeck() {
       return
     }
     void run(async () => {
-      setQueue((await addToQueue('', '', songDual, undefined, cue)).queue)
+      setQueue((await addToQueue('', '', songDual, undefined, cue, chosenTargets ?? undefined)).queue)
     })
   }
 
@@ -839,6 +861,13 @@ function ControlDeck() {
       f: () => setTransition('fade'),
       '?': () => setShowShortcuts(true),
     }
+    if (/^[0-6]$/.test(key) && workspace === 'direct' && !event.altKey) {
+      const stage = targetableStages(stages)[Number(key) - 1]
+      if (key !== '0' && !stage) return
+      event.preventDefault()
+      changeTargets(!stage ? null : targets === null ? [stage.id] : toggleTarget(stages, targets, stage.id))
+      return
+    }
     const isArrow = key.startsWith('Arrow') && !control?.closest('[role="tablist"]')
     const action = isArrow ? () => moveInGrid(key) : actions[key]
     if (!action || workspace === 'sorties' && !['b', 'Escape', '?'].includes(key)) return
@@ -868,6 +897,7 @@ function ControlDeck() {
     { id: 'space-direct', label: 'Espace Direct', shortcut: 'Ctrl+1', run: () => navigate('/') },
     { id: 'space-prep', label: 'Espace Préparation', shortcut: 'Ctrl+2', run: () => navigate('/?espace=preparation') },
     { id: 'space-out', label: 'Espace Sorties', shortcut: 'Ctrl+3', run: () => navigate('/?espace=sorties') },
+    { id: 'space-timer', label: 'Espace Minuteur', shortcut: 'Ctrl+5', run: () => navigate('/minuteur') },
     { id: 'space-design', label: 'Espace Design', shortcut: 'Ctrl+4', run: () => navigate('/designer') },
     ...stages.map((stage) => {
       const live = liveStageIds.includes(stage.id)
@@ -877,6 +907,8 @@ function ControlDeck() {
         run: () => handleToggleLive(stage.id, !live),
       }
     }),
+    { id: 'previews', label: 'Aperçu des sorties', run: () => setPreviewingOutputs(true) },
+    ...(desktop ? [{ id: 'project', label: 'Projeter sur un écran', run: () => setProjectionStageId(previewStageId) }] : []),
     { id: 'theme', label: appTheme === 'dark' ? 'Interface claire' : 'Interface sombre', run: toggleTheme },
     { id: 'prefs', label: 'Préférences', shortcut: 'Ctrl+,', run: () => openPreferences('general') },
     { id: 'help', label: 'Raccourcis clavier', shortcut: '?', run: () => setShowShortcuts(true) },
@@ -953,6 +985,7 @@ function ControlDeck() {
         onTake={() => void take()}
         onNext={() => void next()}
       />
+      <TargetBar stages={stages} stageStates={stageStates} liveStageIds={liveStageIds} targets={targets} onChange={changeTargets} />
       <Monitor
         kind="program"
         state={state}
@@ -1023,6 +1056,23 @@ function ControlDeck() {
         <ServiceTimer timer={timer} stages={stages} disabled={!connected} notify={notify} />
         <div className="rg-tools">
           <StudioLayoutToggles />
+          {desktop ? (
+            <Tooltip label="Projeter sur un écran">
+              <button
+                type="button"
+                className="rg-btn rg-btn-icon rg-btn-quiet"
+                aria-label="Projeter sur un écran"
+                onClick={() => setProjectionStageId(previewStageId)}
+              >
+                <MonitorUp className="rg-icon" />
+              </button>
+            </Tooltip>
+          ) : null}
+          <Tooltip label="Aperçu des sorties">
+            <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Aperçu des sorties" onClick={() => setPreviewingOutputs(true)}>
+              <LayoutGrid className="rg-icon" />
+            </button>
+          </Tooltip>
           <BroadcastLinksPanel onOpenPreferences={openPreferences} />
           <ThemeSwitcher />
           <Tooltip label="Préférences (Ctrl+,)">
@@ -1084,6 +1134,7 @@ function ControlDeck() {
           onDeleteStage={(stageId) => void run(() => removeStage(stageId))}
           onCustomizeStage={openDesign}
           onOpenProjection={setProjectionStageId}
+          onOpenPreviews={() => setPreviewingOutputs(true)}
           notify={notify}
         />
       ) : (
@@ -1235,6 +1286,7 @@ function ControlDeck() {
               queue={queue}
               agendas={agendas.agendas}
               selectedId={selection?.queueId ?? null}
+              stages={stages}
               busy={busy}
               onSelect={(item) => choose(fromQueue(item))}
               onRemove={handleRemoveFromQueue}
@@ -1260,13 +1312,24 @@ function ControlDeck() {
       />
 
       {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
+      {previewingOutputs ? (
+        <OutputsPreview
+          stages={stages}
+          stageStates={stageStates}
+          receivers={receivers}
+          liveStageIds={liveStageIds}
+          onUpdateStage={handleUpdateStage}
+          onCustomizeStage={openDesign}
+          onClose={() => setPreviewingOutputs(false)}
+        />
+      ) : null}
       {projectionStageId ? (
         <StageProjectionModal
-          open
           initialStageId={projectionStageId}
           stages={stages}
           onClose={() => setProjectionStageId(null)}
           onProjected={() => void refreshStages()}
+          onOpenPreviews={() => setPreviewingOutputs(true)}
         />
       ) : null}
       {notice ? <Toast message={notice.message} tone={notice.tone} /> : null}

@@ -162,21 +162,31 @@ Changement de comportement à noter : aujourd'hui, avec le live global désactiv
 
 ### 5.1 Couleurs — thème « Régie nuit » (par défaut)
 
-Les surfaces sont graphite, légèrement froides, sans teinte bleue marquée : le contenu (les versets, les thèmes) doit rester la seule source de couleur riche.
+Les surfaces sont bleu nuit, déclinées depuis le fond `#0B1529` : l'interface reste sobre, mais la marque bleue VerseCast est présente partout. Le contenu (les versets, les thèmes) reste la seule autre source de couleur riche.
 
 | Jeton | Valeur | Usage |
 | --- | --- | --- |
-| `--rg-void` | `#0A0B0D` | Fond de l'application, entre les panneaux |
-| `--rg-chassis` | `#111316` | Fond des panneaux |
-| `--rg-raised` | `#1A1D22` | Contrôles, en-têtes de panneau |
-| `--rg-well` | `#07080A` | Zones creuses : moniteurs, listes, champs |
-| `--rg-hover` | `#22262C` | Survol |
-| `--rg-line` | `#24282E` | Filets de séparation |
-| `--rg-line-strong` | `#353A42` | Bordures de contrôle |
-| `--rg-ink` | `#E8EAED` | Texte principal |
-| `--rg-ink-2` | `#A2A8B0` | Texte secondaire |
-| `--rg-ink-3` | `#6A717A` | Texte tertiaire, désactivé |
-| `--rg-focus` | `#E8EAED` | Anneau de focus (blanc, jamais coloré) |
+| `--rg-void` | `#0B1529` | Fond de l'application, entre les panneaux |
+| `--rg-chassis` | `#0F1D38` | Fond des panneaux |
+| `--rg-raised` | `#15294D` | Contrôles, en-têtes de panneau |
+| `--rg-well` | `#070F1E` | Zones creuses : moniteurs, listes, champs |
+| `--rg-hover` | `#1B3460` | Survol |
+| `--rg-line` | `#1C3154` | Filets de séparation |
+| `--rg-line-strong` | `#2A4675` | Bordures de contrôle |
+| `--rg-ink` | `#E8EEFB` | Texte principal |
+| `--rg-ink-2` | `#A9BBD8` | Texte secondaire |
+| `--rg-ink-3` | `#7F94B5` | Texte tertiaire, désactivé |
+| `--rg-focus` | `#E8EEFB` | Anneau de focus (blanc, jamais coloré) |
+
+**Accent bleu** — boutons primaires, sélections, interrupteurs, onglets actifs :
+
+| Jeton | Valeur | Usage |
+| --- | --- | --- |
+| `--rg-select` | `#2563EB` | Fond des boutons primaires et des états sélectionnés |
+| `--rg-select-hover` | `#2F6FED` | Survol des boutons primaires |
+| `--rg-on-accent` | `#FFFFFF` | Texte et icônes sur l'accent bleu |
+| `--rg-select-wash` | `rgb(59 130 246 / 0.16)` | Fond des états sélectionnés discrets |
+| `--rg-select-line` | `rgb(96 165 250 / 0.5)` | Bordures des états sélectionnés |
 
 **Couleurs réservées (tally)** — interdites à tout autre usage :
 
@@ -192,25 +202,27 @@ Les surfaces sont graphite, légèrement froides, sans teinte bleue marquée : l
 | --- | --- | --- |
 | `--rg-signal` | `#47B8FF` | Données réseau : NDI, liens, WebSocket |
 | `--rg-danger` | `#FF6B5E` | Erreur système (distincte du rouge Programme par sa teinte plus claire et l'icône `TriangleAlert`) |
-| `--rg-brass` | `#D4A054` | Marque VerseCast : logo, espace Design. Héritage de l'or actuel |
+| `--rg-brass` | `#F4C464` | Marque VerseCast : logo jaune en mode sombre, espace Design |
 
 Chaque couleur tally a une variante `-wash` à 14 % d'opacité pour les fonds, et `-line` à 55 % pour les bordures.
 
 ### 5.2 Thème « Régie jour »
 
-Pour les répétitions en salle éclairée. Mêmes rôles, tally assombri pour garder le contraste AA sur fond clair.
+Pour les répétitions en salle éclairée. Mêmes rôles, même famille bleue : surfaces bleu clair, encre bleu nuit et accent bleu ; tally assombri pour garder le contraste AA sur fond clair.
 
 | Jeton | Valeur |
 | --- | --- |
-| `--rg-void` | `#D9DCE0` |
-| `--rg-chassis` | `#ECEEF0` |
-| `--rg-raised` | `#F7F8F9` |
-| `--rg-well` | `#1A1D22` (les moniteurs restent sombres) |
-| `--rg-ink` | `#14171B` |
-| `--rg-ink-2` | `#4A5058` |
-| `--rg-program` | `#D92D20` |
-| `--rg-preview` | `#14883A` |
-| `--rg-cue` | `#B76E00` |
+| `--rg-void` | `#E9EFF8` |
+| `--rg-chassis` | `#F5F8FD` |
+| `--rg-raised` | `#FFFFFF` |
+| `--rg-well` | `#0B1529` (les moniteurs restent sombres, dans le bleu de la marque) |
+| `--rg-ink` | `#0B1529` |
+| `--rg-ink-2` | `#3A4F73` |
+| `--rg-ink-3` | `#55698A` |
+| `--rg-select` | `#2563EB` (survol `#1D4ED8`, texte `#FFFFFF`) |
+| `--rg-program` | `#C9261A` |
+| `--rg-preview` | `#0F7030` |
+| `--rg-cue` | `#8F5600` |
 
 ### 5.3 Typographie
 
@@ -400,6 +412,14 @@ Règles de disposition :
 - « Réinitialiser la disposition » est accessible depuis la barre d'état et le menu Affichage de la version bureau.
 - Les moniteurs ne descendent jamais sous 200 px de large : en dessous, l'Aperçu se masque et le Programme reste.
 - En version bureau, les panneaux Multiview et Programme peuvent être **détachés** dans une fenêtre Electron séparée, pour un second écran de régie (phase 4).
+
+---
+
+## 7 bis. Écrans hors régie
+
+- **Moniteur pasteur** (`/monitor`, `styles/monitor.css`) : lu debout, de loin. Le texte est composé pour lui, à la plus grande taille qui tient (`useFittedText`), aligné à gauche ; ce n'est pas une copie de la sortie. En bas : Ensuite, minuteur, heure. L'écran noir ne lui retire pas son texte. Les commandes disparaissent après 3,5 s sans mouvement.
+- **Compagnon** (`/companion`, `styles/companion.css`) : un opérateur complet, tenu d'une main. Bible (livre, chapitre, verset, passage, version), Chants, Déroulé et agendas : tout se prépare et se projette sans la régie, avec ses règles (aperçu puis envoi, la suite se prépare seule, « Direct » saute l'aperçu). L'aperçu reste au-dessus du bouton, quel que soit l'onglet. Le grand bouton du bas nomme toujours ce qui va partir (« Envoyer » ou « Suivant »). Le bouton plein écran, à côté d'Écran noir, bascule la page en plein écran ; l'écran reste allumé pendant la session (Wake Lock, ou vidéo muette en boucle quand le réseau local n'est pas en HTTPS). Cibles de 44 px au moins, champs de 16 px au moins.
+- **Préférences** (`styles/preferences.css`) : une ligne par réglage, libellé à gauche, commande à droite (`SettingGroup`, `SettingRow`). Pas de carte ni de bandeau d'accueil. L'aide ne dit que ce que le libellé ne dit pas.
 
 ---
 

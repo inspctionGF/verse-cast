@@ -1,115 +1,120 @@
-import { useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Monitor, WifiOff } from 'lucide-react'
-import { DEFAULT_STAGE_ID, formatTimer, timerRemaining } from '@verse-cast/shared'
-import { PreviewStage } from '../components/PreviewStage'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Maximize, Minimize, Moon, Sun, WifiOff } from 'lucide-react'
+import { DEFAULT_STAGE_ID, type VersePayload } from '@verse-cast/shared'
 import { Combobox } from '../components/Combobox'
+import { MonitorIdleClock, MonitorRail } from '../components/monitor/MonitorRail'
+import { MonitorText } from '../components/monitor/MonitorText'
+import { useAppTheme } from '../hooks/useAppTheme'
 import { useDisplayState } from '../hooks/useDisplayState'
-import { useServerNow } from '../hooks/useServerNow'
+import { useFullscreen } from '../hooks/useFullscreen'
+
+const CONTROLS_MS = 3500
+
+/** Les commandes n'apparaissent qu'au mouvement : pendant la prédication, il ne reste que le texte. */
+function useControlsVisible(): boolean {
+  const [visible, setVisible] = useState(true)
+  useEffect(() => {
+    let timer = 0
+    const wake = () => {
+      setVisible(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setVisible(false), CONTROLS_MS)
+    }
+    wake()
+    const events = ['pointermove', 'pointerdown', 'keydown'] as const
+    events.forEach((name) => window.addEventListener(name, wake))
+    return () => {
+      window.clearTimeout(timer)
+      events.forEach((name) => window.removeEventListener(name, wake))
+    }
+  }, [])
+  return visible
+}
+
+function headingOf([verse]: VersePayload[]): { title: string; detail: string } {
+  if (!verse) return { title: '', detail: '' }
+  const { song } = verse
+  if (!song) return { title: verse.reference, detail: verse.translationCode }
+  const total = song.credits?.total
+  return {
+    title: verse.reference,
+    detail: [song.credits?.section, total ? `${song.slide + 1} sur ${total}` : ''].filter(Boolean).join(', '),
+  }
+}
 
 export function MonitorPage() {
-  const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const stageId = searchParams.get('stage') ?? DEFAULT_STAGE_ID
   const { state, connected, registry, timer, queue } = useDisplayState('monitor', { monitorStageId: stageId })
-  const run = timer?.run ?? null
-  const now = useServerNow(timer, Boolean(run?.endsAt))
-  const remaining = run ? timerRemaining(run, now) : null
-  const stageName = registry?.stages.find((stage) => stage.id === stageId)?.name ?? stageId
-  // Le pasteur a son propre minuteur, avec le dépassement : celui du public ferait doublon.
-  const screen = useMemo(() => ({ ...state, timer: undefined }), [state])
-  // Dans un chant, la suite des paroles ; après la dernière diapositive, l'élément suivant du déroulé.
-  const upcoming = state.verses[0]?.song?.next ?? queue[0]?.reference ?? null
-  const isBlack = state.mode === 'black'
-  const hasVerse = state.mode === 'verse' && state.verses.length > 0
-  const statusTone = !connected ? 'offline' : hasVerse ? 'live' : isBlack ? 'black' : 'idle'
-  const statusLabel = !connected
-    ? 'Connexion perdue'
-    : hasVerse
-      ? 'En direct'
-      : isBlack
-        ? 'Écran noir'
-        : 'En attente'
-  const statusHint = !connected
-    ? 'Vérifiez le serveur VerseCast puis rechargez cette page.'
-    : 'Activez le direct global puis envoyez un verset ou un chant.'
-  const activeReference = hasVerse ? state.verses[0]?.reference : null
-  const translationSummary = hasVerse
-    ? [...new Set(state.verses.map((verse) => verse.translationCode).filter(Boolean))].join(' + ')
-    : null
+  const controls = useControlsVisible()
+  const fullscreen = useFullscreen()
+  const { theme, toggleTheme } = useAppTheme()
+  const themeLabel = theme === 'dark' ? 'Fond clair' : 'Fond sombre'
 
-  const stageOptions = useMemo(
-    () =>
-      (registry?.stages ?? []).map((stage) => ({
-        value: stage.id,
-        label: stage.name,
-      })),
-    [registry?.stages],
-  )
-
-  function handleStageChange(nextStageId: string) {
-    const params = new URLSearchParams(searchParams)
-    params.set('stage', nextStageId)
-    navigate(`/monitor?${params.toString()}`, { replace: true })
+  // L'écran noir cache le texte à la salle, pas à celui qui le lit : on garde le dernier affiché.
+  const [kept, setKept] = useState<{ stageId: string; verses: VersePayload[] }>({ stageId, verses: [] })
+  const shown = state.mode === 'verse' ? state.verses : []
+  if (state.mode !== 'black' && (kept.verses !== shown && (kept.verses.length > 0 || shown.length > 0) || kept.stageId !== stageId)) {
+    setKept({ stageId, verses: shown })
   }
 
+  const black = state.mode === 'black' || Boolean(state.publicBlack)
+  const verses = state.mode === 'black' && kept.stageId === stageId ? kept.verses : shown
+  const live = verses.length > 0 && !black
+  const { title, detail } = headingOf(verses)
+  // Dans un chant, la suite des paroles ; puis le déroulé.
+  const following = verses[0]?.song?.next
+  const upcoming = [...(following ? [following] : []), ...queue.map((item) => item.reference)].slice(0, 3)
+  const stages = registry?.stages ?? []
+
   return (
-    <div className={`vc-pastor-monitor vc-pastor-monitor-${statusTone}`}>
-      <div className="vc-pastor-meta" aria-label="État du moniteur pasteur">
-        <span className="vc-pastor-meta-status">
-          <span className="vc-pastor-meta-dot" aria-hidden="true" />
-          {statusLabel}
+    <main className="pm" data-tally={live ? 'program' : black ? 'black' : 'idle'} data-controls={controls || undefined}>
+      <header className="pm-head">
+        <span className="pm-tally" role="status">
+          {live ? 'À l’antenne' : black ? 'Écran noir : la salle ne voit rien' : 'Rien à l’antenne'}
         </span>
-
-        {activeReference ? <span className="vc-pastor-meta-ref">{activeReference}</span> : null}
-        {translationSummary ? (
-          <span className="vc-pastor-meta-translation">{translationSummary}</span>
-        ) : null}
-
-        {stageOptions.length > 1 ? (
-          <Combobox
-            value={stageId}
-            ariaLabel="Sortie suivie par le moniteur pasteur"
-            options={stageOptions}
-            onChange={handleStageChange}
-            className="vc-pastor-meta-picker"
-            fullWidth
-          />
-        ) : (
-          <span className="vc-pastor-meta-stage">
-            <Monitor className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            {stageName}
-          </span>
-        )}
-      </div>
-
-      {run && remaining !== null ? (
-        <div className="vc-pastor-timer" role="timer" data-late={remaining <= -1000 || undefined}>
-          <span>{run.endsAt === null ? 'En pause' : run.label}</span>
-          <strong>{formatTimer(remaining)}</strong>
+        {title ? <h1>{title}</h1> : null}
+        {detail ? <span className="pm-detail">{detail}</span> : null}
+        <div className="pm-controls">
+          {stages.length > 1 ? (
+            <Combobox
+              value={stageId}
+              ariaLabel="Sortie suivie par ce pupitre"
+              options={stages.map((stage) => ({ value: stage.id, label: stage.name }))}
+              onChange={(next) => {
+                const params = new URLSearchParams(searchParams)
+                params.set('stage', next)
+                setSearchParams(params, { replace: true })
+              }}
+            />
+          ) : null}
+          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label={themeLabel} title={themeLabel} onClick={toggleTheme}>
+            {theme === 'dark' ? <Sun className="rg-icon" /> : <Moon className="rg-icon" />}
+          </button>
+          {fullscreen.supported ? (
+            <button
+              type="button"
+              className="rg-btn rg-btn-icon rg-btn-quiet"
+              aria-label={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
+              title={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
+              onClick={() => void fullscreen.toggle()}
+            >
+              {fullscreen.active ? <Minimize className="rg-icon" /> : <Maximize className="rg-icon" />}
+            </button>
+          ) : null}
         </div>
-      ) : null}
+      </header>
 
-      {upcoming ? (
-        <div className="vc-pastor-next">
-          <span>Ensuite</span>
-          <p>{upcoming}</p>
-        </div>
-      ) : null}
+      {connected ? null : (
+        <p className="pm-offline" role="alert">
+          <WifiOff aria-hidden="true" />
+          Connexion perdue. Le texte affiché n’est plus à jour, reconnexion en cours.
+        </p>
+      )}
 
-      <PreviewStage
-        state={screen}
-        shellClassName="vc-pastor-screen-shell"
-        stageClassName="vc-pastor-screen-stage"
-      />
-
-      {!connected ? (
-        <div className="vc-pastor-offline" role="status">
-          <WifiOff className="h-9 w-9" strokeWidth={1.75} />
-          <p>{statusLabel}</p>
-          <p>{statusHint}</p>
-        </div>
-      ) : null}
-    </div>
+      {verses.length > 0 ? <MonitorText verses={verses} /> : <MonitorIdleClock timer={timer} />}
+      <MonitorRail timer={timer} upcoming={upcoming} />
+    </main>
   )
 }

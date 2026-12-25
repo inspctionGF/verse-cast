@@ -1,5 +1,6 @@
 import type {
   CompanionLoginResult,
+  CompanionPreviewItem,
   CompanionPreviewResult,
   CompanionSetupResult,
   CompanionStatus,
@@ -115,17 +116,11 @@ export async function companionPreview(
   return response.json() as Promise<CompanionPreviewResult>
 }
 
-export function companionDisplay(
-  token: string,
-  ref: string,
-  translation: string,
-  dual = false,
-  secondaryTranslation?: string,
-  song?: SongCue,
-): Promise<{ ok: boolean }> {
+export function companionDisplay(token: string, { reference, ...item }: CompanionPreviewItem & { stageIds?: string[] }): Promise<{ ok: boolean }> {
+  const { translation, dual, secondaryTranslation, song, stageIds } = item
   return companionRequest('/api/companion/display', token, {
     method: 'POST',
-    body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song }),
+    body: JSON.stringify({ ref: reference, translation, dual, secondaryTranslation, song, stageIds }),
   })
 }
 
@@ -133,24 +128,11 @@ export function companionNextInQueue(token: string): Promise<{ ok: boolean }> {
   return companionRequest('/api/companion/queue/next', token, { method: 'POST' })
 }
 
-export function companionSetBlack(token: string): Promise<{ ok: boolean }> {
-  return companionRequest('/api/companion/clear', token, { method: 'POST', body: '{}' })
+/** Un second appui rend à la salle ce qui était affiché. */
+export function companionToggleBlack(token: string): Promise<{ ok: boolean }> {
+  return companionRequest('/api/companion/clear', token, { method: 'POST', body: '{"toggle":true}' })
 }
 
 export function companionReset(token: string): Promise<{ ok: boolean }> {
   return companionRequest('/api/companion/reset', token, { method: 'POST', body: '{}' })
-}
-
-export function companionFlip(token: string): Promise<{ ok: boolean }> {
-  return companionRequest('/api/companion/flip', token, { method: 'POST', body: '{}' })
-}
-
-export function companionDisplayQueueItem(
-  token: string,
-  ref: string,
-  translation: string,
-  dual: boolean,
-  secondaryTranslation?: string,
-): Promise<{ ok: boolean }> {
-  return companionDisplay(token, ref, translation, dual, secondaryTranslation)
 }

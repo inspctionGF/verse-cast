@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { PreferencesSection } from '../components/preferences/types'
 import { useVerseCastDesktop } from './useVerseCastDesktop'
 
 export function useDesktopPreferencesNavigation() {
@@ -9,7 +8,7 @@ export function useDesktopPreferencesNavigation() {
 
   useEffect(() => {
     if (!desktop?.onOpenPreferences) return
-    return desktop.onOpenPreferences((section: PreferencesSection) => {
+    return desktop.onOpenPreferences((section) => {
       navigate(`/preferences?section=${encodeURIComponent(section)}`)
     })
   }, [desktop, navigate])

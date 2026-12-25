@@ -1,4 +1,5 @@
 import type { SongProgram } from './song-types.js'
+import type { StageScreen } from './stage-screen.js'
 import type { DisplayState, DisplayTransition, ThemeConfig, VersePayload } from './types.js'
 
 export const DEFAULT_STAGE_ID = 'main'
@@ -57,6 +58,7 @@ export interface StageConfig {
   /** Thème auquel ces réglages sont liés ; absent : le thème actuel de la sortie. */
   themeOverridesFor?: string
   contentOverride?: StageContentOverride
+  screen?: StageScreen
   output: StageOutputConfig
   ndi: StageNdiConfig
   electron?: StageElectronConfig

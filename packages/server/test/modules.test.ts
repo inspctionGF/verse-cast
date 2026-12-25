@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
-import { resolveSongContent } from '@verse-cast/shared'
+import { COMPANION_TOKEN_HEADER, resolveSongContent } from '@verse-cast/shared'
 import { startTestServer } from './harness.js'
 
 const LYRICS = '[Couplet]\nGrand Dieu\n> Gran Bondye\n\n[Refrain]\nGloire'
@@ -52,6 +52,41 @@ test('une sortie peut ne montrer que les chants', async () => {
   await sendSong()
   assert.equal((await live('stream')).mode, 'verse')
   await stream({})
+})
+
+test('un envoi ciblé laisse les autres écrans sur leur contenu', async () => {
+  await sendVerse()
+  const only = (stageIds: string[], slide = 1) => server.call('POST', '/api/display', { song: { id, slide }, stageIds })
+  await only(['stream'])
+  assert.deepEqual([await texts('main'), await texts('stream')], [['Verset 16'], ['Gloire']])
+
+  // L'écran noir reste général, et chacun retrouve ensuite son contenu.
+  await server.call('POST', '/api/clear', { toggle: true })
+  assert.deepEqual([(await live('main')).mode, (await live('stream')).mode], ['black', 'black'])
+  await only(['stream'], 0)
+  assert.deepEqual([(await live('main')).mode, await texts('stream')], ['black', ['Grand Dieu']])
+  await server.call('POST', '/api/clear', { toggle: true })
+  await server.call('POST', '/api/clear', { toggle: true })
+  assert.deepEqual([await texts('main'), await texts('stream')], [['Verset 16'], ['Grand Dieu']])
+
+  await server.call('POST', '/api/reset', { stageIds: ['main'] })
+  assert.deepEqual([await texts('main'), await texts('stream')], [[], ['Grand Dieu']])
+  await sendSong(1)
+  assert.deepEqual([await texts('main'), await texts('stream')], [['Gloire'], ['Gloire']])
+})
+
+test('un élément du déroulé garde ses écrans, jusque dans l’agenda', async () => {
+  await sendVerse()
+  await server.call('POST', '/api/queue', { song: { id, slide: 1 }, stageIds: ['stream'] })
+  const { queue } = (await server.call('GET', '/api/queue')).body
+  const items = queue.map(({ reference, translation, dual, song, stageIds }: Record<string, unknown>) => ({ reference, translation, dual, song, stageIds }))
+  const { agenda } = (await server.call('POST', '/api/agendas', { name: 'Ciblé', items })).body
+  await server.call('POST', `/api/agendas/${agenda.id}/load`, {})
+  await server.call('POST', '/api/queue/next', {})
+  assert.deepEqual([await texts('main'), await texts('stream')], [['Verset 16'], ['Gloire']])
+  // Des écrans qui n'existent plus : l'envoi va partout plutôt que nulle part.
+  await server.call('POST', '/api/display', { ref: 'Jean 3:17', translation: 'LSG', stageIds: ['disparue'] })
+  assert.deepEqual([await texts('main'), await texts('stream')], [['Verset 17'], ['Verset 17']])
 })
 
 test('la diapositive suivante est annoncée, sauf à la fin', async () => {
@@ -128,10 +163,49 @@ test('le retour scène garde les paroles en écran noir et annonce la suite', as
   assert.deepEqual(await texts(scene.id), [])
 })
 
+test('fond et image propres à une sortie, sans toucher aux autres', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const upload = async (name: string) => (await server.call('POST', '/api/assets', { filename: name, data: png })).body.url
+  const [used, spare] = [await upload('Logo église.png'), await upload('Ancien.png')]
+  const overlay = { enabled: true, url: used, position: 'top-right', scale: 20, opacity: 0.8, blur: 0, marginX: 10, marginY: 10 }
+  const screen = { background: { mode: 'color', color: '#804020', url: null, opacity: 0.5 }, alwaysBackground: false, overlay }
+  assert.equal((await server.call('PATCH', '/api/stages/stream', { screen })).status, 200)
+
+  await server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: 'LSG' })
+  const state = await live('stream')
+  assert.equal(state.theme.backgroundColor, '#402010')
+  assert.equal(state.overlay.url, used)
+  assert.equal((await live('main')).overlay, undefined)
+  await server.call('POST', '/api/reset', {})
+  assert.deepEqual([(await live('stream')).noBackground, (await live('stream')).overlay], [true, undefined])
+  assert.equal((await server.call('PATCH', '/api/stages/stream', { screen: { ...screen, overlay: { ...overlay, url: 'https://ailleurs' } } })).status, 400)
+
+  const media = async () => (await server.call('GET', '/api/assets')).body.media
+  const logo = (await media()).find((item: { url: string }) => item.url === used)
+  assert.deepEqual([logo.name, logo.usedBy], ['Logo église', ['sortie « OBS / Stream »']])
+  const { body } = await server.call('DELETE', '/api/assets', {})
+  assert.ok(body.kept === 1 && body.deleted >= 1)
+  const left = (await media()).map((item: { url: string }) => item.url)
+  assert.ok(left.includes(used) && !left.includes(spare) && left.includes('/fonds/aube.jpg'))
+  assert.equal((await server.call('DELETE', '/api/assets', { urls: ['/fonds/aube.jpg', '/uploads/../settings.json'] })).body.deleted, 0)
+})
+
 test('deux sorties ne peuvent pas partager un nom NDI', async () => {
   const rename = (sourceName: string) => server.call('PATCH', '/api/stages/stream', { ndi: { sourceName } })
   assert.equal((await rename('versecast-main')).status, 409)
   assert.equal((await rename('  ')).status, 400)
   assert.equal((await rename('Eglise-Stream')).status, 200)
   assert.equal((await server.call('GET', '/api/stages/stream/ndi')).body.sourceName, 'Eglise-Stream')
+})
+
+test('le compagnon met l’écran noir puis rend le texte au second appui', async () => {
+  const { pin } = (await server.call('POST', '/api/companion/setup', { enabled: true })).body
+  const { token } = (await server.call('POST', '/api/companion/login', { pin })).body
+  const press = () => server.call('POST', '/api/companion/clear', { toggle: true }, { [COMPANION_TOKEN_HEADER]: token })
+  await server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: 'LSG' })
+  assert.equal((await press()).status, 200)
+  assert.equal((await live('main')).mode, 'black')
+  await press()
+  assert.equal((await live('main')).verses[0].text, 'Verset 16')
+  await server.call('POST', '/api/companion/setup', { enabled: false })
 })

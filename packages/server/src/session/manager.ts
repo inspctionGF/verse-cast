@@ -40,11 +40,12 @@ export class SessionManager {
     dual: boolean,
     secondaryTranslation?: string,
     song?: SongCue,
+    stageIds?: string[],
   ): QueuedVerse[] | null {
     if (isVerseInQueue(reference, this.queue, song)) {
       return null
     }
-    this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation, song))
+    this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation, song, stageIds))
     this.persist()
     return this.getQueue()
   }
@@ -54,7 +55,7 @@ export class SessionManager {
     const next = [...this.queue]
     for (const item of items) {
       if (isVerseInQueue(item.reference, next, item.song)) continue
-      next.push(verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song))
+      next.push(verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song, item.stageIds))
     }
     this.queue = next
     this.persist()
@@ -97,7 +98,7 @@ export class SessionManager {
     const accepted = items.slice(0, limit)
     for (const item of accepted) {
       this.queue.push(
-        verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song),
+        verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song, item.stageIds),
       )
     }
     this.persist()

@@ -10,13 +10,18 @@ export function useThemeWebFont(theme: ThemeConfig) {
   }, [theme.fontPreset, theme.fontFamily])
 }
 
-/** Charge toutes les polices d'un canevas. */
-export function useCanvasWebFonts(design: CanvasDesign | null) {
-  const families = [...new Set(design?.elements.flatMap((element) => (element.text ? [element.text.fontFamily] : [])))].join('|')
+/** Charge les polices nommées par ces piles CSS. */
+export function useWebFonts(stacks: string[]) {
+  const families = [...new Set(stacks)].join('|')
   useEffect(() => {
     for (const stack of families.split('|')) {
       const family = extractInstalledFontName(stack)
       if (family) loadGoogleFont(family)
     }
   }, [families])
+}
+
+/** Charge toutes les polices d'un canevas. */
+export function useCanvasWebFonts(design: CanvasDesign | null) {
+  useWebFonts(design?.elements.flatMap((element) => (element.text ? [element.text.fontFamily] : [])) ?? [])
 }

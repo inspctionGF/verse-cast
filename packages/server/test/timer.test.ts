@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
-import { applyTimerAction, estimateTimerEnd, formatTimer, nextTimeOfDay, timerRemaining } from '@verse-cast/shared'
+import { applyTimerAction, DEFAULT_TIMER_LOOK, estimateTimerEnd, formatTimer, formatTimerAs, nextTimeOfDay, parseTimerProgram, readTimer, timerRemaining } from '@verse-cast/shared'
 import { startTestServer } from './harness.js'
 
 const MINUTE = 60_000
@@ -11,7 +11,7 @@ const steps = [
 
 test('le temps restant se lit sans ambiguïté, dépassement compris', () => {
   assert.deepEqual(
-    [5 * MINUTE, 4 * MINUTE + 100, 1, 0, -500, -130_000, 65 * MINUTE].map(formatTimer),
+    [5 * MINUTE, 4 * MINUTE + 100, 1, 0, -500, -130_000, 65 * MINUTE].map((ms) => formatTimer(ms)),
     ['05:00', '04:01', '00:01', '00:00', '00:00', '−02:10', '1:05:00'],
   )
 })
@@ -44,6 +44,32 @@ test('le programme avance étape par étape et annonce sa fin', () => {
   const second = applyTimerAction({ run: first, steps }, { type: 'next-step' }, 0)!
   assert.equal(second.label, 'Prédication')
   assert.equal(applyTimerAction({ run: second, steps }, { type: 'next-step' }, 0), undefined)
+})
+
+test('chronomètre : il monte, s’ajuste dans le bon sens et ne descend pas sous zéro', () => {
+  const rules = DEFAULT_TIMER_LOOK
+  let run = applyTimerAction({ run: null, steps }, { type: 'start-up', label: '' }, 0)!
+  assert.equal(readTimer(run, 65_900, rules).text, '01:05')
+  run = applyTimerAction({ run, steps }, { type: 'adjust', minutes: 1 }, 60_000)!
+  assert.equal(readTimer(run, 60_000, rules).text, '02:00')
+  run = applyTimerAction({ run, steps }, { type: 'adjust', minutes: -9 }, 60_000)!
+  assert.equal(readTimer(run, 60_000, rules).text, '00:00')
+})
+
+test('alertes, progression et formats', () => {
+  const run = applyTimerAction({ run: null, steps }, { type: 'start', label: '', minutes: 5 }, 0)!
+  const at = (seconds: number, extra = {}) => readTimer(run, seconds * 1000, { ...DEFAULT_TIMER_LOOK, ...extra })
+  assert.deepEqual([10, 245, 275, 301].map((second) => at(second).phase), ['normal', 'warning', 'critical', 'over'])
+  assert.equal(at(150).progress, 0.5)
+  assert.deepEqual([at(310).text, at(310, { overrun: true }).text], ['00:00', '−00:10'])
+  assert.deepEqual([formatTimerAs(5 * MINUTE, 'short'), formatTimerAs(5 * MINUTE, 'hours'), formatTimerAs(65 * MINUTE, 'hours')], ['5:00', '00:05:00', '01:05:00'])
+})
+
+test('un ordre du culte collé devient un programme', () => {
+  assert.deepEqual(
+    parseTimerProgram('10:00 Accueil\n10h15 - Louange\n1. Prédication – 35 min\n- Lecture Psaume 23\nSainte cène (1h05)\nAnnonces : 5\n11:50-12:00 Bénédiction\n').map(({ label, minutes }) => [label, minutes]),
+    [['Accueil', 15], ['Louange', 10], ['Prédication', 35], ['Lecture Psaume 23', 10], ['Sainte cène', 65], ['Annonces', 5], ['Bénédiction', 10]],
+  )
 })
 
 let server: Awaited<ReturnType<typeof startTestServer>>
@@ -94,4 +120,38 @@ test('les demandes invalides sont refusées', async () => {
   assert.equal((await server.call('POST', '/api/timer', { type: 'start-until', time: '99:99' })).status, 409)
   assert.equal((await server.call('POST', '/api/timer', { type: 'pause' })).status, 409)
   assert.equal((await server.call('PATCH', '/api/timer', { display: 'géant' })).status, 400)
+})
+
+test('le minuteur prend un écran, puis lui rend sa place au premier envoi', async () => {
+  await server.call('PATCH', '/api/timer', { display: 'hidden' })
+  await server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: 'LSG' })
+  await start()
+  await server.call('PATCH', '/api/timer', { onAir: ['main', 'stream'] })
+  assert.deepEqual([(await live()).timer.mode, (await live('stream')).timer.mode], ['board', 'board'])
+  await server.call('POST', '/api/display', { ref: 'Jean 3:17', translation: 'LSG', stageIds: ['stream'] })
+  assert.deepEqual([(await live()).timer?.mode, (await live('stream')).timer?.mode], ['board', undefined])
+  assert.deepEqual((await server.call('GET', '/api/timer')).body.timer.onAir, ['main'])
+  // Retiré, l'écran retrouve ce qu'il montrait.
+  await server.call('PATCH', '/api/timer', { onAir: [] })
+  assert.equal((await live()).verses[0].text, 'Verset 16')
+  await server.call('PATCH', '/api/timer', { onAir: ['main'] })
+  await server.call('POST', '/api/reset', {})
+  assert.deepEqual((await server.call('GET', '/api/timer')).body.timer.onAir, [])
+  assert.equal((await live()).timer, undefined)
+})
+
+test('l’horloge suit les réglages du minuteur, et le programme avance seul', async () => {
+  const { stage } = (await server.call('POST', '/api/stages', { name: 'Horloge', role: 'horloge' })).body
+  const idle = (await live(stage.id)).timer
+  assert.deepEqual([idle.mode, idle.run], ['board', null])
+  const look = { ...DEFAULT_TIMER_LOOK, color: '#00ff00' }
+  await server.call('PATCH', '/api/timer', { look, autoNext: true, steps: [{ id: 'a', label: 'Un', minutes: 1 }, { id: 'b', label: 'Deux', minutes: 1 }] })
+  await server.call('POST', '/api/timer', { type: 'next-step' })
+  await server.call('POST', '/api/timer', { type: 'flash' })
+  const board = (await live(stage.id)).timer
+  assert.deepEqual([board.look.color, board.next, board.flashAt > 0], ['#00ff00', 'Deux', true])
+  await server.call('POST', '/api/timer', { type: 'adjust', minutes: -1 })
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  assert.equal((await server.call('GET', '/api/timer')).body.timer.run.label, 'Deux')
+  assert.equal((await server.call('PATCH', '/api/timer', { look: { ...look, color: 'rouge' } })).status, 400)
 })

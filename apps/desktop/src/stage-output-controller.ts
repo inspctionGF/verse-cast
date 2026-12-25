@@ -196,12 +196,27 @@ export class StageOutputController {
 
   async projectStageToDisplay(stageId: string, displayId: string): Promise<void> {
     await this.ensureStageLive(stageId)
+    const previous = await this.fetchAllStages()
+    const from = previous.find((item) => item.id === stageId)?.electron?.displayId
+    // Une fenêtre déjà en plein écran ne change pas d'écran : on la recrée sur le nouveau.
+    if (from && from !== displayId) this.detachStageWindow(stageId)
     await this.patchStageElectron(stageId, { displayId })
     const stage = await this.fetchStage(stageId)
     if (!stage) return
     await this.ensureStageWindow(stage, { forceReload: true })
     await this.pushStageState(stageId)
     this.applyStageVisibility(stageId)
+
+    // La sortie recouvre la régie : elle prend le clavier pour qu'Échap la referme.
+    const parent = this.options.getParentWindow?.()
+    if (parent && String(screen.getDisplayMatching(parent.getBounds()).id) === displayId) {
+      this.getWindow(stageId)?.focus()
+    }
+
+    // Un écran ne montre qu'une sortie : la nouvelle remplace celle qui l'occupait.
+    for (const item of previous) {
+      if (item.id !== stageId && item.electron?.displayId === displayId) await this.stopStageProjection(item.id)
+    }
   }
 
   async stopStageProjection(stageId: string): Promise<void> {
@@ -660,6 +675,8 @@ export class StageOutputController {
     this.attachNdiSender(stage, created)
 
     created.on('closed', () => {
+      // Fenêtre déjà remplacée : ses réglages appartiennent à la nouvelle.
+      if (this.windows.get(stage.id) !== created) return
       this.ndiSenders.get(stage.id)?.stop()
       this.ndiSenders.delete(stage.id)
       this.windows.delete(stage.id)
@@ -676,12 +693,12 @@ export class StageOutputController {
     this.ndiSenders.get(stageId)?.stop()
     this.ndiSenders.delete(stageId)
     const win = this.windows.get(stageId)
-    if (win && !win.isDestroyed()) {
-      win.destroy()
-    }
     this.windows.delete(stageId)
     this.windowModes.delete(stageId)
     this.appliedVisibilityKeys.delete(stageId)
+    if (win && !win.isDestroyed()) {
+      win.destroy()
+    }
   }
 
   private attachProjectionKeyboard(win: BrowserWindow, stageId: string): void {

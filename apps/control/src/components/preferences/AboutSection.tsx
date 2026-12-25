@@ -1,99 +1,66 @@
-import { ExternalLink, Heart, LifeBuoy, ListChecks, Sparkles, Users } from 'lucide-react'
-import {
-  VERSECAST_APP_NAME,
-  VERSECAST_COPYRIGHT,
-  VERSECAST_CREDITS,
-  VERSECAST_KEY_FEATURES,
-  VERSECAST_LICENSE_LABEL,
-  VERSECAST_OVERVIEW,
-  VERSECAST_SUPPORT,
-} from '@verse-cast/shared'
+import { useEffect, useState } from 'react'
+import { VERSECAST_COPYRIGHT, VERSECAST_CREDITS, VERSECAST_LICENSE_LABEL, VERSECAST_SUPPORT, type NetworkInfo } from '@verse-cast/shared'
+import { fetchNetworkInfo } from '../../lib/api'
+import { CopyButton, SettingGroup, SettingRow } from './layout'
+import { UpdatesSection } from './UpdatesSection'
 
-interface AboutSectionProps {
-  appVersion?: string | null
-}
+export function AboutSection({ appVersion, isDesktop }: { appVersion?: string | null; isDesktop: boolean }) {
+  const [network, setNetwork] = useState<NetworkInfo | null>(null)
+  useEffect(() => {
+    fetchNetworkInfo().then(setNetwork).catch(console.error)
+  }, [])
 
-export function AboutSection({ appVersion }: AboutSectionProps) {
+  const diagnostic = network
+    ? [
+        `VerseCast ${appVersion ?? 'version inconnue'}`,
+        `Ordinateur : ${network.hostname}`,
+        `Serveur : ${network.lanHost}:${network.port}`,
+        ...network.addresses.map((entry) => `${entry.interface} : ${entry.address}`),
+      ].join('\n')
+    : ''
+
   return (
-    <div className="vc-prefs-section">
-      <h2 className="vc-prefs-section-title">À propos</h2>
-      <p className="vc-prefs-section-desc">
-        Présentation, fonctionnalités, crédits et assistance pour {VERSECAST_APP_NAME}.
+    <>
+      <UpdatesSection appVersion={appVersion} />
+      <SettingGroup title="Aide">
+        {VERSECAST_SUPPORT.channels.map((channel) => (
+          <SettingRow key={channel.label} label={channel.label}>
+            {channel.href ? (
+              <a className="pf-link" href={channel.href} target="_blank" rel="noopener noreferrer">
+                {channel.value}
+              </a>
+            ) : (
+              <span>{channel.value}</span>
+            )}
+          </SettingRow>
+        ))}
+        {isDesktop ? <SettingRow label="Thèmes, agendas et chants enregistrés" hint="Menu Aide, Dossier de données" /> : null}
+      </SettingGroup>
+      {network ? (
+        <SettingGroup title="Diagnostic" hint="À joindre quand vous signalez un problème.">
+          <SettingRow label="Ordinateur">
+            <span className="pf-url">{network.hostname}</span>
+          </SettingRow>
+          <SettingRow label="Adresse du serveur">
+            <span className="pf-url">
+              {network.lanHost}:{network.port}
+            </span>
+          </SettingRow>
+          <SettingRow label="Tout le diagnostic">
+            <CopyButton value={diagnostic} label="le diagnostic" />
+          </SettingRow>
+        </SettingGroup>
+      ) : null}
+      <SettingGroup title="Crédits">
+        {VERSECAST_CREDITS.map((credit) => (
+          <SettingRow key={credit.role} label={credit.role} hint={credit.detail}>
+            <span>{credit.name}</span>
+          </SettingRow>
+        ))}
+      </SettingGroup>
+      <p className="pf-hint">
+        {VERSECAST_COPYRIGHT}, licence {VERSECAST_LICENSE_LABEL}.
       </p>
-
-      <section className="vc-prefs-about-block">
-        <h3 className="vc-prefs-about-heading">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
-          Aperçu
-        </h3>
-        <p className="vc-prefs-about-text">{VERSECAST_OVERVIEW}</p>
-        {appVersion ? (
-          <p className="vc-prefs-about-version">
-            Version {appVersion}
-          </p>
-        ) : null}
-      </section>
-
-      <section className="vc-prefs-about-block">
-        <h3 className="vc-prefs-about-heading">
-          <ListChecks className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
-          Fonctionnalités clés
-        </h3>
-        <ul className="vc-prefs-about-features">
-          {VERSECAST_KEY_FEATURES.map((feature) => (
-            <li key={feature}>{feature}</li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="vc-prefs-about-block">
-        <h3 className="vc-prefs-about-heading">
-          <Users className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
-          Crédits
-        </h3>
-        <ul className="vc-prefs-about-credits">
-          {VERSECAST_CREDITS.map((entry) => (
-            <li key={entry.role} className="vc-prefs-about-credit">
-              <p className="vc-prefs-about-credit-role">{entry.role}</p>
-              <p className="vc-prefs-about-credit-name">{entry.name}</p>
-              <p className="vc-prefs-about-credit-detail">{entry.detail}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="vc-prefs-about-block">
-        <h3 className="vc-prefs-about-heading">
-          <LifeBuoy className="h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />
-          Support
-        </h3>
-        <p className="vc-prefs-about-text">{VERSECAST_SUPPORT.intro}</p>
-        <ul className="vc-prefs-about-support">
-          {VERSECAST_SUPPORT.channels.map((channel) => (
-            <li key={channel.label} className="vc-prefs-about-support-row">
-              <span className="vc-prefs-about-support-label">{channel.label}</span>
-              {channel.href ? (
-                <a
-                  href={channel.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="vc-prefs-about-support-link"
-                >
-                  {channel.value}
-                  <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={2} />
-                </a>
-              ) : (
-                <span className="vc-prefs-about-support-value">{channel.value}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <p className="vc-prefs-note vc-prefs-about-footer">
-        <Heart className="inline h-3.5 w-3.5 text-[var(--vc-accent)]" strokeWidth={2} />{' '}
-        {VERSECAST_COPYRIGHT} · Licence {VERSECAST_LICENSE_LABEL} (au choix).
-      </p>
-    </div>
+    </>
   )
 }

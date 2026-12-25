@@ -11,6 +11,8 @@ export interface QueuedVerse {
   secondaryTranslation?: string
   dual: boolean
   song?: SongCue
+  /** Sorties prévues pour cet élément ; absent : celles choisies au moment de l'envoi. */
+  stageIds?: string[]
   addedAt: number
 }
 
@@ -66,6 +68,7 @@ export function verseToQueueItem(
   dual: boolean,
   secondaryTranslation?: string,
   song?: SongCue,
+  stageIds?: string[],
 ): QueuedVerse {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -74,6 +77,7 @@ export function verseToQueueItem(
     secondaryTranslation,
     dual,
     song,
+    stageIds: stageIds?.length ? stageIds : undefined,
     addedAt: Date.now(),
   }
 }

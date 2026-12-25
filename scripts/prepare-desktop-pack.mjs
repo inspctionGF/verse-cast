@@ -91,6 +91,7 @@ mkdirSync(SERVER_DIR, { recursive: true })
 mkdirSync(NODE_MODULES, { recursive: true })
 
 cpSync(join(ROOT, 'packages/server/dist'), SERVER_DIR, { recursive: true })
+cpSync(join(ROOT, 'packages/server/media'), join(SERVER_DIR, 'media'), { recursive: true })
 writeFileSync(join(SERVER_DIR, 'package.json'), JSON.stringify({ type: 'module' }, null, 2))
 
 mkdirSync(join(NODE_MODULES, '@verse-cast/shared'), { recursive: true })

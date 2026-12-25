@@ -1,15 +1,9 @@
-import { uploadAsset } from './api'
+import { uploadMediaFile } from './api'
 
-const MAX_BYTES = 5 * 1024 * 1024
+const MAX_BYTES = 300 * 1024 * 1024
 
-/** Envoie une image au serveur et renvoie son adresse. */
-export async function uploadImage(file: File): Promise<string> {
-  if (file.size > MAX_BYTES) throw new Error('Image trop volumineuse (maximum 5 Mo).')
-  const base64 = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
-    reader.onerror = () => reject(new Error('Lecture du fichier impossible.'))
-    reader.readAsDataURL(file)
-  })
-  return (await uploadAsset(file.name, base64)).url
+/** Copie une image ou une vidéo dans la médiathèque et renvoie son adresse. */
+export async function uploadMedia(file: File): Promise<string> {
+  if (file.size > MAX_BYTES) throw new Error('Fichier trop volumineux (maximum 300 Mo).')
+  return (await uploadMediaFile(file)).url
 }

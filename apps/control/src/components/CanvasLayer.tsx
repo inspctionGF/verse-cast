@@ -4,12 +4,13 @@ import {
   buildTextOutline,
   CANVAS_POLYGONS,
   canvasIsTicking,
+  DEFAULT_TIMER_LOOK,
   findTextFit,
-  formatTimer,
   hexToRgba,
   isElementShown,
+  isVideoUrl,
+  readTimer,
   renderCanvasText,
-  timerRemaining,
   verseCastAssetUrl,
   type CanvasDesign,
   type CanvasElement,
@@ -18,6 +19,7 @@ import {
   type CanvasText,
   type CanvasValues,
   type DisplayState,
+  type ScreenOverlay,
 } from '@verse-cast/shared'
 
 /** Copie identique dans apps/control et apps/renderer. */
@@ -43,12 +45,48 @@ function useLiveValues(design: CanvasDesign, clock: DisplayState['clock']) {
 
   const heure = HOUR.format(now)
   const date = DAY.format(now)
-  const minuteur = clock ? formatTimer(Math.max(0, timerRemaining(clock.run, now + offset))) : ''
+  const minuteur = clock ? readTimer(clock.run, now + offset, clock.look ?? DEFAULT_TIMER_LOOK).text : ''
   const minuteurNom = clock?.run.label ?? ''
   return useMemo(() => ({ heure, date, minuteur, minuteur_nom: minuteurNom }), [heure, date, minuteur, minuteurNom])
 }
 
 const shadowCss = ({ x, y, blur, color, opacity }: CanvasShadow) => `${x}px ${y}px ${blur}px ${hexToRgba(color, opacity)}`
+
+const THUMBNAIL_SCALE = 0.15
+const CHECK_MS = 1500
+
+/**
+ * Vidéo muette en boucle. Sa position suit l'horloge : deux copies de la même vidéo, pendant un
+ * fondu ou sur deux écrans, montrent la même image. Une vignette reste figée pour ménager l'ordinateur.
+ */
+export function LoopVideo({ url, style }: { url: string; style?: CSSProperties }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    // React n'écrit pas toujours l'attribut `muted`, sans lequel la lecture automatique est refusée.
+    video.muted = true
+    const align = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = (Date.now() / 1000) % video.duration
+    }
+    const update = () => {
+      const { width } = video.getBoundingClientRect()
+      const shown = video.offsetWidth > 0 && width / video.offsetWidth >= THUMBNAIL_SCALE
+      if (shown && video.paused) {
+        align()
+        video.play().catch(() => undefined)
+      } else if (!shown && !video.paused) video.pause()
+    }
+    video.addEventListener('loadedmetadata', update)
+    update()
+    const interval = window.setInterval(update, CHECK_MS)
+    return () => {
+      video.removeEventListener('loadedmetadata', update)
+      window.clearInterval(interval)
+    }
+  }, [url])
+  return <video ref={ref} src={verseCastAssetUrl(url)} loop muted playsInline preload="auto" style={style} />
+}
 
 function fillStyle(fill: CanvasFill): CSSProperties {
   if (fill.type === 'none') return {}
@@ -56,6 +94,7 @@ function fillStyle(fill: CanvasFill): CSSProperties {
   if (fill.type === 'gradient') {
     return { backgroundImage: `linear-gradient(${fill.angle}deg, ${hexToRgba(fill.from, fill.opacity)}, ${hexToRgba(fill.to, fill.opacity)})` }
   }
+  if (isVideoUrl(fill.url)) return { opacity: fill.opacity, overflow: 'hidden' }
   return {
     backgroundImage: `url(${JSON.stringify(verseCastAssetUrl(fill.url) ?? '')})`,
     backgroundSize: fill.fit === 'fill' ? '100% 100%' : fill.fit,
@@ -63,6 +102,11 @@ function fillStyle(fill: CanvasFill): CSSProperties {
     backgroundRepeat: 'no-repeat',
     opacity: fill.opacity,
   }
+}
+
+function FillVideo({ fill }: { fill: CanvasFill }) {
+  if (fill.type !== 'image' || !isVideoUrl(fill.url)) return null
+  return <LoopVideo url={fill.url} style={{ display: 'block', width: '100%', height: '100%', objectFit: fill.fit }} />
 }
 
 function ShapeLayer({ element }: { element: CanvasElement }) {
@@ -81,7 +125,9 @@ function ShapeLayer({ element }: { element: CanvasElement }) {
           ...(clip ? { clipPath: clip } : { borderRadius: radius }),
           ...(blur > 0 ? { backdropFilter: `blur(${blur}px)` } : {}),
         }}
-      />
+      >
+        <FillVideo fill={fill} />
+      </div>
       {stroke.width > 0 ? (
         polygon ? (
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
@@ -197,16 +243,45 @@ interface CanvasLayerProps {
   transition: { type: 'fade' | 'slide'; durationMs: number }
   transparent: boolean
   clock: DisplayState['clock']
+  overlay?: ScreenOverlay
 }
 
-export function CanvasLayer({ design, active, incoming, incomingOpacity, transition, transparent, clock }: CanvasLayerProps) {
+/** Image de la sortie, entre le fond et le texte. */
+export function OverlayImage({ overlay }: { overlay: ScreenOverlay }) {
+  const { position, marginX, marginY } = overlay
+  const right = position.endsWith('right')
+  const left = position.endsWith('left')
+  const bottom = position.startsWith('bottom')
+  const top = position.startsWith('top')
+  const style: CSSProperties = {
+    position: 'absolute',
+    width: `${overlay.scale}%`,
+    maxWidth: 'none',
+    height: 'auto',
+    ...(right ? { right: marginX } : { left: left ? marginX : `calc(50% + ${marginX}px)` }),
+    ...(bottom ? { bottom: marginY } : { top: top ? marginY : `calc(50% + ${marginY}px)` }),
+    transform: `translate(${left || right ? 0 : '-50%'}, ${top || bottom ? 0 : '-50%'})`,
+    opacity: overlay.opacity,
+    filter: overlay.blur > 0 ? `blur(${overlay.blur}px)` : undefined,
+  }
+  return isVideoUrl(overlay.url) ? <LoopVideo url={overlay.url!} style={style} /> : <img alt="" src={verseCastAssetUrl(overlay.url)} style={style} />
+}
+
+export function CanvasLayer({ design, active, incoming, incomingOpacity, transition, transparent, clock, overlay }: CanvasLayerProps) {
   const live = useLiveValues(design, clock)
   const before = useMemo(() => buildCanvasValues(active, live), [active, live])
   const after = useMemo(() => (incoming ? buildCanvasValues(incoming, live) : null), [incoming, live])
 
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-      {transparent ? null : <div style={{ position: 'absolute', inset: 0, ...fillStyle(design.background) }} />}
+      {transparent ? null : (
+        <div style={{ position: 'absolute', inset: 0, background: '#000' }}>
+          <div style={{ position: 'absolute', inset: 0, ...fillStyle(design.background) }}>
+            <FillVideo fill={design.background} />
+          </div>
+        </div>
+      )}
+      {overlay ? <OverlayImage overlay={overlay} /> : null}
       {design.elements.map((element) => {
         const wasShown = isElementShown(element, active, before)
         const willShow = incoming && after ? isElementShown(element, incoming, after) : wasShown

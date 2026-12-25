@@ -1,145 +1,73 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, KeyRound, RefreshCw, Smartphone } from 'lucide-react'
 import { fetchCompanionStatus, setupCompanion } from '../lib/companion-api'
+import { CopyButton, LinkRow, SettingRow } from './preferences/layout'
+import { Switch } from './regie/Switch'
 
-interface CompanionSetupPanelProps {
-  companionUrl?: string
-  onCopy?: (key: string, value: string) => void
-}
-
-async function copyText(value: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(value)
-    return true
-  } catch {
-    return false
-  }
-}
-
-export function CompanionSetupPanel({ companionUrl, onCopy }: CompanionSetupPanelProps) {
-  const [enabled, setEnabled] = useState(false)
-  const [activeSessions, setActiveSessions] = useState(0)
-  const [loading, setLoading] = useState(true)
+/** Active le compagnon et montre son code. Le code n'est lisible qu'au moment où il est créé. */
+export function CompanionSetupPanel({ companionUrl }: { companionUrl?: string }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [sessions, setSessions] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [revealedPin, setRevealedPin] = useState<string | null>(null)
+  const [pin, setPin] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     const status = await fetchCompanionStatus()
     setEnabled(status.enabled)
-    setActiveSessions(status.activeSessions)
+    setSessions(status.activeSessions)
   }, [])
 
   useEffect(() => {
-    void refresh()
-      .catch(() => setEnabled(false))
-      .finally(() => setLoading(false))
+    refresh().catch(() => setEnabled(false))
   }, [refresh])
 
-  async function handleToggle() {
+  async function setup(options: Parameters<typeof setupCompanion>[0]) {
     setBusy(true)
     setError(null)
     try {
-      const result = await setupCompanion({ enabled: !enabled })
-      setEnabled(result.enabled)
-      if (result.pin) setRevealedPin(result.pin)
+      const result = await setupCompanion(options)
+      setPin(result.pin ?? null)
       await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Configuration impossible.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Réglage impossible.')
     } finally {
       setBusy(false)
     }
-  }
-
-  async function handleRegenerate() {
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await setupCompanion({ enabled: true, regenerate: true })
-      if (result.pin) setRevealedPin(result.pin)
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Régénération impossible.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleCopyPin() {
-    if (!revealedPin) return
-    const ok = await copyText(revealedPin)
-    if (ok) onCopy?.('companion-pin', revealedPin)
-  }
-
-  async function handleCopyUrl() {
-    if (!companionUrl) return
-    const ok = await copyText(companionUrl)
-    if (ok) onCopy?.('companion', companionUrl)
-  }
-
-  if (loading) {
-    return <p className="vc-broadcast-loading">Chargement du compagnon…</p>
   }
 
   return (
-    <div className="vc-companion-setup">
-      <div className="vc-companion-setup-header">
-        <Smartphone className="h-4 w-4 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
-        <div>
-          <p className="vc-broadcast-link-label">Compagnon téléphone</p>
-          <p className="vc-companion-setup-hint">
-            Permet à un membre de l&apos;équipe de contrôler la projection depuis son mobile (PIN requis).
-          </p>
-        </div>
-      </div>
-
-      {companionUrl ? (
-        <div className="vc-broadcast-link-row">
-          <div className="vc-broadcast-link-copy">
-            <p className="vc-broadcast-link-label">Lien compagnon</p>
-            <p className="vc-broadcast-link-url">{companionUrl}</p>
-          </div>
-          <button type="button" className="vc-broadcast-copy-btn" aria-label="Copier le lien compagnon" onClick={() => void handleCopyUrl()}>
-            <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        </div>
+    <>
+      <SettingRow
+        label="Compagnon téléphone"
+        hint={
+          enabled
+            ? sessions > 0
+              ? `${sessions} téléphone${sessions > 1 ? 's connectés' : ' connecté'}`
+              : 'Aucun téléphone connecté'
+            : 'Piloter la projection depuis un téléphone, avec un code'
+        }
+      >
+        <Switch checked={Boolean(enabled)} disabled={busy || enabled === null} label="Activer le compagnon téléphone" onChange={(value) => void setup({ enabled: value })} />
+      </SettingRow>
+      {enabled ? (
+        <>
+          <SettingRow label="Code" hint={pin ? 'Notez-le : il ne sera plus affiché ensuite' : 'Déjà créé. Un nouveau code remplace l’ancien'}>
+            <div className="pf-actions">
+              {pin ? <strong className="pf-pin">{pin}</strong> : null}
+              {pin ? <CopyButton value={pin} label="le code" /> : null}
+              <button type="button" className="rg-btn" disabled={busy} onClick={() => void setup({ enabled: true, regenerate: true })}>
+                Nouveau code
+              </button>
+            </div>
+          </SettingRow>
+          {companionUrl ? <LinkRow qr label="Adresse à ouvrir sur le téléphone" url={companionUrl} /> : null}
+        </>
       ) : null}
-
-      <div className="vc-companion-setup-actions">
-        <button
-          type="button"
-          className={`vc-companion-setup-toggle${enabled ? ' vc-companion-setup-toggle-on' : ''}`}
-          disabled={busy}
-          onClick={() => void handleToggle()}
-        >
-          {enabled ? 'Compagnon activé' : 'Activer le compagnon'}
-        </button>
-        {enabled ? (
-          <button type="button" className="vc-companion-setup-regen" disabled={busy} onClick={() => void handleRegenerate()}>
-            <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            Nouveau PIN
-          </button>
-        ) : null}
-      </div>
-
-      {enabled && activeSessions > 0 ? (
-        <p className="vc-companion-setup-sessions">{activeSessions} session(s) mobile active(s)</p>
+      {error ? (
+        <p className="pf-error" role="alert">
+          {error}
+        </p>
       ) : null}
-
-      {revealedPin ? (
-        <div className="vc-companion-pin-reveal">
-          <KeyRound className="h-4 w-4 shrink-0 text-[var(--vc-accent)]" strokeWidth={2} />
-          <div className="vc-companion-pin-reveal-copy">
-            <p className="vc-companion-pin-reveal-label">Code PIN à communiquer</p>
-            <p className="vc-companion-pin-reveal-code">{revealedPin}</p>
-          </div>
-          <button type="button" className="vc-broadcast-copy-btn" aria-label="Copier le PIN" onClick={() => void handleCopyPin()}>
-            <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        </div>
-      ) : null}
-
-      {error ? <p className="vc-companion-error">{error}</p> : null}
-    </div>
+    </>
   )
 }

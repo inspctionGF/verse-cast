@@ -1,0 +1,329 @@
+/* Pupitre du pasteur : lu debout, à plusieurs mètres, en un coup d'œil. */
+.pm {
+  --tally: var(--rg-line-strong);
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--rg-void);
+  color: var(--rg-ink);
+  font-family: var(--rg-font-ui);
+}
+
+.pm:not([data-controls]) {
+  cursor: none;
+}
+
+.pm[data-tally='program'] {
+  --tally: var(--rg-program);
+}
+
+.pm :where(p, h1, h2) {
+  margin: 0;
+}
+
+/* En-tête : la pastille reprend le rouge du moniteur Programme de la régie. */
+.pm-head {
+  display: flex;
+  min-height: clamp(3rem, 8vh, 5.5rem);
+  flex-shrink: 0;
+  align-items: center;
+  gap: clamp(0.75rem, 1.6vw, 2rem);
+  padding-right: clamp(0.75rem, 2vw, 2.5rem);
+  border-bottom: 3px solid var(--tally);
+}
+
+.pm-tally {
+  display: grid;
+  align-self: stretch;
+  align-items: center;
+  background: var(--rg-raised);
+  padding: 0 clamp(0.75rem, 2vw, 2.5rem);
+  color: var(--rg-ink-2);
+  font-size: clamp(0.875rem, 2.4vh, 1.5rem);
+  font-weight: 600;
+}
+
+.pm[data-tally='program'] .pm-tally {
+  background: var(--rg-program);
+  color: var(--rg-on-tally);
+}
+
+.pm[data-tally='black'] .pm-tally {
+  background: var(--rg-ink);
+  color: var(--rg-void);
+}
+
+.pm-head h1 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: clamp(1.25rem, 4.6vh, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-detail {
+  flex-shrink: 0;
+  color: var(--rg-ink-2);
+  font-size: clamp(0.875rem, 2.4vh, 1.5rem);
+}
+
+.pm-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.pm[data-controls] .pm-controls,
+.pm-controls:focus-within {
+  opacity: 1;
+}
+
+.pm-controls .vc-combobox {
+  width: 12rem;
+}
+
+.pm-offline {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--rg-danger);
+  padding: 0.75rem clamp(0.75rem, 2vw, 2.5rem);
+  color: var(--rg-on-tally);
+  font-size: clamp(1rem, 2.6vh, 1.5rem);
+  font-weight: 600;
+}
+
+/* Texte : aligné à gauche, l'œil retrouve toujours le début de ligne au même endroit. */
+.pm-text {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  align-content: center;
+  margin: clamp(1rem, 3vh, 2.5rem) clamp(0.75rem, 2.5vw, 3rem);
+  overflow: hidden auto;
+}
+
+.pm-text > div {
+  min-width: 0;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.26;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.pm-text > div[data-song] {
+  text-wrap: balance;
+}
+
+.pm[data-tally='black'] .pm-text {
+  color: var(--rg-ink-2);
+}
+
+.pm-text p + p {
+  margin-top: 0.38em;
+}
+
+.pm-number {
+  margin-right: 0.35em;
+  color: var(--rg-ink-3);
+  font-size: 0.62em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-second {
+  color: var(--rg-ink-2);
+  font-size: 0.72em;
+}
+
+.pm-idle-clock {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  place-items: center;
+  font-size: min(48vh, 30vw);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+/* Bas du pupitre */
+.pm-rail {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  border-top: 1px solid var(--rg-line-strong);
+  background: var(--rg-chassis);
+}
+
+.pm-rail > section {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35vh;
+  padding: clamp(0.625rem, 2vh, 1.5rem) clamp(0.75rem, 2vw, 2.5rem);
+}
+
+.pm-rail > section + section {
+  border-left: 1px solid var(--rg-line-strong);
+}
+
+.pm-rail h2 {
+  overflow: hidden;
+  color: var(--rg-ink-2);
+  font-size: clamp(0.8125rem, 2.1vh, 1.25rem);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-next {
+  flex: 1 1 0;
+}
+
+.pm-next h2 {
+  color: var(--rg-cue);
+  font-weight: 600;
+}
+
+.pm-next p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(1.125rem, 4.2vh, 2.5rem);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: pre-line;
+}
+
+.pm-next p[data-empty] {
+  color: var(--rg-ink-3);
+}
+
+.pm-next small {
+  overflow: hidden;
+  color: var(--rg-ink-2);
+  font-size: clamp(0.8125rem, 2.1vh, 1.25rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-timer p,
+.pm-clock p {
+  font-size: clamp(1.75rem, 9vh, 5.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.pm-clock p {
+  color: var(--rg-ink-2);
+}
+
+.pm-timer {
+  max-width: 46%;
+}
+
+.pm-timer[data-soon] p {
+  color: var(--rg-cue);
+}
+
+.pm-timer[data-late] {
+  background: var(--rg-danger);
+  color: var(--rg-on-tally);
+}
+
+.pm-timer[data-late] h2 {
+  color: inherit;
+}
+
+/* Le temps de l'étape se vide sur toute la largeur. */
+.pm-progress {
+  position: absolute;
+  inset: -4px 0 auto;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  background: var(--rg-line);
+}
+
+.pm-progress::-webkit-progress-bar {
+  background: var(--rg-line);
+}
+
+.pm-progress::-webkit-progress-value {
+  background: var(--rg-ink);
+}
+
+.pm-progress::-moz-progress-bar {
+  background: var(--rg-ink);
+}
+
+.pm-progress[data-late]::-webkit-progress-value {
+  background: var(--rg-danger);
+}
+
+/* Tablette ou téléphone tenu debout */
+@media (orientation: portrait) {
+  .pm-head {
+    flex-wrap: wrap;
+    gap: 0.375rem 0.75rem;
+    padding: 0 0.75rem 0.5rem;
+  }
+
+  .pm-tally {
+    flex: 1 1 100%;
+    margin: 0 -0.75rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .pm-head h1 {
+    font-size: clamp(1.25rem, 5vw, 2.5rem);
+  }
+
+  .pm-rail {
+    flex-wrap: wrap;
+  }
+
+  .pm-next {
+    flex: 1 1 100%;
+  }
+
+  .pm-rail > .pm-next + section {
+    border-left: 0;
+  }
+
+  .pm-rail > section:not(.pm-next) {
+    flex: 1 1 0;
+    border-top: 1px solid var(--rg-line-strong);
+  }
+
+  .pm-timer {
+    max-width: none;
+  }
+
+  .pm-timer p,
+  .pm-clock p {
+    font-size: clamp(2rem, 11vw, 5.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-controls {
+    transition: none;
+  }
+}

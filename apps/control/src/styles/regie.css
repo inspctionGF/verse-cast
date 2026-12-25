@@ -16,11 +16,6 @@ body {
   font-feature-settings: 'ss01', 'cv11';
 }
 
-.vc-prefs-page,
-.vc-companion-shell {
-  font-family: var(--rg-font-ui);
-}
-
 .vc-ref,
 kbd {
   font-family: var(--rg-font-mono);
@@ -86,15 +81,16 @@ button:active:not(:disabled),
   transform: none;
 }
 
-.vc-btn-primary,
-.vc-btn-primary:hover:not(:disabled) {
-  border-color: var(--rg-ink);
-  background: var(--rg-ink);
-  color: var(--rg-void);
+.vc-btn-primary {
+  border-color: var(--rg-select);
+  background: var(--rg-select);
+  color: var(--rg-on-accent);
 }
 
 .vc-btn-primary:hover:not(:disabled) {
-  background: var(--rg-select-ink);
+  border-color: var(--rg-select-hover);
+  background: var(--rg-select-hover);
+  color: var(--rg-on-accent);
 }
 
 .vc-btn-secondary {
@@ -369,9 +365,7 @@ button:active:not(:disabled),
 .vc-stage-strip,
 .vc-nav-cell,
 .vc-nav-toolbar-card,
-.vc-nav-context-card,
-.vc-broadcast-link-row,
-.vc-broadcast-companion-block {
+.vc-nav-context-card {
   border: 1px solid var(--rg-line);
   border-radius: var(--rg-radius-control);
   background: var(--rg-raised);
@@ -382,8 +376,7 @@ button:active:not(:disabled),
 .vc-agenda-row:hover,
 .vc-queue-row:hover,
 .vc-stage-strip:hover,
-.vc-nav-cell:hover,
-.vc-broadcast-link-row:hover {
+.vc-nav-cell:hover {
   border-color: var(--rg-line-strong);
   background: var(--rg-hover);
   transform: none;
@@ -526,93 +519,14 @@ button:active:not(:disabled),
 }
 
 /* Pages Préférences et Designer */
-.vc-prefs-page,
-[data-theme='light'] .vc-prefs-page {
-  background: var(--rg-void);
-  color: var(--rg-ink);
-}
-
-.vc-prefs-page-ambient,
-[data-theme='light'] .vc-prefs-page-ambient {
-  display: none;
-}
-
-.vc-prefs-page-nav-shell,
-.vc-prefs-page-rail,
-.vc-prefs-page-main,
-[data-theme='light'] .vc-prefs-page-nav-shell,
-[data-theme='light'] .vc-prefs-page-rail,
-[data-theme='light'] .vc-prefs-page-main {
-  border: 1px solid var(--rg-line);
-  border-radius: var(--rg-radius-panel);
-  background: var(--rg-chassis);
-  box-shadow: var(--rg-bevel);
-}
-
-.vc-prefs-card,
-.vc-prefs-general-hero,
-.vc-prefs-general-status-card,
-.vc-prefs-setting-card,
-.vc-prefs-ndi-hero,
-.vc-prefs-ndi-card,
-.vc-prefs-update-card,
-.vc-prefs-about-block,
-.vc-prefs-advanced-hero,
-.vc-prefs-advanced-card,
-.vc-prefs-advanced-callout,
-.vc-prefs-advanced-flow,
-.vc-prefs-page .vc-deck-settings-section,
-.vc-prefs-page .vc-deck-settings-switch-row,
-[data-theme='light'] .vc-prefs-card,
-[data-theme='light'] .vc-prefs-general-hero,
-[data-theme='light'] .vc-prefs-general-status-card,
-[data-theme='light'] .vc-prefs-setting-card,
-[data-theme='light'] .vc-prefs-ndi-hero,
-[data-theme='light'] .vc-prefs-ndi-card,
-[data-theme='light'] .vc-prefs-update-card,
-[data-theme='light'] .vc-prefs-about-block,
-[data-theme='light'] .vc-prefs-advanced-card {
-  border: 1px solid var(--rg-line);
-  border-radius: var(--rg-radius-panel);
-  background: var(--rg-raised);
-  box-shadow: none;
-}
-
-.vc-prefs-page-tab-active,
-[data-theme='light'] .vc-prefs-page-tab-active {
-  border-color: var(--rg-select-line);
-  background: var(--rg-select-wash);
-  color: var(--rg-select-ink);
-  box-shadow: none;
-}
-
-.vc-prefs-general-mark,
-.vc-prefs-setting-card-icon,
-.vc-prefs-ndi-hero-icon,
-.vc-prefs-page-nav-icon,
-.vc-prefs-advanced-hero-icon,
-[data-theme='light'] .vc-prefs-general-mark,
-[data-theme='light'] .vc-prefs-setting-card-icon,
-[data-theme='light'] .vc-prefs-page-nav-icon {
-  border: 1px solid var(--rg-line-strong);
-  border-radius: var(--rg-radius-control);
-  background: var(--rg-raised);
-  box-shadow: none;
-  color: var(--rg-ink-2);
-}
 
 /* Surfaces flottantes */
-.vc-broadcast-panel-portal,
 .vc-combobox-menu,
 .vc-tip-label,
 .vc-toast-success {
   border-radius: var(--rg-radius-panel);
   background: var(--rg-raised);
   box-shadow: var(--rg-float);
-}
-
-.vc-broadcast-panel-header {
-  background: var(--rg-header);
 }
 
 .vc-tip-label {

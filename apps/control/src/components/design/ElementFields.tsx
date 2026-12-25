@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Eye, EyeOff, ImagePlus, Languages, Trash2, Type, type LucideIcon } from 'lucide-react'
 import {
   createEmptyContentPane,
@@ -9,13 +9,12 @@ import {
   type ContentPaneType,
   type ThemeConfig,
 } from '@verse-cast/shared'
-import { uploadImage } from '../../lib/upload-image'
 import { BoxFields, LayoutFields, SliderField, SwitchField } from './fields'
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface ElementFieldsProps {
   theme: ThemeConfig
   onChange: (patch: Partial<ThemeConfig>, burst?: string) => void
-  notify: (message: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 const NAMES: Partial<Record<ContentPaneType, string>> = {
@@ -25,10 +24,10 @@ const NAMES: Partial<Record<ContentPaneType, string>> = {
 }
 
 /** Textes et logo posés sur la scène, indépendants du texte affiché. */
-export function ElementFields({ theme, onChange, notify }: ElementFieldsProps) {
+export function ElementFields({ theme, onChange }: ElementFieldsProps) {
   const panes = getOverlayContentPanes(theme.contentPanes)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const { pickImage } = useDialogs()
   const selected = panes.find((pane) => pane.id === selectedId) ?? null
   const box = selected?.box ?? { ...DEFAULT_REFERENCE_BOX, enabled: false }
   const has = (type: ContentPaneType) => panes.some((pane) => pane.type === type)
@@ -44,15 +43,11 @@ export function ElementFields({ theme, onChange, notify }: ElementFieldsProps) {
     setSelectedId(pane.id)
   }
 
-  async function addLogo(file: File | undefined) {
-    if (!file) return
-    try {
-      const watermarkUrl = await uploadImage(file)
-      if (has('watermark')) onChange({ watermarkUrl })
-      else add('watermark', { watermarkUrl, watermarkOpacity: 1 })
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Envoi du logo impossible.', 'error')
-    }
+  async function addLogo() {
+    const watermarkUrl = await pickImage()
+    if (!watermarkUrl) return
+    if (has('watermark')) onChange({ watermarkUrl })
+    else add('watermark', { watermarkUrl, watermarkOpacity: 1 })
   }
 
   const addButton = (label: string, Icon: LucideIcon, run: () => void, disabled = false) => (
@@ -66,18 +61,8 @@ export function ElementFields({ theme, onChange, notify }: ElementFieldsProps) {
     <>
       <div className="rg-design-row">
         {addButton('Texte', Type, () => add('static-text'))}
-        {addButton('Logo', ImagePlus, () => fileRef.current?.click())}
+        {addButton('Logo', ImagePlus, () => void addLogo())}
         {addButton('Traduction', Languages, () => add('translation-badge'), has('translation-badge'))}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(event) => {
-            void addLogo(event.target.files?.[0])
-            event.target.value = ''
-          }}
-        />
       </div>
 
       {panes.length > 0 ? (

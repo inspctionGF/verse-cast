@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { isVerseInQueue, MAX_QUEUE_ITEMS, normalizeThemeConfig } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
-import { broadcastSession, pushDisplay } from '../display/push.js'
+import { broadcastSession, pushDisplay, releaseTimer } from '../display/push.js'
 import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
@@ -28,7 +28,7 @@ import {
   updateCustomTheme,
 } from '../settings/themes.js'
 import { getPreviewStageId, saveStageThemeDraft, setStageThemeId } from '../settings/stages.js'
-import { saveAsset } from '../assets.js'
+import { deleteMedia, listMedia, saveAsset } from '../assets.js'
 import { listGoogleFontFamilies } from '../fonts/google-fonts.js'
 import {
   getNdiState,
@@ -102,10 +102,10 @@ const displayBody = stageIdsBody.extend({
   transition: transitionSchema.optional(),
 })
 
-const nextBody = z.object({ transition: transitionSchema.optional() })
+const nextBody = stageIdsBody.extend({ transition: transitionSchema.optional() })
 const clearBody = stageIdsBody.extend({ toggle: z.boolean().optional() })
 
-const queueBody = z.object({
+const queueBody = stageIdsBody.extend({
   ref: z.string().default(''),
   song: songCueSchema.optional(),
   translation: z.string().default('LSG'),
@@ -176,7 +176,7 @@ const assetBody = z.object({
   data: z.string().min(1),
 })
 
-const agendaVerseItemBody = z.object({
+const agendaVerseItemBody = stageIdsBody.extend({
   reference: z.string().min(1),
   translation: z.string().default('LSG'),
   dual: z.boolean().default(false),
@@ -403,6 +403,13 @@ export async function registerApiRoutes(
     }
   })
 
+  app.get('/api/assets', async () => ({ media: listMedia() }))
+
+  app.delete('/api/assets', async (request) => {
+    const { urls } = z.object({ urls: z.array(z.string()).max(1000).optional() }).parse(request.body ?? {})
+    return { ok: true, ...deleteMedia(urls) }
+  })
+
   app.get('/api/queue', async () => ({ queue: sessionManager.getQueue() }))
 
   app.post('/api/queue', async (request, reply) => {
@@ -426,6 +433,7 @@ export async function registerApiRoutes(
       body.dual,
       body.secondaryTranslation,
       body.song,
+      body.stageIds,
     )
     if (!queue) {
       return reply.status(409).send({
@@ -486,12 +494,12 @@ export async function registerApiRoutes(
   })
 
   app.post('/api/queue/next', async (request, reply) => {
-    const { transition } = nextBody.parse(request.body ?? {})
+    const { transition, stageIds } = nextBody.parse(request.body ?? {})
     const next = sessionManager.peekQueue()
     if (!next) {
       return reply.status(409).send({ ok: false, error: 'Le déroulé est vide.' })
     }
-    const states = pushDisplay(context, next, { transition })
+    const states = pushDisplay(context, next, { transition, stageIds: next.stageIds ?? stageIds })
     if (!states) {
       return reply.status(404).send({ error: missingTargetMessage(next) })
     }
@@ -642,11 +650,13 @@ export async function registerApiRoutes(
 
   app.post('/api/reset', async (request) => {
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
+    releaseTimer(context, stageIds?.length ? stageIds : undefined)
     if (stageIds && stageIds.length > 0) {
       stageManager.setStageEmpty(stageIds)
     } else {
       stageManager.clearStageOverrides()
       programManager.clear()
+      stageManager.holdOthers(undefined, programManager.getProgram())
     }
     const states = broadcastLiveStages(
       programManager,
@@ -661,7 +671,7 @@ export async function registerApiRoutes(
   app.post('/api/flip', async (request) => {
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
     if (!stageIds || stageIds.length === 0) {
-      programManager.flip()
+      if (programManager.flip().mode === 'empty') stageManager.holdOthers(undefined, programManager.getProgram())
       stageManager.clearStageOverrides()
     }
     const states = broadcastLiveStages(

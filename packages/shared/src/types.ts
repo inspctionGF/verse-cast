@@ -1,6 +1,8 @@
 import type { SongCredits, SongCue } from './song-types.js'
-import type { TimerOverlayState } from './timer.js'
+import type { TimerOverlayState, TimerRun } from './timer.js'
+import type { TimerLook } from './timer-look.js'
 import type { CanvasDesign } from './canvas.js'
+import type { ScreenOverlay } from './stage-screen.js'
 
 export type TextAlignOption = 'left' | 'center' | 'right'
 export type BackgroundImageFit = 'cover' | 'contain' | 'fill' | 'none'
@@ -192,6 +194,10 @@ export interface DisplayState {
   theme: ThemeConfig
   transition?: DisplayTransition
   timer?: TimerOverlayState
+  /** Image de la sortie, entre le fond et le texte. */
+  overlay?: ScreenOverlay
+  /** Rien à l'antenne, et la sortie ne garde pas son fond dans ce cas. */
+  noBackground?: boolean
   /** Ce qui vient après, sur un retour scène : élément suivant du déroulé. */
   next?: string
   /** L'écran noir est mis pour le public, mais cette sortie continue. */
@@ -199,7 +205,7 @@ export interface DisplayState {
   /** Sortie désactivée : aucun objet du canevas ne doit s'afficher. */
   off?: boolean
   /** Minuteur en cours, pour un canevas qui l'affiche lui-même. */
-  clock?: Pick<TimerOverlayState, 'run' | 'serverNow'>
+  clock?: { run: TimerRun; serverNow: number; look?: TimerLook }
 }
 
 /** `cut` ignore la durée de transition du thème pour cet affichage. */
@@ -258,4 +264,48 @@ export interface BookTreeItem {
   abbrEn: string
   abbrHt: string
   chapterCount: number
+}
+
+export type MediaKind = 'image' | 'video'
+
+export interface MediaCredit {
+  author: string
+  source: string
+  url: string
+}
+
+export type MediaSourceId = 'commons' | 'pexels' | 'pixabay'
+
+/** Sites de médias libres. `keyUrl` : page où l'église obtient sa clé gratuite. */
+export const MEDIA_SOURCES: ReadonlyArray<{ id: MediaSourceId; label: string; homeUrl: string; keyUrl: string | null; credit: string }> = [
+  { id: 'commons', label: 'Wikimedia', homeUrl: 'https://commons.wikimedia.org', keyUrl: null, credit: 'Médias du domaine public sur Wikimedia Commons' },
+  { id: 'pexels', label: 'Pexels', homeUrl: 'https://www.pexels.com', keyUrl: 'https://www.pexels.com/api/', credit: 'Photos et vidéos fournies par Pexels' },
+  { id: 'pixabay', label: 'Pixabay', homeUrl: 'https://pixabay.com', keyUrl: 'https://pixabay.com/api/docs/', credit: 'Photos et vidéos fournies par Pixabay' },
+]
+
+/** Résultat d'une recherche en ligne, avant sa copie sur l'ordinateur. */
+export interface OnlineMedia {
+  id: string
+  kind: MediaKind
+  title: string
+  thumb: string
+  width: number
+  height: number
+  seconds?: number
+  author: string
+  pageUrl: string
+}
+
+/** Image ou vidéo de la médiathèque. */
+export interface MediaItem {
+  url: string
+  name: string
+  kind: MediaKind
+  credit?: MediaCredit
+  /** Fond fourni avec VerseCast, impossible à supprimer. */
+  bundled: boolean
+  size: number
+  addedAt: number
+  /** Thèmes et sorties qui s'en servent. */
+  usedBy: string[]
 }

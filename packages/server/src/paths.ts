@@ -45,6 +45,12 @@ export function getAssetsPath(): string {
   return process.env.ASSETS_PATH ?? join(getMonorepoRoot(), 'data/assets')
 }
 
+/** Fonds fournis : à côté du serveur empaqueté, ou dans son paquet en développement. */
+export function getBundledMediaPath(): string {
+  const packed = join(__dirname, 'media')
+  return existsSync(packed) ? packed : join(__dirname, '..', 'media')
+}
+
 export function getAgendasPath(): string {
   if (process.env.AGENDAS_PATH) {
     return process.env.AGENDAS_PATH

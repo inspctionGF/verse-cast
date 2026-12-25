@@ -11,6 +11,7 @@ import {
   createCanvasText,
   elementBounds,
   isElementShown,
+  isVideoUrl,
   MAX_CANVAS_ELEMENTS,
   reorderElements,
   resizeElement,
@@ -18,6 +19,7 @@ import {
   SAFE_Y,
   snapMove,
   snapTargets,
+  verseCastAssetUrl,
   type CanvasDesign,
   type CanvasElement,
   type CanvasGuide,
@@ -27,13 +29,14 @@ import {
   type ThemeConfig,
 } from '@verse-cast/shared'
 import { useStableCallback } from '../../hooks/useStableCallback'
-import { uploadImage } from '../../lib/upload-image'
+import { uploadMedia } from '../../lib/upload-image'
 import { PreviewStage } from '../PreviewStage'
 import { CanvasInspector } from './CanvasInspector'
 import { CanvasLayers } from './CanvasLayers'
 import { CANVAS_SHAPES } from './canvas-shapes'
 import { SAMPLE_LENGTHS, sampleState, type SampleLength } from './samples'
 import { SegmentField } from './fields'
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface CanvasEditorProps {
   kind: ContentKind
@@ -112,6 +115,7 @@ export function CanvasEditor({
   notify,
 }: CanvasEditorProps) {
   const [selection, setSelection] = useState<string[]>([])
+  const { pickImage } = useDialogs()
   const [draft, setDraft] = useState<CanvasDesign | null>(null)
   const [guides, setGuides] = useState<CanvasGuide[]>([])
   const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null)
@@ -129,7 +133,6 @@ export function CanvasEditor({
   const viewportRef = useRef<HTMLDivElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
   const gestureRef = useRef<{ gesture: Gesture; from: Point; moved: boolean } | null>(null)
   const pressedRef = useRef<string | null>(null)
 
@@ -232,24 +235,36 @@ export function CanvasEditor({
     ])
   }
 
-  const addImage = async (file: File | undefined, at?: Point) => {
-    if (!file) return
+  const insertImage = async (url: string, name: string, at: Point = { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 }) => {
     try {
-      const [url, size] = await Promise.all([uploadImage(file), imageSize(file)])
+      const size = await mediaSize(url)
       const ratio = Math.min(1, 900 / size.width, 700 / size.height)
       const width = Math.max(20, Math.round(size.width * ratio))
       const height = Math.max(20, Math.round(size.height * ratio))
-      const center = at ?? { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 }
       insert([
         createCanvasElement({
-          name: file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Image',
-          x: Math.round(center.x - width / 2),
-          y: Math.round(center.y - height / 2),
+          name,
+          x: Math.round(at.x - width / 2),
+          y: Math.round(at.y - height / 2),
           width,
           height,
           fill: { type: 'image', url, fit: 'contain', opacity: 1 },
         }),
       ])
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Image illisible.', 'error')
+    }
+  }
+
+  const chooseImage = async () => {
+    const url = await pickImage()
+    if (url) await insertImage(url, isVideoUrl(url) ? 'Vidéo' : 'Image')
+  }
+
+  const dropFile = async (file: File | undefined, at: Point) => {
+    if (!file) return
+    try {
+      await insertImage(await uploadMedia(file), file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Image', at)
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Envoi de l’image impossible.', 'error')
     }
@@ -360,14 +375,14 @@ export function CanvasEditor({
 
   const dropImage = (event: DragEvent) => {
     event.preventDefault()
-    const file = [...event.dataTransfer.files].find((item) => item.type.startsWith('image/'))
-    void addImage(file, toPage(event))
+    const file = [...event.dataTransfer.files].find((item) => /^(image|video)\//.test(item.type))
+    void dropFile(file, toPage(event))
   }
 
   // --- Clavier -------------------------------------------------------------------------------
 
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
-    if (event.defaultPrevented || isField(event.target)) return
+    if (event.defaultPrevented || isField(event.target) || document.querySelector('dialog[open]')) return
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
     const ids = selected.map((element) => element.id)
     const movable = selected.filter((element) => !element.locked).map((element) => element.id)
@@ -475,9 +490,9 @@ export function CanvasEditor({
               </div>
             ) : null}
           </div>
-          <button type="button" className="rg-btn" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="rg-btn" onClick={() => void chooseImage()}>
             <ImagePlus className="rg-icon-sm" aria-hidden="true" />
-            Image
+            Média
           </button>
           <div className="rg-canvas-menu">
             <button type="button" className="rg-btn" aria-expanded={menu === 'variables'} onClick={() => setMenu(menu === 'variables' ? null : 'variables')}>
@@ -497,16 +512,6 @@ export function CanvasEditor({
               </ul>
             ) : null}
           </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(event) => {
-              void addImage(event.target.files?.[0])
-              event.target.value = ''
-            }}
-          />
           <span className="rg-spacer" />
           <SegmentField label="Contenu de l'exemple" value={length} options={SAMPLE_LENGTHS} onChange={setLength} />
         </div>
@@ -656,25 +661,31 @@ export function CanvasEditor({
         }}
         onStyleChange={onStyleChange}
         onPlayTransition={onPlayTransition}
-        notify={notify}
       />
     </>
   )
 }
 
-async function imageSize(file: File): Promise<{ width: number; height: number }> {
-  const url = URL.createObjectURL(file)
+async function mediaSize(url: string): Promise<{ width: number; height: number }> {
+  const src = verseCastAssetUrl(url)!
+  if (isVideoUrl(url)) {
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    return new Promise((resolve, reject) => {
+      video.onloadedmetadata = () => resolve({ width: video.videoWidth || 1280, height: video.videoHeight || 720 })
+      video.onerror = () => reject(new Error('Cette vidéo est illisible.'))
+      video.src = src
+    })
+  }
+  const image = new Image()
+  image.src = src
   try {
-    const image = new Image()
-    image.src = url
     await image.decode()
-    // Un SVG sans dimensions annonce zéro.
-    return { width: image.naturalWidth || 400, height: image.naturalHeight || 400 }
   } catch {
     throw new Error('Cette image est illisible.')
-  } finally {
-    URL.revokeObjectURL(url)
   }
+  // Un SVG sans dimensions annonce zéro.
+  return { width: image.naturalWidth || 400, height: image.naturalHeight || 400 }
 }
 
 /** Règles en pixels de l'image finale ; la zone claire montre la place de la sélection. */

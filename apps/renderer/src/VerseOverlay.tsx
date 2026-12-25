@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { type ComponentProps, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ContentKind, DisplayState, ThemeConfig } from '@verse-cast/shared'
 import {
   applyReferenceBoxFromContentPanes,
@@ -38,17 +38,19 @@ import {
   isVerseContainerEnabled,
   buildCanvasValues,
   isElementShown,
+  isVideoUrl,
   variablesIn,
+  withoutBackground,
   type CanvasDesign,
   type ContentPane,
   type VersePaneContext,
   type VerseContentBoxKind,
 } from '@verse-cast/shared'
 import { useContentScenes, useSceneFade, useTextFit } from './overlay-scenes.js'
-import { CanvasLayer } from './CanvasLayer.js'
+import { CanvasLayer, LoopVideo, OverlayImage } from './CanvasLayer.js'
 import { TimerOverlay } from './TimerOverlay.js'
 import { useVerseCrossfade, type VerseSnapshot } from './useVerseCrossfade.js'
-import { useCanvasWebFonts, useThemeWebFont } from './hooks/useThemeWebFont.js'
+import { useCanvasWebFonts, useThemeWebFont, useWebFonts } from './hooks/useThemeWebFont.js'
 
 interface VerseOverlayProps {
   state: DisplayState
@@ -591,7 +593,12 @@ function withoutReference(snapshot: VerseSnapshot): VerseSnapshot {
   return { ...snapshot, verses: snapshot.verses.map((verse) => ({ ...verse, reference: '' })) }
 }
 
-export function VerseOverlay(props: VerseOverlayProps) {
+export function VerseOverlay(received: VerseOverlayProps) {
+  const { state: raw } = received
+  const props = useMemo(
+    () => (raw.noBackground ? { ...received, state: { ...raw, theme: withoutBackground(raw.theme) } } : received),
+    [received, raw],
+  )
   const { state, compact = false, forceTransparent = false } = props
   const { kind, outgoing, durationMs } = useContentScenes(state)
   const transparent = forceTransparent || Boolean(state.theme?.outputTransparent)
@@ -631,7 +638,18 @@ interface OverlaySceneProps extends VerseOverlayProps {
   kind: ContentKind
 }
 
+function TimerLayer(props: ComponentProps<typeof TimerOverlay>) {
+  const { look } = props.timer
+  useWebFonts(look ? [look.timeFont, look.labelFont] : [])
+  return <TimerOverlay {...props} />
+}
+
 function OverlayScene(props: OverlaySceneProps) {
+  const { timer } = props.state
+  return timer?.mode === 'board' ? <TimerLayer timer={timer} theme={props.state.theme} /> : <ContentScene {...props} />
+}
+
+function ContentScene(props: OverlaySceneProps) {
   const verses = resolveContentTheme(props.state.theme ?? {}, 'verse')
   // À vide, l'accueil ne doit pas dépendre du dernier contenu passé à l'antenne.
   const theme = props.state.mode === 'empty' && verses.canvas ? verses : resolveContentTheme(props.state.theme ?? {}, props.kind)
@@ -666,9 +684,10 @@ function CanvasScene({ state, theme, design, forceTransparent = false }: Overlay
           transition={{ type: theme.transitionType ?? 'fade', durationMs }}
           transparent={transparent}
           clock={state.clock}
+          overlay={state.overlay}
         />
       )}
-      {state.timer && state.mode !== 'black' && !ownTimer ? <TimerOverlay timer={state.timer} theme={theme} /> : null}
+      {state.timer && state.mode !== 'black' && !ownTimer ? <TimerLayer timer={state.timer} theme={theme} /> : null}
     </div>
   )
 }
@@ -738,7 +757,12 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
     >
       {customStyles ? <style>{customStyles}</style> : null}
 
-      {backgroundImage ? (
+      {backgroundImage && isVideoUrl(theme.backgroundImage) ? (
+        <LoopVideo
+          url={theme.backgroundImage!}
+          style={{ position: 'absolute', inset: 0, zIndex: 0, width: '100%', height: '100%', objectFit: theme.backgroundImageFit ?? 'cover', opacity: backgroundOpacity }}
+        />
+      ) : backgroundImage ? (
         <div
           className="vc-overlay-background-image"
           aria-hidden
@@ -755,6 +779,8 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
           }}
         />
       ) : null}
+
+      {state.overlay && !isBlack ? <OverlayImage overlay={state.overlay} /> : null}
 
       {!hidden && lowerThirdBarStyle ? (
         <div aria-hidden="true" style={lowerThirdBarStyle as CSSProperties} />
@@ -936,7 +962,7 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
       ) : null}
 
       {state.timer && !isBlack ? (
-        <TimerOverlay timer={state.timer} theme={theme} onVisibleChange={setTimerVisible} />
+        <TimerLayer timer={state.timer} theme={theme} onVisibleChange={setTimerVisible} />
       ) : null}
 
       {isEmpty && !timerVisible && !isBlack && !forceTransparent && !theme.outputTransparent && (

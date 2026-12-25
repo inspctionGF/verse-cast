@@ -38,7 +38,6 @@ import {
   FONT_PRESET_OPTIONS,
   reorderElements,
   unknownVariables,
-  verseCastAssetUrl,
   type CanvasAlignment,
   type CanvasDesign,
   type CanvasElement,
@@ -49,15 +48,14 @@ import {
   type ContentKind,
   type ThemeConfig,
 } from '@verse-cast/shared'
-import { uploadImage } from '../../lib/upload-image'
 import { Combobox } from '../Combobox'
+import { MediaThumb } from '../MediaThumb'
 import { PreviewStage } from '../PreviewStage'
 import { CANVAS_SHAPES } from './canvas-shapes'
 import { ColorField, Section, SegmentField, SliderField, SwitchField } from './fields'
 import { FontField } from './FontField'
 import { sampleState } from './samples'
-
-type Notify = (message: string, tone?: 'success' | 'error' | 'info') => void
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface CanvasInspectorProps {
   design: CanvasDesign
@@ -73,7 +71,6 @@ interface CanvasInspectorProps {
   onTemplate: (design: CanvasDesign) => void
   onStyleChange: (patch: Partial<ThemeConfig>, burst?: string) => void
   onPlayTransition: () => void
-  notify: Notify
 }
 
 type Tab = 'shape' | 'text' | 'when'
@@ -129,7 +126,7 @@ export function CanvasInspector(props: CanvasInspectorProps) {
 
 // --- Page -----------------------------------------------------------------------------------
 
-function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTemplate, onStyleChange, onPlayTransition, notify }: CanvasInspectorProps) {
+function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTemplate, onStyleChange, onPlayTransition }: CanvasInspectorProps) {
   return (
     <>
       <header className="rg-panel-head">
@@ -151,7 +148,7 @@ function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTempla
           <p className="rg-hint">Un modèle remplace le dessin. Ctrl+Z le rétablit.</p>
         </Section>
         <Section title="Fond de la page" open>
-          <FillFields fill={design.background} allowNone={false} onChange={(background, burst) => onDesignChange({ ...design, background }, burst && `page:${burst}`)} notify={notify} />
+          <FillFields fill={design.background} allowNone={false} onChange={(background, burst) => onDesignChange({ ...design, background }, burst && `page:${burst}`)} />
           <p className="rg-hint">Une sortie transparente (OBS, NDI) ignore ce fond, mais garde les objets.</p>
         </Section>
         <Section title="Transition" open>
@@ -189,7 +186,7 @@ const TemplateThumbnail = memo(function TemplateThumbnail({ id, kind }: { id: st
 
 // --- Objet ----------------------------------------------------------------------------------
 
-function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, onRemove, notify }: CanvasInspectorProps) {
+function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, onRemove }: CanvasInspectorProps) {
   const first = selected[0]!
   const [tab, setTab] = useState<Tab>(first.text ? 'text' : 'shape')
   const [, refresh] = useState(0)
@@ -273,7 +270,7 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
               ) : null}
             </Section>
             <Section title="Remplissage" open>
-              <FillFields fill={first.fill} onChange={(fill, burst) => patch({ fill }, burst)} notify={notify} />
+              <FillFields fill={first.fill} onChange={(fill, burst) => patch({ fill }, burst)} />
               <SliderField label="Flou derrière" value={first.blur} min={0} max={40} unit="px" onChange={(blur) => patch({ blur }, 'blur')} />
             </Section>
             <Section title="Contour">
@@ -493,50 +490,35 @@ const FILL_TYPES = [
   { value: 'none', label: 'Aucun' },
   { value: 'solid', label: 'Couleur' },
   { value: 'gradient', label: 'Dégradé' },
-  { value: 'image', label: 'Image' },
+  { value: 'image', label: 'Média' },
 ] as const
 
 interface FillFieldsProps {
   fill: CanvasFill
   allowNone?: boolean
   onChange: (fill: CanvasFill, burst?: string) => void
-  notify: Notify
 }
 
-function FillFields({ fill, allowNone = true, onChange, notify }: FillFieldsProps) {
-  const fileRef = useRef<HTMLInputElement>(null)
+function FillFields({ fill, allowNone = true, onChange }: FillFieldsProps) {
   const opacity = fill.type === 'none' ? 1 : fill.opacity
+  const { pickImage } = useDialogs()
   const color = fill.type === 'solid' ? fill.color : fill.type === 'gradient' ? fill.from : '#3b6fb6'
 
   const pickType = (type: CanvasFill['type']) => {
     if (type === fill.type) return
-    if (type === 'image') fileRef.current?.click()
+    if (type === 'image') void chooseImage()
     else if (type === 'none') onChange({ type })
     else if (type === 'solid') onChange({ type, color, opacity })
     else onChange({ type, from: color, to: '#0b1120', angle: 160, opacity })
   }
-  const pickImage = async (file: File | undefined) => {
-    if (!file) return
-    try {
-      onChange({ type: 'image', url: await uploadImage(file), fit: fill.type === 'image' ? fill.fit : 'cover', opacity })
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Envoi de l’image impossible.', 'error')
-    }
+  const chooseImage = async () => {
+    const url = await pickImage()
+    if (url) onChange({ type: 'image', url, fit: fill.type === 'image' ? fill.fit : 'cover', opacity })
   }
 
   return (
     <>
       <SegmentField label="Type de remplissage" value={fill.type} options={FILL_TYPES.filter((item) => allowNone || item.value !== 'none')} onChange={pickType} />
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(event) => {
-          void pickImage(event.target.files?.[0])
-          event.target.value = ''
-        }}
-      />
       {fill.type === 'solid' ? <ColorField label="Couleur" value={fill.color} onChange={(next) => onChange({ ...fill, color: next }, 'fill')} /> : null}
       {fill.type === 'gradient' ? (
         <>
@@ -547,10 +529,10 @@ function FillFields({ fill, allowNone = true, onChange, notify }: FillFieldsProp
       ) : null}
       {fill.type === 'image' ? (
         <>
-          <img className="rg-design-image" src={verseCastAssetUrl(fill.url)} alt="Image actuelle" />
-          <button type="button" className="rg-btn" onClick={() => fileRef.current?.click()}>
+          <MediaThumb className="rg-design-image" url={fill.url} />
+          <button type="button" className="rg-btn" onClick={() => void chooseImage()}>
             <ImagePlus className="rg-icon-sm" aria-hidden="true" />
-            Remplacer l’image
+            Remplacer
           </button>
           <SegmentField
             label="Ajustement de l'image"

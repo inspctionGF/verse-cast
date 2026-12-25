@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { GripVertical, ListOrdered, SkipForward, Trash2 } from 'lucide-react'
 import type { QueuedVerse } from '@verse-cast/shared'
 import { CollapsiblePane } from './CollapsiblePane'
+import { useDialogs } from './dialogs/DialogsProvider'
 
 interface QueuePanelProps {
   queue: QueuedVerse[]
@@ -25,6 +26,7 @@ export function QueuePanel({
   busy,
 }: QueuePanelProps) {
   const [dragId, setDragId] = useState<string | null>(null)
+  const { confirm } = useDialogs()
 
   function handleDrop(targetId: string) {
     if (!dragId || dragId === targetId) return
@@ -38,11 +40,9 @@ export function QueuePanel({
     setDragId(null)
   }
 
-  function handleClear() {
+  async function handleClear() {
     if (queue.length === 0) return
-    if (window.confirm('Vider toute la file d\'attente ?')) {
-      onClear()
-    }
+    if (await confirm({ title: 'Vider le déroulé ?', confirmLabel: 'Vider', danger: true })) onClear()
   }
 
   return (
@@ -57,7 +57,7 @@ export function QueuePanel({
         <div className="vc-queue-actions">
           <button
             type="button"
-            onClick={handleClear}
+            onClick={() => void handleClear()}
             disabled={busy || queue.length === 0}
             className="vc-btn vc-btn-ghost vc-queue-action-btn"
           >

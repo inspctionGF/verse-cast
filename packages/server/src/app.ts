@@ -11,6 +11,7 @@ import { SessionManager } from './session/manager.js'
 import { registerApiRoutes } from './routes/api.js'
 import {
   getAssetsPath,
+  getBundledMediaPath,
   getControlDistPath,
   getRendererDistPath,
 } from './paths.js'
@@ -23,6 +24,7 @@ import {
 import { broadcastStageRegistry, broadcastLiveStages } from './stage/broadcast.js'
 import { getStageRegistry } from './settings/stages.js'
 import { assetsDirectoryReady } from './assets.js'
+import { registerMediaRoutes } from './routes/media.js'
 import { registerTimerRoutes } from './routes/timer.js'
 import { TimerManager } from './timer/manager.js'
 
@@ -81,6 +83,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
 
   await app.register(fastifyWebsocket)
   await registerApiRoutes(app, programManager, stageManager, sessionManager, wsHub, port)
+  registerMediaRoutes(app)
   registerTimerRoutes(app, timerManager, { programManager, stageManager, sessionManager, wsHub })
 
   if (existsSync(ASSETS_DIR)) {
@@ -90,6 +93,8 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
       decorateReply: false,
     })
   }
+
+  await app.register(fastifyStatic, { root: getBundledMediaPath(), prefix: '/fonds/', decorateReply: false })
 
   app.get('/ws', { websocket: true }, (socket) => {
     wsHub.add(socket)

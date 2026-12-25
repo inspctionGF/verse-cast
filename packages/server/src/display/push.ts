@@ -27,6 +27,12 @@ export function broadcastSession({ wsHub, sessionManager, programManager, stageM
   }
 }
 
+/** Le dernier envoi gagne : le minuteur quitte les écrans qui reçoivent autre chose, ou qu'on vide. */
+export function releaseTimer({ stageManager, wsHub }: Pick<DisplayContext, 'stageManager' | 'wsHub'>, stageIds?: string[]): void {
+  const timer = stageManager.releaseTimer(stageIds)
+  if (timer) wsHub.broadcast({ type: 'timer:sync', payload: timer })
+}
+
 /** Envoie un verset ou une diapositive de chant au programme ; null si l'élément est introuvable. */
 export function pushDisplay(
   context: DisplayContext,
@@ -39,7 +45,12 @@ export function pushDisplay(
   const { programManager, stageManager, sessionManager, wsHub } = context
   const { translation, dual, secondaryTranslation } = target
   const { reference, song } = resolved
-  stageManager.clearStageOverrides(options.stageIds)
+  // Une sortie supprimée depuis ne compte plus ; s'il n'en reste aucune, l'envoi va partout.
+  const known = options.stageIds?.filter((id) => stageManager.getRegistry().stages.some((stage) => stage.id === id))
+  const stageIds = known?.length ? known : undefined
+  stageManager.holdOthers(stageIds, programManager.getProgram())
+  stageManager.clearStageOverrides(stageIds)
+  releaseTimer(context, stageIds)
   programManager.show({ reference, translation, dual, secondaryTranslation, song }, options.transition)
   sessionManager.recordHistory(resolved.verses, {
     reference: song?.title ?? reference,
@@ -49,9 +60,9 @@ export function pushDisplay(
     song: song?.cue,
   })
   const liveIds = getLiveStageIds()
-  const reachesPublic = stageManager.getRegistry().stages.some((stage) => stageRole(stage).id === 'public' && liveIds.includes(stage.id))
+  const reachesPublic = stageManager.getRegistry().stages.some((stage) => stageRole(stage).id === 'public' && liveIds.includes(stage.id) && (!stageIds || stageIds.includes(stage.id)))
   if (song && reachesPublic) recordSongUse(song.cue.id)
-  const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:verse', options.stageIds)
+  const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:verse', stageIds)
   broadcastSession(context)
   return states
 }

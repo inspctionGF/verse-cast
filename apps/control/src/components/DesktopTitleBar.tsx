@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useVerseCastDesktop } from '../hooks/useVerseCastDesktop'
+import { useAppTheme } from '../hooks/useAppTheme'
 import type { DesktopMenuSectionDto } from '../verse-cast-desktop'
 
 function DesktopMenuDropdown({
@@ -89,6 +90,7 @@ function DesktopMenuDropdown({
 
 export function DesktopTitleBar() {
   const desktop = useVerseCastDesktop()
+  const { theme } = useAppTheme()
   const [sections, setSections] = useState<DesktopMenuSectionDto[]>([])
   const [openLabel, setOpenLabel] = useState<string | null>(null)
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
@@ -130,7 +132,12 @@ export function DesktopTitleBar() {
         style={{ height: desktop.titleBarHeight }}
       >
         <div className="vc-desktop-titlebar-brand" aria-label="VerseCast">
-          <img src="/favicon.png" alt="" className="vc-desktop-titlebar-logo" draggable={false} />
+          <img
+            src={theme === 'dark' ? '/logo-yellow.svg' : '/favicon.png'}
+            alt=""
+            className="vc-desktop-titlebar-logo"
+            draggable={false}
+          />
         </div>
         <nav className="vc-desktop-titlebar-menus" aria-label="Menu principal">
           {menuLabels.map((label) => (

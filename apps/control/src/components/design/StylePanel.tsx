@@ -31,7 +31,6 @@ interface StylePanelProps {
   onSeparate: () => void
   onFollowVerses: () => void
   onPlayTransition: () => void
-  notify: (message: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 const PLACEMENT_GRID: VersePlacement[] = [
@@ -66,7 +65,7 @@ const CREDIT_SLIDES: Array<{ value: SongCreditsStyle['show']; label: string }> =
   { value: 'always', label: 'Toutes les diapositives' },
 ]
 
-export function StylePanel({ kind, style, songSeparate, onChange, onSeparate, onFollowVerses, onPlayTransition, notify }: StylePanelProps) {
+export function StylePanel({ kind, style, songSeparate, onChange, onSeparate, onFollowVerses, onPlayTransition }: StylePanelProps) {
   const song = kind === 'song'
   const shadow = getTextShadowParams(style)
   const background = getActiveBackgroundVariant(style)
@@ -191,7 +190,7 @@ export function StylePanel({ kind, style, songSeparate, onChange, onSeparate, on
         </Section>
 
         <Section title="Fond" open>
-          <BackgroundFields theme={style} onChange={onChange} notify={notify} />
+          <BackgroundFields theme={style} onChange={onChange} />
         </Section>
 
         <Section title={heading}>
@@ -292,7 +291,7 @@ export function StylePanel({ kind, style, songSeparate, onChange, onSeparate, on
         </Section>
 
         <Section title="Textes et logo">
-          <ElementFields theme={style} onChange={set} notify={notify} />
+          <ElementFields theme={style} onChange={set} />
         </Section>
 
         <Section title="Transition">

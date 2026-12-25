@@ -3,13 +3,13 @@ import { formatReference, getBookByOrder, parseReference } from '@verse-cast/sha
 /** Candidats de référence pour la navigation verset par verset (ordre de tentative). */
 export function getVerseStepCandidates(reference: string, direction: 'prev' | 'next'): string[] {
   const parsed = parseReference(reference)
-  if (!parsed || parsed.verseStart !== parsed.verseEnd) return []
+  if (!parsed) return []
 
   const book = getBookByOrder(parsed.bookOrder)
   if (!book) return []
 
   if (direction === 'next') {
-    const candidates = [formatReference(book, parsed.chapter, parsed.verseStart + 1)]
+    const candidates = [formatReference(book, parsed.chapter, parsed.verseEnd + 1)]
     if (parsed.chapter < book.chapterCount) {
       candidates.push(formatReference(book, parsed.chapter + 1, 1))
     }

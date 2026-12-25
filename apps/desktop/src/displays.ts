@@ -11,12 +11,15 @@ export interface DesktopDisplayInfo {
 
 export function listDesktopDisplays(): DesktopDisplayInfo[] {
   const primaryId = screen.getPrimaryDisplay().id
-  return screen.getAllDisplays().map((display) => {
-    const { width, height } = display.bounds
+  const displays = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
+  return displays.map((display) => {
+    // `bounds` suit la mise à l'échelle de Windows : on annonce la définition réelle.
+    const width = Math.round(display.bounds.width * display.scaleFactor)
+    const height = Math.round(display.bounds.height * display.scaleFactor)
     const isPrimary = display.id === primaryId
     return {
       id: String(display.id),
-      label: isPrimary ? 'Cet écran' : `Écran externe (${width}×${height})`,
+      label: isPrimary ? 'Cet écran' : display.label || 'Écran externe',
       description: isPrimary
         ? 'Projection plein écran sur le moniteur principal · Échap pour quitter'
         : 'Écran externe connecté',

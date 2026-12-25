@@ -15,7 +15,7 @@ const common = {
 
 const storedSession = z.object({
   savedAt: z.number(),
-  queue: z.array(z.object({ ...common, dual: z.boolean(), addedAt: z.number() })),
+  queue: z.array(z.object({ ...common, dual: z.boolean(), stageIds: z.array(z.string()).optional(), addedAt: z.number() })),
   history: z.array(z.object({ ...common, dual: z.boolean().optional(), text: z.string(), displayedAt: z.number() })),
 })
 

@@ -45,3 +45,5 @@ export function verseCastAssetUrl(url: string | null | undefined): string | unde
 
   return normalized
 }
+
+export const isVideoUrl = (url: string | null | undefined): boolean => /\.(mp4|webm)$/i.test(url ?? '')

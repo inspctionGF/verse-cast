@@ -31,6 +31,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useUndoable } from '../../hooks/useUndoable'
 import { PreviewStage } from '../PreviewStage'
 import { SongSlideCard, type SlideField } from './SongSlideCard'
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface SongEditorProps {
   song: Song | null
@@ -79,6 +80,7 @@ export function SongEditor({ song, theme, onSave, onDelete, onClose }: SongEdito
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [caret, setCaret] = useState<{ slideId: string; at: number } | null>(null)
   const [saving, setSaving] = useState(false)
+  const { confirm } = useDialogs()
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
 
   const input = useMemo<SongInput>(
@@ -218,9 +220,10 @@ export function SongEditor({ song, theme, onSave, onDelete, onClose }: SongEdito
 
   const save = () => void attempt(() => onSave(song?.id ?? null, input))
 
-  function requestClose() {
+  async function requestClose() {
     if (saving) return
-    if (JSON.stringify(input) === original || window.confirm('Fermer sans enregistrer les modifications ?')) onClose()
+    const unchanged = JSON.stringify(input) === original
+    if (unchanged || (await confirm({ title: 'Fermer sans enregistrer ?', message: 'Les modifications de ce chant seront perdues.', confirmLabel: 'Fermer sans enregistrer', danger: true }))) onClose()
   }
 
   // Sur la fenêtre : annuler peut retirer le champ actif, et le focus quitte alors l'éditeur.
@@ -259,7 +262,7 @@ export function SongEditor({ song, theme, onSave, onDelete, onClose }: SongEdito
       aria-label={song ? `Modifier ${song.title}` : 'Nouveau chant'}
       onCancel={(event) => {
         event.preventDefault()
-        requestClose()
+        void requestClose()
       }}
     >
       <form
@@ -295,7 +298,7 @@ export function SongEditor({ song, theme, onSave, onDelete, onClose }: SongEdito
           <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled={!draft.canRedo} onClick={draft.redo}>
             <Redo2 className="rg-icon-sm" />
           </button>
-          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Fermer" onClick={requestClose}>
+          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Fermer" onClick={() => void requestClose()}>
             <X className="rg-icon" />
           </button>
         </header>
@@ -452,7 +455,7 @@ export function SongEditor({ song, theme, onSave, onDelete, onClose }: SongEdito
               className="rg-btn rg-btn-quiet"
               disabled={saving}
               onClick={() => {
-                if (window.confirm(`Supprimer « ${song.title} » de la bibliothèque ?`)) void attempt(() => onDelete(song.id))
+                void confirm({ title: `Supprimer « ${song.title} » ?`, message: 'Le chant quittera la bibliothèque et les agendas ne pourront plus l’afficher.', confirmLabel: 'Supprimer', danger: true }).then((accepted) => (accepted ? attempt(() => onDelete(song.id)) : undefined))
               }}
             >
               <Trash2 className="rg-icon-sm" aria-hidden="true" />
@@ -463,7 +466,7 @@ export function SongEditor({ song, theme, onSave, onDelete, onClose }: SongEdito
             {message?.text ?? `${played} diapositive${played > 1 ? 's' : ''} à l’écran`}
           </p>
           <span className="rg-spacer" />
-          <button type="button" className="rg-btn rg-btn-quiet" disabled={saving} onClick={requestClose}>
+          <button type="button" className="rg-btn rg-btn-quiet" disabled={saving} onClick={() => void requestClose()}>
             Fermer
           </button>
           <button type="submit" className="rg-btn" disabled={saving}>

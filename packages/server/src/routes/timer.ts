@@ -10,6 +10,8 @@ const label = z.string().trim().max(80).default('')
 const timerAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start'), label, minutes: z.number().positive().max(MAX_TIMER_MINUTES) }),
   z.object({ type: z.literal('start-until'), label, time: z.string() }),
+  z.object({ type: z.literal('start-up'), label }),
+  z.object({ type: z.literal('flash') }),
   z.object({ type: z.literal('start-step'), stepId: z.string() }),
   z.object({ type: z.literal('next-step') }),
   z.object({ type: z.literal('pause') }),
@@ -24,6 +26,9 @@ export function registerTimerRoutes(app: FastifyInstance, timer: TimerManager, c
     broadcastLiveStages(context.programManager, context.stageManager, context.wsHub)
     return { ok: true, timer: state }
   }
+
+  timer.onAutoAdvance = publish
+  app.addHook('onClose', async () => timer.dispose())
 
   app.get('/api/timer', async () => ({ timer: timer.getState() }))
 

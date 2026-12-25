@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Hourglass, Pause, Play, Plus, SkipForward, Square, 
 import {
   DEFAULT_TIMER_LABEL,
   estimateTimerEnd,
-  formatTimer,
+  readTimer,
   MAX_TIMER_MINUTES,
   MAX_TIMER_STEPS,
   timerRemaining,
@@ -14,10 +14,12 @@ import {
   type TimerState,
   type TimerStep,
 } from '@verse-cast/shared'
+import { useNavigate } from 'react-router-dom'
 import { useServerNow } from '../../hooks/useServerNow'
 import { runTimer, updateTimer } from '../../lib/api'
 import { Tooltip } from '../Tooltip'
 import { Switch } from './Switch'
+import { TimerTargets } from './TimerTargets'
 
 interface ServiceTimerProps {
   timer: TimerState | null
@@ -40,7 +42,8 @@ export function ServiceTimer({ timer, stages, disabled, notify }: ServiceTimerPr
   const run = timer?.run ?? null
   const now = useServerNow(timer, open || Boolean(run?.endsAt))
   const remaining = run ? timerRemaining(run, now) : null
-  const late = remaining !== null && remaining <= -1000
+  const late = remaining !== null && !run?.up && remaining <= -1000
+  const text = run && timer ? readTimer(run, now, { ...timer.look, overrun: true }).text : null
 
   return (
     <div className="rg-timer">
@@ -55,7 +58,7 @@ export function ServiceTimer({ timer, stages, disabled, notify }: ServiceTimerPr
           onClick={() => setOpen(!open)}
         >
           <Hourglass className="rg-icon" />
-          {remaining !== null ? <span className="rg-mono">{formatTimer(remaining)}</span> : null}
+          {text ? <span className="rg-mono">{text}</span> : null}
         </button>
       </Tooltip>
       {open && timer ? (
@@ -87,6 +90,7 @@ function TimerPanel({ timer, now, remaining, late, stages, disabled, notify, onC
   const { run, steps, display, stageIds, hideAtZero } = timer
   const [label, setLabel] = useState(DEFAULT_TIMER_LABEL)
   const [minutes, setMinutes] = useState(5)
+  const navigate = useNavigate()
   const [time, setTime] = useState('')
   const end = estimateTimerEnd(timer, now)
   const stepIndex = steps.findIndex((step) => step.id === run?.stepId)
@@ -106,6 +110,10 @@ function TimerPanel({ timer, now, remaining, late, stages, disabled, notify, onC
     <section id="rg-timer-panel" className="rg-timer-panel vc-scroll" aria-label="Minuteur du culte">
       <header>
         <h2 className="rg-label">Minuteur du culte</h2>
+        <span className="rg-spacer" />
+        <button type="button" className="rg-btn" onClick={() => navigate('/minuteur')}>
+          Tout régler
+        </button>
         <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Fermer le minuteur" onClick={onClose}>
           <X className="rg-icon-sm" />
         </button>
@@ -116,7 +124,7 @@ function TimerPanel({ timer, now, remaining, late, stages, disabled, notify, onC
           <div className="rg-timer-run">
             <p>{run.label || 'Compte à rebours'}</p>
             <output className="rg-mono" data-late={late || undefined}>
-              {formatTimer(remaining)}
+              {readTimer(run, now, { ...timer.look, overrun: true }).text}
             </output>
             <p className="rg-hint">
               {run.endsAt === null ? 'En pause' : late ? 'Temps dépassé' : `Se termine à ${HOUR.format(run.endsAt)}`}
@@ -174,6 +182,8 @@ function TimerPanel({ timer, now, remaining, late, stages, disabled, notify, onC
         )}
 
         <h3 className="rg-label">À l&apos;écran</h3>
+        <TimerTargets stages={stages} liveStageIds={stages.filter((stage) => stage.enabled).map((stage) => stage.id)} onAir={timer.onAir} onChange={(onAir) => set({ onAir })} />
+        <p className="rg-hint">Ou un affichage automatique :</p>
         <div className="rg-segment rg-segment-sm" role="group" aria-label="Affichage du minuteur">
           {DISPLAYS.map((item) => (
             <button key={item.value} type="button" title={item.hint} aria-pressed={display === item.value} onClick={() => set({ display: item.value })}>

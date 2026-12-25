@@ -18,6 +18,10 @@ import type {
   AgendaVerseItem,
   StageConfig,
   StageDisplayState,
+  MediaItem,
+  MediaKind,
+  MediaSourceId,
+  OnlineMedia,
   StageRegistry,
   StageRole,
   StageThemeDraft,
@@ -185,11 +189,12 @@ export function addToQueue(
   dual: boolean,
   secondaryTranslation?: string,
   song?: SongCue,
+  stageIds?: string[],
 ): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
   return requestJson('/api/queue', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song }),
+    body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song, stageIds }),
   })
 }
 
@@ -199,6 +204,7 @@ export interface QueueRequest {
   dual: boolean
   secondaryTranslation?: string
   song?: SongCue
+  stageIds?: string[]
 }
 
 /** Ajoute plusieurs éléments d'un coup : tous, ou aucun si la place manque. */
@@ -228,16 +234,64 @@ export function reorderQueue(ids: string[]): Promise<{ ok: boolean; queue: Queue
 
 export function displayNextInQueue(
   transition?: DisplayTransition,
+  stageIds?: string[],
 ): Promise<{ ok: boolean; state?: DisplayState; queue: QueuedVerse[] }> {
   return requestJson('/api/queue/next', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transition }),
+    body: JSON.stringify({ transition, stageIds }),
   })
 }
 
 export function fetchHistory(): Promise<{ history: HistoryEntry[] }> {
   return requestJson('/api/history')
+}
+
+export function fetchMedia(): Promise<{ media: MediaItem[] }> {
+  return requestJson('/api/assets')
+}
+
+export function uploadMediaFile(file: File): Promise<{ url: string }> {
+  return requestJson(`/api/assets/file?${new URLSearchParams({ name: file.name })}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  })
+}
+
+export type LibrarySources = { sources: Array<{ id: MediaSourceId; ready: boolean }> }
+
+export function fetchLibrarySources(): Promise<LibrarySources> {
+  return requestJson('/api/library/sources')
+}
+
+export function saveLibraryKey(source: MediaSourceId, key: string | null): Promise<LibrarySources> {
+  return requestJson('/api/library/key', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source, key }),
+  })
+}
+
+export function searchOnlineMedia(source: MediaSourceId, q: string, kind: MediaKind, page: number): Promise<{ results: OnlineMedia[] }> {
+  return requestJson(`/api/library/search?${new URLSearchParams({ source, q, kind, page: String(page) })}`)
+}
+
+export function importOnlineMedia(id: string): Promise<{ url: string }> {
+  return requestJson('/api/library/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id }),
+  })
+}
+
+/** Sans adresse : toutes les images importées qui ne servent pas. */
+export function deleteMedia(urls?: string[]): Promise<{ deleted: number; kept: number }> {
+  return requestJson('/api/assets', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ urls }),
+  })
 }
 
 export function clearHistory(): Promise<{ history: HistoryEntry[] }> {

@@ -4,33 +4,35 @@
 
 :root,
 [data-theme='dark'] {
-  --rg-void: #0a0b0d;
-  --rg-chassis: #111316;
-  --rg-header: #15171b;
-  --rg-raised: #1a1d22;
-  --rg-well: #07080a;
-  --rg-field: #0c0d10;
-  --rg-hover: #22262c;
-  --rg-line: #24282e;
-  --rg-line-strong: #353a42;
-  --rg-ink: #e8eaed;
-  --rg-ink-2: #a2a8b0;
-  --rg-ink-3: #858c95;
-  --rg-focus: #e8eaed;
-  --rg-select: #c9d1db;
-  --rg-select-wash: rgb(201 209 219 / 0.1);
-  --rg-select-line: rgb(201 209 219 / 0.42);
-  --rg-select-ink: #f4f6f8;
+  --rg-void: #0b1529;
+  --rg-chassis: #0f1d38;
+  --rg-header: #112140;
+  --rg-raised: #15294d;
+  --rg-well: #070f1e;
+  --rg-field: #0a1428;
+  --rg-hover: #1b3460;
+  --rg-line: #1c3154;
+  --rg-line-strong: #2a4675;
+  --rg-ink: #e8eefb;
+  --rg-ink-2: #a9bbd8;
+  --rg-ink-3: #7f94b5;
+  --rg-focus: #e8eefb;
+  --rg-select: #2563eb;
+  --rg-select-hover: #2f6fed;
+  --rg-select-wash: rgb(59 130 246 / 0.16);
+  --rg-select-line: rgb(96 165 250 / 0.5);
+  --rg-select-ink: #f4f8ff;
+  --rg-on-accent: #ffffff;
 
   --rg-program: #ff3b30;
   --rg-preview: #2fd158;
   --rg-cue: #ffb020;
   --rg-signal: #47b8ff;
   --rg-danger: #ff6b5e;
-  --rg-brass: #d4a054;
-  --rg-on-tally: #0a0b0d;
+  --rg-brass: #f4c464;
+  --rg-on-tally: #0b1529;
 
-  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.04);
   --rg-float: 0 12px 32px rgb(0 0 0 / 0.55), 0 0 0 1px var(--rg-line-strong);
   --rg-dots: radial-gradient(circle, rgb(255 255 255 / 0.035) 1px, transparent 1.2px);
 
@@ -38,11 +40,11 @@
   --vc-bg-elevated: var(--rg-chassis);
   --vc-surface: var(--rg-raised);
   --vc-surface-hover: var(--rg-hover);
-  --vc-titlebar-bg: #0d0e11;
+  --vc-titlebar-bg: #0a1224;
   --vc-menu-bg: var(--rg-raised);
   --vc-overlay-bg: var(--rg-chassis);
   --vc-ring-cutout: var(--rg-void);
-  --vc-scrim: rgb(0 0 0 / 0.66);
+  --vc-scrim: rgb(4 8 18 / 0.7);
   --vc-preview-stage-bg: var(--rg-well);
   --vc-preview-stage-transparent-bg: var(--rg-well);
   --vc-preview-stage-ring: rgb(255 255 255 / 0.04);
@@ -53,51 +55,54 @@
 }
 
 [data-theme='light'] {
-  --rg-void: #d9dce0;
-  --rg-chassis: #eceef0;
-  --rg-header: #e4e7ea;
-  --rg-raised: #f7f8f9;
-  --rg-well: #1a1d22;
+  --rg-void: #e9eff8;
+  --rg-chassis: #f5f8fd;
+  --rg-header: #eef3fb;
+  --rg-raised: #ffffff;
+  --rg-well: #0b1529;
   --rg-field: #ffffff;
-  --rg-hover: #dfe2e6;
-  --rg-line: #cdd1d6;
-  --rg-line-strong: #b5bbc2;
-  --rg-ink: #14171b;
-  --rg-ink-2: #4a5058;
-  --rg-ink-3: #5f666e;
-  --rg-focus: #14171b;
-  --rg-select: #2b3138;
-  --rg-select-wash: rgb(43 49 56 / 0.08);
-  --rg-select-line: rgb(43 49 56 / 0.4);
-  --rg-select-ink: #14171b;
+  --rg-hover: #e0e9f6;
+  --rg-line: #cfdbec;
+  --rg-line-strong: #b0c2dc;
+  --rg-ink: #0b1529;
+  --rg-ink-2: #3a4f73;
+  --rg-ink-3: #55698a;
+  --rg-focus: #0b1529;
+  --rg-select: #2563eb;
+  --rg-select-hover: #1d4ed8;
+  --rg-select-wash: rgb(37 99 235 / 0.1);
+  --rg-select-line: rgb(37 99 235 / 0.42);
+  --rg-select-ink: #0b1529;
+  --rg-on-accent: #ffffff;
 
   --rg-program: #c9261a;
   --rg-preview: #0f7030;
   --rg-cue: #8f5600;
   --rg-signal: #0a6fb8;
   --rg-danger: #c4320a;
+  --rg-brass: #8a5a16;
   --rg-on-tally: #ffffff;
 
   --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.7);
-  --rg-float: 0 12px 32px rgb(20 23 27 / 0.18), 0 0 0 1px var(--rg-line-strong);
-  --rg-dots: radial-gradient(circle, rgb(20 23 27 / 0.05) 1px, transparent 1.2px);
+  --rg-float: 0 12px 32px rgb(11 21 41 / 0.16), 0 0 0 1px var(--rg-line-strong);
+  --rg-dots: radial-gradient(circle, rgb(11 21 41 / 0.06) 1px, transparent 1.2px);
 
   --vc-bg: var(--rg-void);
   --vc-bg-elevated: var(--rg-chassis);
   --vc-surface: var(--rg-raised);
   --vc-surface-hover: var(--rg-hover);
-  --vc-titlebar-bg: #e4e7ea;
+  --vc-titlebar-bg: #eef3fb;
   --vc-menu-bg: var(--rg-raised);
   --vc-overlay-bg: var(--rg-raised);
   --vc-ring-cutout: var(--rg-void);
-  --vc-scrim: rgb(20 23 27 / 0.4);
+  --vc-scrim: rgb(11 21 41 / 0.38);
   --vc-preview-stage-bg: var(--rg-well);
-  --vc-preview-stage-transparent-bg: #2a2e34;
-  --vc-preview-stage-ring: rgb(20 23 27 / 0.08);
-  --vc-fill-subtle: rgb(20 23 27 / 0.03);
-  --vc-fill-muted: rgb(20 23 27 / 0.05);
-  --vc-fill-hover: rgb(20 23 27 / 0.07);
-  --vc-fill-active: rgb(20 23 27 / 0.1);
+  --vc-preview-stage-transparent-bg: #14223c;
+  --vc-preview-stage-ring: rgb(11 21 41 / 0.08);
+  --vc-fill-subtle: rgb(11 21 41 / 0.03);
+  --vc-fill-muted: rgb(11 21 41 / 0.05);
+  --vc-fill-hover: rgb(11 21 41 / 0.07);
+  --vc-fill-active: rgb(11 21 41 / 0.1);
 }
 
 :root,

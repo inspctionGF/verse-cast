@@ -10,6 +10,8 @@ export interface AgendaVerseItem {
   dual: boolean
   secondaryTranslation?: string
   song?: SongCue
+  /** Sorties prévues ; inconnues sur un autre poste, elles sont ignorées à l'envoi. */
+  stageIds?: string[]
   note?: string
 }
 
@@ -57,6 +59,7 @@ export function queuedVerseToAgendaItem(item: QueuedVerse): AgendaVerseItem {
     dual: item.dual,
     secondaryTranslation: item.secondaryTranslation,
     song: item.song,
+    stageIds: item.stageIds,
   }
 }
 
@@ -110,6 +113,7 @@ export function normalizeAgendaVerseItem(raw: unknown): AgendaVerseItem | null {
     secondaryTranslation:
       typeof item.secondaryTranslation === 'string' ? item.secondaryTranslation : undefined,
     song: normalizeSongCue(item.song),
+    stageIds: Array.isArray(item.stageIds) && item.stageIds.length > 0 ? item.stageIds.filter((id) => typeof id === 'string').slice(0, 20) : undefined,
     note: typeof item.note === 'string' ? item.note.trim() || undefined : undefined,
   }
 }

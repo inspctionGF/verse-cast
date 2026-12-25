@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { buildSongSlides, COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
-import { broadcastSession, pushDisplay } from '../display/push.js'
+import { broadcastSession, pushDisplay, releaseTimer } from '../display/push.js'
 import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
@@ -28,6 +28,8 @@ const setupBody = z.object({
   enabled: z.boolean(),
   regenerate: z.boolean().optional(),
 })
+
+const clearBody = stageIdsBody.extend({ toggle: z.boolean().optional() })
 
 const displayBody = stageIdsBody.extend({
   translation: z.string().default('LSG'),
@@ -125,7 +127,7 @@ export async function registerCompanionRoutes(
   app.get('/api/companion/songs', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
     const { q } = z.object({ q: z.string().default('') }).parse(request.query)
-    return { songs: listSongs(q).slice(0, 30) }
+    return { songs: listSongs(q) }
   })
 
   app.get('/api/companion/songs/:id', async (request, reply) => {
@@ -165,7 +167,7 @@ export async function registerCompanionRoutes(
     if (!next) {
       return reply.status(400).send({ ok: false, error: 'Le déroulé est vide.' })
     }
-    const states = pushDisplay(context, next)
+    const states = pushDisplay(context, next, { stageIds: next.stageIds })
     if (!states) {
       return reply.status(404).send({ error: missingTargetMessage(next) })
     }
@@ -176,12 +178,13 @@ export async function registerCompanionRoutes(
 
   app.post('/api/companion/clear', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
-    const { stageIds } = stageIdsBody.parse(request.body ?? {})
+    const { stageIds, toggle } = clearBody.parse(request.body ?? {})
     if (stageIds && stageIds.length > 0) {
       stageManager.setStageBlack(stageIds)
     } else {
       stageManager.clearStageOverrides()
-      programManager.setBlack()
+      if (toggle) programManager.toggleBlack()
+      else programManager.setBlack()
     }
     const states = broadcastLiveStages(
       programManager,
@@ -196,11 +199,13 @@ export async function registerCompanionRoutes(
   app.post('/api/companion/reset', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
+    releaseTimer(context, stageIds?.length ? stageIds : undefined)
     if (stageIds && stageIds.length > 0) {
       stageManager.setStageEmpty(stageIds)
     } else {
       stageManager.clearStageOverrides()
       programManager.clear()
+      stageManager.holdOthers(undefined, programManager.getProgram())
     }
     const states = broadcastLiveStages(
       programManager,
@@ -216,7 +221,7 @@ export async function registerCompanionRoutes(
     if (!requireCompanionAuth(request, reply)) return
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
     if (!stageIds || stageIds.length === 0) {
-      programManager.flip()
+      if (programManager.flip().mode === 'empty') stageManager.holdOthers(undefined, programManager.getProgram())
       stageManager.clearStageOverrides()
     }
     const states = broadcastLiveStages(

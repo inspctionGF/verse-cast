@@ -239,7 +239,7 @@ export function Combobox({
             id={listboxId}
             role="listbox"
             aria-label={ariaLabel}
-            className="vc-combobox-menu"
+            className="vc-combobox-menu vc-scroll"
             style={{
               top: menuStyle.top,
               left: menuStyle.left,

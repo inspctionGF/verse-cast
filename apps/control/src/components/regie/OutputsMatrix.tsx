@@ -1,12 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Copy, ExternalLink, MonitorPlay, Palette, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Copy, ExternalLink, LayoutGrid, MonitorPlay, Palette, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import {
-  buildStageOutputUrl,
   MAX_STAGES,
   STAGE_ROLES,
   stageRole,
-  verseCastRendererUrl,
-  type NdiRuntimeState,
   type StageConfig,
   type StageContentOverride,
   type StageDisplayState,
@@ -16,12 +13,16 @@ import {
 import { useDesktopDisplays } from '../../hooks/useDesktopDisplays'
 import { useNdiState } from '../../hooks/useNdiState'
 import { syncStage } from '../../lib/api'
+import { receptionOf, stageOutputUrl } from '../../lib/stage-outputs'
 import { Combobox } from '../Combobox'
 import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
 import { SegmentField } from '../design/fields'
-import { OutputsPreview } from './OutputsPreview'
+import { InlineText } from './InlineText'
+import { HIDDEN_VERSES, SONG_OPTIONS, versesPatch, versesValue } from './output-content'
+import { OutputPanel } from './OutputPanel'
 import { Switch } from './Switch'
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface OutputsMatrixProps {
   stages: StageConfig[]
@@ -37,69 +38,11 @@ interface OutputsMatrixProps {
   onDeleteStage: (stageId: string) => void
   onCustomizeStage: (stageId: string) => void
   onOpenProjection: (stageId: string) => void
+  onOpenPreviews: () => void
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void
 }
 
-function outputUrl(stage: StageConfig): string {
-  const base = import.meta.env.DEV
-    ? verseCastRendererUrl(window.location.hostname)
-    : `${window.location.origin}/output/`
-  return buildStageOutputUrl(base, stage.id, stage.output.transparent)
-}
-
-interface InlineTextProps {
-  value: string
-  label: string
-  mono?: boolean
-  onSave: (value: string) => void
-}
-
-function InlineText({ value, label, mono = false, onSave }: InlineTextProps) {
-  return (
-    <input
-      key={value}
-      type="text"
-      className="rg-inline-input"
-      data-mono={mono || undefined}
-      defaultValue={value}
-      maxLength={60}
-      aria-label={label}
-      onBlur={(event) => {
-        const next = event.target.value.trim()
-        if (next && next !== value) onSave(next)
-        else event.target.value = value
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') event.currentTarget.value = value
-        if (event.key === 'Enter' || event.key === 'Escape') {
-          event.preventDefault()
-          event.currentTarget.blur()
-        }
-      }}
-    />
-  )
-}
-
-/** Valeur du menu, jamais un code de traduction. */
-const HIDDEN = '__masque'
-
 const ROLE_OPTIONS = STAGE_ROLES.map((role) => ({ value: role.id, label: role.label, description: role.description }))
-
-const SONG_OPTIONS: Array<{ value: NonNullable<StageContentOverride['songs']>; label: string }> = [
-  { value: 'program', label: "Comme l'opérateur" },
-  { value: 'lyrics', label: 'Paroles' },
-  { value: 'both', label: 'Paroles et traduction' },
-  { value: 'translation', label: 'Traduction seule' },
-  { value: 'hide', label: 'Ne pas afficher' },
-]
-
-/** Constat en clair : cette sortie arrive-t-elle quelque part ? */
-function receptionOf(live: boolean, screens: number, ndi: NdiRuntimeState | null): { ok: boolean; label: string } {
-  if (!live) return { ok: true, label: 'Désactivée' }
-  if (screens === 0 && !ndi?.running) return { ok: false, label: 'Aucun écran connecté' }
-  const count = screens > 0 ? `${screens} écran${screens > 1 ? 's' : ''}` : ''
-  return { ok: true, label: `Reçue : ${[count, ndi?.running ? 'NDI' : ''].filter(Boolean).join(' + ')}` }
-}
 
 export function OutputsMatrix({
   stages,
@@ -114,12 +57,16 @@ export function OutputsMatrix({
   onDeleteStage,
   onCustomizeStage,
   onOpenProjection,
+  onOpenPreviews,
   notify,
 }: OutputsMatrixProps) {
   const { isDesktop, displays } = useDesktopDisplays()
+  const { confirm } = useDialogs()
   const { ndiStates, refreshNdiState } = useNdiState()
-  const [newName, setNewName] = useState('')
-  const [view, setView] = useState<'table' | 'preview'>('table')
+  const [view, setView] = useState<'panel' | 'table'>('panel')
+  const [currentId, setCurrentId] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const current = stages.find((stage) => stage.id === currentId) ?? stages[0]
   const full = stages.length >= MAX_STAGES
 
   // Une sortie qui vient d'être créée n'a pas encore d'état NDI.
@@ -132,15 +79,49 @@ export function OutputsMatrix({
   const translationOptions = [
     { value: '', label: "Comme l'opérateur" },
     ...translations.map((item) => ({ value: item.code, label: item.code, description: item.name })),
-    { value: HIDDEN, label: 'Ne pas afficher' },
+    { value: HIDDEN_VERSES, label: 'Ne pas afficher' },
   ]
 
   const reception = (stage: StageConfig) =>
     receptionOf(stage.enabled && liveStageIds.includes(stage.id), receivers[stage.id] ?? 0, ndiStates[stage.id] ?? null)
 
-  function addSpecial(role: StageRole, label: string) {
-    const count = stages.filter((stage) => stage.role === role).length
-    onCreateStage(count > 0 ? `${label} ${count + 1}` : label, role)
+  function addStage(role: StageRole, label: string) {
+    const taken = new Set(stages.map((stage) => stage.name))
+    let name = label
+    for (let index = 2; taken.has(name); index += 1) name = `${label} ${index}`
+    onCreateStage(name, role)
+  }
+
+  // La sortie qu'on vient d'ajouter s'ouvre aussitôt.
+  const knownIds = useRef<string[] | null>(null)
+  useEffect(() => {
+    const ids = stages.map((stage) => stage.id)
+    const added = knownIds.current?.length ? ids.find((id) => !knownIds.current!.includes(id)) : undefined
+    knownIds.current = ids
+    if (added) setCurrentId(added)
+  }, [stages])
+
+  useEffect(() => {
+    if (!adding) return
+    const close = (event: PointerEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target instanceof Element && event.target.closest('.rg-canvas-menu'))) setAdding(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [adding])
+
+  async function remove(stage: StageConfig) {
+    const accepted = await confirm({
+      title: `Supprimer « ${stage.name} » ?`,
+      message: 'Ses réglages seront perdus et les écrans branchés dessus resteront vides.',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    })
+    if (accepted) onDeleteStage(stage.id)
   }
 
   async function resync(stage: StageConfig) {
@@ -154,7 +135,7 @@ export function OutputsMatrix({
 
   async function copyLink(stage: StageConfig) {
     try {
-      await navigator.clipboard.writeText(outputUrl(stage))
+      await navigator.clipboard.writeText(stageOutputUrl(stage))
       notify(`Lien de ${stage.name} copié.`, 'success')
     } catch {
       notify('Copie impossible. Ouvrez la sortie et copiez son adresse.', 'error')
@@ -171,24 +152,74 @@ export function OutputsMatrix({
             {stages.length} / {MAX_STAGES}
           </span>
           <span className="rg-spacer" />
+          <button type="button" className="rg-btn" onClick={onOpenPreviews}>
+            <LayoutGrid className="rg-icon-sm" aria-hidden="true" />
+            Aperçu des sorties
+          </button>
           <SegmentField
             label="Présentation des sorties"
             value={view}
             options={[
-              { value: 'table', label: 'Réglages' },
-              { value: 'preview', label: 'Aperçus' },
+              { value: 'panel', label: 'Par sortie' },
+              { value: 'table', label: 'Tableau' },
             ]}
             onChange={setView}
           />
         </header>
-        {view === 'preview' ? (
-          <OutputsPreview
-            stages={stages}
-            stageStates={stageStates}
-            receptionOf={reception}
-            outputUrl={outputUrl}
+        <div className="rg-output-tabs">
+          <div className="rg-tabs" role="tablist" aria-label="Sorties" hidden={view !== 'panel'}>
+            {stages.map((stage) => (
+              <button key={stage.id} type="button" role="tab" aria-selected={stage.id === current?.id} onClick={() => setCurrentId(stage.id)}>
+                {stage.enabled && liveStageIds.includes(stage.id) && stageStates[stage.id]?.mode === 'verse' ? <span className="rg-air-dot" aria-label="À l'antenne" /> : null}
+                <span>{stage.name}</span>
+              </button>
+            ))}
+          </div>
+          <div className="rg-canvas-menu">
+            <button type="button" className="rg-btn" disabled={full} aria-expanded={adding} title={full ? `Maximum ${MAX_STAGES} sorties` : 'Ajouter une sortie'} onClick={() => setAdding(!adding)}>
+              <Plus className="rg-icon-sm" aria-hidden="true" />
+              Ajouter
+            </button>
+            {adding ? (
+              <ul className="rg-canvas-pop rg-canvas-variables">
+                {STAGE_ROLES.map((role) => (
+                  <li key={role.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdding(false)
+                        addStage(role.id, role.id === 'public' ? 'Nouvelle sortie' : role.label)
+                      }}
+                    >
+                      <span>{role.label}</span>
+                      <small>{role.description}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </div>
+        {view === 'panel' && current ? (
+          <OutputPanel
+            key={current.id}
+            stage={current}
+            state={stageStates[current.id]}
+            live={current.enabled && liveStageIds.includes(current.id)}
+            ndi={ndiStates[current.id] ?? null}
+            reception={reception(current)}
+            themeOptions={themeOptions}
+            translationOptions={translationOptions}
+            display={isDesktop ? (displays.find((item) => item.id === current.electron?.displayId)?.label ?? '') : null}
+            deletable={stages.length > 1}
+            onToggleLive={onToggleLive}
             onUpdateStage={onUpdateStage}
+            onDelete={() => void remove(current)}
             onCustomizeStage={onCustomizeStage}
+            onOpenProjection={onOpenProjection}
+            onResync={() => void resync(current)}
+            onCopyLink={() => void copyLink(current)}
+            notify={notify}
           />
         ) : (
         <div className="rg-matrix-scroll">
@@ -252,18 +283,10 @@ export function OutputsMatrix({
                       <Combobox
                         fullWidth
                         disabled={role.id === 'horloge'}
-                        value={stage.contentOverride?.verses === 'hide' ? HIDDEN : (stage.contentOverride?.translation ?? '')}
+                        value={versesValue(stage)}
                         options={translationOptions}
                         ariaLabel={`Versets sur ${stage.name}`}
-                        onChange={(value) =>
-                          onUpdateStage(stage.id, {
-                            contentOverride: {
-                              ...stage.contentOverride,
-                              verses: value === HIDDEN ? 'hide' : 'show',
-                              translation: value === HIDDEN ? (stage.contentOverride?.translation ?? null) : value || null,
-                            },
-                          })
-                        }
+                        onChange={(value) => onUpdateStage(stage.id, versesPatch(stage, value))}
                       />
                     </td>
                     <td>
@@ -346,7 +369,7 @@ export function OutputsMatrix({
                         </button>
                         <a
                           className="rg-btn rg-btn-icon"
-                          href={outputUrl(stage)}
+                          href={stageOutputUrl(stage)}
                           target="_blank"
                           rel="noreferrer"
                           title="Ouvrir la sortie"
@@ -369,11 +392,7 @@ export function OutputsMatrix({
                           title="Supprimer la sortie"
                           aria-label={`Supprimer ${stage.name}`}
                           disabled={stages.length <= 1}
-                          onClick={() => {
-                            if (window.confirm(`Supprimer la sortie « ${stage.name} » et ses réglages ?`)) {
-                              onDeleteStage(stage.id)
-                            }
-                          }}
+                          onClick={() => void remove(stage)}
                         >
                           <Trash2 className="rg-icon-sm" />
                         </button>
@@ -386,37 +405,6 @@ export function OutputsMatrix({
           </table>
         </div>
         )}
-        <form
-          className="rg-matrix-add"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const name = newName.trim()
-            if (!name) return
-            onCreateStage(name, 'public')
-            setNewName('')
-          }}
-        >
-          <div className="rg-field">
-            <input
-              type="text"
-              value={newName}
-              disabled={full}
-              placeholder={full ? `Maximum ${MAX_STAGES} sorties` : 'Nom de la nouvelle sortie'}
-              aria-label="Nom de la nouvelle sortie"
-              onChange={(event) => setNewName(event.target.value)}
-            />
-          </div>
-          <button type="submit" className="rg-btn" disabled={full || !newName.trim()}>
-            <Plus className="rg-icon-sm" aria-hidden="true" />
-            Ajouter une sortie
-          </button>
-          {STAGE_ROLES.filter((role) => role.id !== 'public').map((role) => (
-            <button key={role.id} type="button" className="rg-btn" disabled={full} title={role.description} onClick={() => addSpecial(role.id, role.label)}>
-              <Plus className="rg-icon-sm" aria-hidden="true" />
-              {role.label}
-            </button>
-          ))}
-        </form>
       </div>
     </main>
   )

@@ -61,13 +61,14 @@ export async function startTestServer() {
   const { getDb } = await import('../src/db.js')
   const server = await createServer({ port: 0, logger: false })
 
-  async function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) {
-    const response = await server.app.inject({ method, url, payload })
+  async function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object, headers?: Record<string, string>) {
+    const response = await server.app.inject({ method, url, payload, headers })
     return { status: response.statusCode, body: response.json() as any }
   }
 
   return {
     call,
+    inject: server.app.inject.bind(server.app),
     async close() {
       await server.app.close()
       getDb().close()

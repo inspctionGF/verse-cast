@@ -18,7 +18,10 @@ function collectLanAddresses(): Array<{ interface: string; address: string }> {
     }
   }
 
-  return found
+  // Un téléphone ne peut joindre que la vraie carte : les réseaux virtuels passent après, l'auto-attribué en dernier.
+  const rank = ({ interface: name, address }: (typeof found)[number]) =>
+    address.startsWith('169.254.') ? 2 : /vEthernet|WSL|Hyper-V|VirtualBox|VMware|docker|Tailscale|ZeroTier/i.test(name) ? 1 : 0
+  return found.sort((a, b) => rank(a) - rank(b))
 }
 
 function isUnifiedNetworkMode(): boolean {

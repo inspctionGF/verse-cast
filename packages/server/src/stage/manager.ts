@@ -1,5 +1,5 @@
-import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig } from '@verse-cast/shared'
-import { createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, stageRole, themeShowsTimer } from '@verse-cast/shared'
+import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState } from '@verse-cast/shared'
+import { activeOverlay, applyScreenBackground, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, stageRole, themeShowsTimer } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
@@ -9,13 +9,16 @@ import {
   getStageById,
   getStageRegistry,
   getStageTheme,
+  getStageThemeDraft,
   resolveTargetStageIds,
 } from '../settings/stages.js'
 
-type StageModeOverride = 'black' | 'empty'
+type StageModeOverride = 'black'
 
 export class StageManager {
   private stageModeOverrides = new Map<string, StageModeOverride>()
+  /** Sorties laissées de côté par un envoi ciblé : elles gardent leur contenu. */
+  private heldPrograms = new Map<string, ProgramState>()
 
   constructor(
     private readonly timer: TimerManager,
@@ -36,6 +39,29 @@ export class StageManager {
     }
   }
 
+  releaseTimer(stageIds?: string[]): TimerState | null {
+    return this.timer.release(stageIds)
+  }
+
+  /** À appeler avant un envoi : fige les sorties qui ne sont pas visées. */
+  holdOthers(stageIds: string[] | undefined, current: ProgramState): void {
+    if (!stageIds) {
+      this.heldPrograms.clear()
+      return
+    }
+    for (const { id } of getStageRegistry().stages) {
+      if (stageIds.includes(id)) {
+        this.heldPrograms.delete(id)
+        continue
+      }
+      if (!this.heldPrograms.has(id)) {
+        this.heldPrograms.set(id, current.mode === 'black' ? { ...current, mode: current.reference ? 'verse' : 'empty' } : current)
+      }
+      // Envoyer vers la scène pendant l'écran noir ne doit pas rallumer la salle.
+      if (current.mode === 'black') this.stageModeOverrides.set(id, 'black')
+    }
+  }
+
   setStageBlack(stageIds: string[]): void {
     for (const stageId of stageIds) {
       this.stageModeOverrides.set(stageId, 'black')
@@ -44,23 +70,32 @@ export class StageManager {
 
   setStageEmpty(stageIds: string[]): void {
     for (const stageId of stageIds) {
-      this.stageModeOverrides.set(stageId, 'empty')
+      this.heldPrograms.set(stageId, createDefaultProgramState())
+      this.stageModeOverrides.delete(stageId)
     }
   }
 
-  composeStageState(stageId: string, program: ProgramState): StageDisplayState {
+  composeStageState(stageId: string, global: ProgramState): StageDisplayState {
+    const held = this.heldPrograms.get(stageId)
+    const program = !held ? global : global.mode === 'black' ? { ...held, mode: 'black' as const } : held
     const stage = getStageById(stageId)
     const role = stageRole(stage).id
     const live = Boolean(stage?.enabled) && getLiveStageIds().includes(stageId)
     // L'écran noir cache le public : l'équipe garde ses paroles, et l'horloge son heure.
-    const publicBlack = role !== 'public' && program.mode === 'black'
+    const publicBlack = role !== 'public' && global.mode === 'black'
     const visible = publicBlack ? { ...program, mode: program.reference ? ('verse' as const) : ('empty' as const) } : program
     const state = this.composeContent(stageId, role === 'horloge' ? { ...visible, mode: 'empty' } : visible)
     const next = role === 'scene' && live ? this.session.peekQueue()?.reference : undefined
-    const timer = live && state.mode !== 'black' ? this.timer.overlayFor(stageId, state.mode === 'verse') : undefined
+    // Tant que son thème d'origine n'est pas redessiné, l'horloge suit les réglages du minuteur.
+    const board = role === 'horloge' && stage?.themeId === 'horloge' && getStageThemeDraft(stageId, 'horloge')?.live !== true
+    const timer = live && state.mode !== 'black' ? this.timer.overlayFor(stageId, state.mode === 'verse', board) : undefined
     const clock = live && state.mode !== 'black' && themeShowsTimer(state.theme) ? this.timer.clock() : undefined
+    const showsBackground = state.mode === 'verse' || stage?.screen?.alwaysBackground !== false
+    const overlay = live && state.mode !== 'black' && showsBackground ? activeOverlay(stage?.screen) : undefined
     return {
       ...state,
+      ...(overlay ? { overlay } : {}),
+      ...(showsBackground ? {} : { noBackground: true }),
       ...(timer ? { timer } : {}),
       ...(clock ? { clock } : {}),
       ...(next ? { next } : {}),
@@ -71,7 +106,7 @@ export class StageManager {
 
   private composeContent(stageId: string, program: ProgramState): StageDisplayState {
     const stage = getStageById(stageId)
-    const theme = applyOutputTransparency(getStageTheme(stageId), stage)
+    const theme = applyScreenBackground(applyOutputTransparency(getStageTheme(stageId), stage), stage?.screen)
     const override = this.stageModeOverrides.get(stageId)
 
     if (program.mode === 'black' || override === 'black') {
@@ -85,7 +120,7 @@ export class StageManager {
     }
 
     const live = Boolean(stage?.enabled) && getLiveStageIds().includes(stageId)
-    if (!live || program.mode === 'empty' || override === 'empty') {
+    if (!live || program.mode === 'empty') {
       return {
         stageId,
         mode: 'empty',

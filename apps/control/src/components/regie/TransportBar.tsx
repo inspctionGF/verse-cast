@@ -1,15 +1,17 @@
 import { useEffect, type ReactNode } from 'react'
-import { ListChecks, MonitorPlay, Palette, Radio, Square, type LucideIcon } from 'lucide-react'
+import { Hourglass, ListChecks, MonitorPlay, Palette, Radio, Square, type LucideIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { StudioWorkspaceId } from '../../contexts/StudioLayoutContext'
+import { useAppTheme } from '../../hooks/useAppTheme'
 
-export type TransportSpace = StudioWorkspaceId | 'design'
+export type TransportSpace = StudioWorkspaceId | 'design' | 'minuteur'
 
 const SPACES: ReadonlyArray<{ id: TransportSpace; label: string; path: string; icon: LucideIcon }> = [
   { id: 'direct', label: 'Direct', path: '/', icon: Radio },
   { id: 'preparation', label: 'Préparation', path: '/?espace=preparation', icon: ListChecks },
   { id: 'sorties', label: 'Sorties', path: '/?espace=sorties', icon: MonitorPlay },
   { id: 'design', label: 'Design', path: '/designer', icon: Palette },
+  { id: 'minuteur', label: 'Minuteur', path: '/minuteur', icon: Hourglass },
 ]
 
 interface TransportBarProps {
@@ -21,6 +23,7 @@ interface TransportBarProps {
 
 export function TransportBar({ space, black, onToggleBlack, children }: TransportBarProps) {
   const navigate = useNavigate()
+  const { theme } = useAppTheme()
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -36,7 +39,12 @@ export function TransportBar({ space, black, onToggleBlack, children }: Transpor
 
   return (
     <header className="rg-transport">
-      <img src="/logo.svg" alt="VerseCast" className="rg-brand" draggable={false} />
+      <img
+        src={theme === 'dark' ? '/logo-yellow.svg' : '/logo.svg'}
+        alt="VerseCast"
+        className="rg-brand"
+        draggable={false}
+      />
       <nav className="rg-spaces" aria-label="Espaces de travail">
         {SPACES.map(({ id, label, path, icon: Icon }, index) => (
           <button

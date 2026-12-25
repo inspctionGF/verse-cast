@@ -20,6 +20,12 @@ import {
   registerDesktopUpdaterIpc,
   checkForAppUpdates,
 } from './updater.js'
+import {
+  SPLASH_STEPS,
+  SPLASH_TIMING,
+  buildSplashHtml,
+  type SplashStepId,
+} from './splash.js'
 
 const INTEGRATED_TITLE_BAR_HEIGHT = 40
 
@@ -32,10 +38,10 @@ const APP_TITLE_BAR_THEMES = {
     },
   },
   light: {
-    backgroundColor: '#f7f2ea',
+    backgroundColor: '#e9eff8',
     overlay: {
-      color: '#f2ece4',
-      symbolColor: '#1c2438',
+      color: '#eef3fb',
+      symbolColor: '#0b1529',
     },
   },
 } as const
@@ -516,199 +522,19 @@ function reloadControlWindow(): void {
   controlWindow?.webContents.reload()
 }
 
-const SPLASH_LOGO_SVG = `<svg viewBox="0 0 720 720" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <path fill="#0b0baa" stroke="#ffffff" stroke-width="10" stroke-miterlimit="10" d="M669.3,360.2c0-270.6-38.7-309.3-309.3-309.3-270.6,0-309.3,38.7-309.3,309.3v-.4c0,270.6,38.7,309.3,309.3,309.3,270.6,0,309.3-38.7,309.3-309.3"/>
-  <path fill="#f4c464" d="M366,166.1l-104.5,202.1h-101l-37-202.1h64.1l28.3,144.9-33.8,10.1h35.8l77.4-155h70.7Z"/>
-  <path fill="#f4c464" d="M403.8,213.1l33.8,10.1-17.9,89.8c-.4,2.1,0,4,1.4,5.6,1.3,1.6,3.1,2.5,5.2,2.5h79.1c3.5,0,5.7-1.8,6.6-5.5l2.9-14.7h60.6l-8.1,40.1c-1.5,8.1-5.4,14.6-11.5,19.6-6.2,5-13.3,7.5-21.4,7.5h-150.4c-4.6,0-8.9-1-13-2.9-4-1.9-7.4-4.6-10.1-7.9-2.7-3.4-4.6-7.2-5.8-11.4-1.2-4.2-1.3-8.7-.3-13.3l28-139.4c1.5-8.1,5.4-14.6,11.5-19.6,6.2-5,13.3-7.5,21.4-7.5h147c5.2,0,10.1,1.1,14.6,3.3,4.5,2.2,8.3,5.2,11.4,8.9,3.1,3.8,5.3,8,6.6,12.8,1.3,4.8,1.4,9.8.3,15l-5.5,27.1h-60.6l2.6-12.1c.4-2.1-.1-4-1.4-5.6-1.3-1.6-3.1-2.5-5.2-2.5h-121.8Z"/>
-</svg>`
+let splashReady: Promise<void> | null = null
+let resolveSplashReady: (() => void) | null = null
+let splashCreatedAt = 0
+let splashShownAt = 0
 
-function buildSplashHtml(): string {
-  return `<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<style>
-  @import url('https://fonts.bunny.net/css?family=dm-sans:400,500,600,700');
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body {
-    width: 100%;
-    height: 100%;
-    background: transparent;
-    overflow: hidden;
-    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
-    -webkit-user-select: none;
-    user-select: none;
-    cursor: default;
-  }
-  .vc-splash {
-    position: relative;
-    width: 100vw;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 38px 40px 34px;
-    border-radius: 22px;
-    background:
-      radial-gradient(120% 120% at 12% 0%, #16284a 0%, #0b1529 52%, #070e1d 100%);
-    border: 1px solid rgba(212, 160, 84, 0.16);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
-    overflow: hidden;
-    opacity: 0;
-    transform: scale(0.985);
-    transition: opacity 360ms ease, transform 360ms ease;
-    -webkit-app-region: drag;
-  }
-  .vc-splash.vc-show { opacity: 1; transform: scale(1); }
-  .vc-splash.vc-hide { opacity: 0; transform: scale(0.99); }
-  .vc-glow {
-    position: absolute;
-    width: 320px;
-    height: 320px;
-    top: -120px;
-    right: -90px;
-    background: radial-gradient(circle, rgba(212, 160, 84, 0.22) 0%, rgba(212, 160, 84, 0) 70%);
-    filter: blur(6px);
-    pointer-events: none;
-    animation: vc-float 6s ease-in-out infinite;
-  }
-  @keyframes vc-float {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50% { transform: translateY(16px) scale(1.06); }
-  }
-  .vc-head {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    position: relative;
-    z-index: 1;
-  }
-  .vc-logo-ring {
-    position: relative;
-    width: 76px;
-    height: 76px;
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-  }
-  .vc-logo-ring::before {
-    content: '';
-    position: absolute;
-    inset: -6px;
-    border-radius: 50%;
-    border: 2px solid transparent;
-    border-top-color: #d4a054;
-    border-right-color: rgba(212, 160, 84, 0.35);
-    animation: vc-spin 1.1s linear infinite;
-  }
-  .vc-logo-ring svg {
-    width: 60px;
-    height: 60px;
-    border-radius: 16px;
-    box-shadow: 0 6px 18px rgba(11, 11, 170, 0.4);
-  }
-  @keyframes vc-spin { to { transform: rotate(360deg); } }
-  .vc-title-block { text-align: left; }
-  .vc-title {
-    font-size: 30px;
-    font-weight: 700;
-    letter-spacing: -0.5px;
-    color: #f4f7fc;
-    line-height: 1.05;
-  }
-  .vc-title b { color: #d4a054; font-weight: 700; }
-  .vc-subtitle {
-    margin-top: 6px;
-    font-size: 13.5px;
-    font-weight: 500;
-    color: #9fb0cc;
-    letter-spacing: 0.2px;
-  }
-  .vc-foot { position: relative; z-index: 1; text-align: left; }
-  .vc-bar {
-    position: relative;
-    height: 4px;
-    width: 100%;
-    border-radius: 999px;
-    background: rgba(159, 176, 204, 0.16);
-    overflow: hidden;
-  }
-  .vc-bar::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100%;
-    width: 40%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, rgba(212, 160, 84, 0) 0%, #d4a054 50%, rgba(212, 160, 84, 0) 100%);
-    animation: vc-slide 1.4s ease-in-out infinite;
-  }
-  @keyframes vc-slide {
-    0% { left: -45%; }
-    100% { left: 105%; }
-  }
-  .vc-status-row {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-top: 16px;
-  }
-  .vc-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #d4a054;
-    box-shadow: 0 0 0 0 rgba(212, 160, 84, 0.55);
-    animation: vc-pulse 1.6s ease-out infinite;
-    flex: 0 0 auto;
-  }
-  @keyframes vc-pulse {
-    0% { box-shadow: 0 0 0 0 rgba(212, 160, 84, 0.5); }
-    70% { box-shadow: 0 0 0 8px rgba(212, 160, 84, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(212, 160, 84, 0); }
-  }
-  #vc-splash-status {
-    font-size: 13px;
-    font-weight: 500;
-    color: #c2d0e6;
-    letter-spacing: 0.2px;
-    transition: opacity 200ms ease;
-  }
-</style>
-</head>
-<body>
-  <div class="vc-splash" id="vc-splash">
-    <div class="vc-glow"></div>
-    <div class="vc-head">
-      <div class="vc-logo-ring">${SPLASH_LOGO_SVG}</div>
-      <div class="vc-title-block">
-        <div class="vc-title">Verse<b>Cast</b></div>
-        <div class="vc-subtitle">Régie de versets pour le direct</div>
-      </div>
-    </div>
-    <div class="vc-foot">
-      <div class="vc-bar"></div>
-      <div class="vc-status-row">
-        <span class="vc-dot"></span>
-        <span id="vc-splash-status">Initialisation…</span>
-      </div>
-    </div>
-  </div>
-  <script>
-    requestAnimationFrame(() => {
-      document.getElementById('vc-splash').classList.add('vc-show');
-    });
-  </script>
-</body>
-</html>`
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function createSplashWindow(): BrowserWindow {
   const splash = new BrowserWindow({
-    width: 520,
-    height: 320,
+    width: 560,
+    height: 430,
     frame: false,
     transparent: true,
     resizable: false,
@@ -727,14 +553,34 @@ function createSplashWindow(): BrowserWindow {
     },
   })
 
+  splashCreatedAt = Date.now()
+  splashShownAt = 0
+  splashReady = new Promise<void>((resolve) => {
+    resolveSplashReady = resolve
+  })
+
+  const markReady = () => {
+    const resolve = resolveSplashReady
+    resolveSplashReady = null
+    resolve?.()
+  }
+
   splash.once('ready-to-show', () => {
     if (!splash.isDestroyed()) {
       splash.show()
+      splashShownAt = Date.now()
     }
+    markReady()
   })
 
+  // Filet de sécurité : le démarrage ne doit jamais attendre indéfiniment le splash.
+  splash.webContents.once('did-finish-load', () => {
+    setTimeout(markReady, 600)
+  })
+  setTimeout(markReady, 2500)
+
   void splash.loadURL(
-    `data:text/html;charset=utf-8,${encodeURIComponent(buildSplashHtml())}`,
+    `data:text/html;charset=utf-8,${encodeURIComponent(buildSplashHtml(SPLASH_STEPS))}`,
   )
 
   splash.on('closed', () => {
@@ -747,16 +593,40 @@ function createSplashWindow(): BrowserWindow {
   return splash
 }
 
-function setSplashStatus(text: string): void {
-  if (!splashWindow || splashWindow.isDestroyed()) return
-  const payload = JSON.stringify(text)
-  splashWindow.webContents
-    .executeJavaScript(
-      `(() => { const el = document.getElementById('vc-splash-status'); if (el) el.textContent = ${payload}; })();`,
-    )
-    .catch(() => {
-      /* la fenêtre splash a pu être fermée entre-temps */
-    })
+async function waitForSplashReady(): Promise<void> {
+  if (splashReady) await splashReady
+}
+
+async function runSplashJs(script: string): Promise<void> {
+  const splash = splashWindow
+  if (!splash || splash.isDestroyed()) return
+  try {
+    await splash.webContents.executeJavaScript(script)
+  } catch {
+    /* la fenêtre splash a pu être fermée entre-temps */
+  }
+}
+
+async function runSplashStep<T>(stepId: SplashStepId, action: () => Promise<T>): Promise<T> {
+  const splash = splashWindow
+  if (!splash || splash.isDestroyed()) return action()
+
+  await waitForSplashReady()
+  const payload = JSON.stringify(stepId)
+  const startedAt = Date.now()
+  await runSplashJs(`window.vcSplash?.activate(${payload})`)
+  try {
+    const result = await action()
+    const elapsed = Date.now() - startedAt
+    if (elapsed < SPLASH_TIMING.stepMinMs) {
+      await sleep(SPLASH_TIMING.stepMinMs - elapsed)
+    }
+    await runSplashJs(`window.vcSplash?.complete(${payload})`)
+    return result
+  } catch (error) {
+    await runSplashJs(`window.vcSplash?.fail(${payload})`)
+    throw error
+  }
 }
 
 async function closeSplashWindow(): Promise<void> {
@@ -766,23 +636,70 @@ async function closeSplashWindow(): Promise<void> {
     return
   }
 
-  try {
-    await splash.webContents.executeJavaScript(
-      `(() => { const el = document.getElementById('vc-splash'); if (el) el.classList.add('vc-hide'); })();`,
-    )
-  } catch {
-    /* ignore : on ferme malgré tout */
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 320))
+  await runSplashJs(
+    `(() => { const el = document.getElementById('vc-splash'); if (el) el.classList.add('vc-hide'); })();`,
+  )
+  await sleep(SPLASH_TIMING.fadeMs)
 
   if (!splash.isDestroyed()) {
     splash.destroy()
   }
-  splashWindow = null
+  if (splashWindow === splash) {
+    splashWindow = null
+  }
+  splashReady = null
+  resolveSplashReady = null
 }
 
-async function createControlWindow(): Promise<void> {
+/** Laisse le splash le temps d'être lu, affiche « Prêt », puis referme en fondu. */
+async function finishSplashWindow(): Promise<void> {
+  const splash = splashWindow
+  if (!splash || splash.isDestroyed()) {
+    splashWindow = null
+    return
+  }
+
+  await waitForSplashReady()
+  const shownAt = splashShownAt || splashCreatedAt
+  const remaining = SPLASH_TIMING.minVisibleMs - (Date.now() - shownAt)
+  if (remaining > 0) await sleep(remaining)
+
+  await runSplashJs(`window.vcSplash?.finish()`)
+  await sleep(SPLASH_TIMING.finalHoldMs)
+  await closeSplashWindow()
+}
+
+/** Premier accès à la base biblique : ouvre le fichier et charge les livres de la première traduction. */
+async function warmUpBible(apiBase: string): Promise<void> {
+  try {
+    const response = await fetch(`${apiBase}/api/translations`)
+    if (!response.ok) return
+    const translations = (await response.json()) as Array<{ code?: string }>
+    const code = translations[0]?.code
+    if (!code) return
+    await fetch(`${apiBase}/api/books?translation=${encodeURIComponent(code)}`)
+  } catch {
+    // Le serveur répondra dès qu'il sera prêt.
+  }
+}
+
+/** Attend que la régie ait réellement monté son interface avant de la montrer. */
+async function waitForControlReady(win: BrowserWindow, timeoutMs = 8000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline && !win.isDestroyed()) {
+    try {
+      const ready = await win.webContents.executeJavaScript(
+        `(() => { const root = document.getElementById('root'); return document.readyState === 'complete' && Boolean(root && root.childElementCount > 0); })();`,
+      )
+      if (ready) return
+    } catch {
+      // La page n'est pas encore prête.
+    }
+    await sleep(80)
+  }
+}
+
+async function createControlWindow(showWhenReady = true): Promise<void> {
   const controlUrl = getControlUrl()
   const preloadPath = getPreloadPath()
 
@@ -836,10 +753,12 @@ async function createControlWindow(): Promise<void> {
     `)
   }
 
-  controlWindow.show()
-  controlWindow.focus()
+  await waitForControlReady(controlWindow)
 
-  void closeSplashWindow()
+  if (showWhenReady) {
+    controlWindow.show()
+    controlWindow.focus()
+  }
 
   attachMainWindowCloseGuard(controlWindow)
 
@@ -894,24 +813,44 @@ app.whenReady().then(async () => {
       },
     })
 
-    setSplashStatus('Démarrage du serveur…')
-    await startEmbeddedServer()
-    const apiBase = `http://localhost:${PORT}`
-    if (skipServer) {
-      const ready = await waitForHealth()
-      if (!ready) {
-        console.warn('[verse-cast] API indisponible au démarrage — le NDI sera synchronisé dès que le serveur répondra.')
+    await runSplashStep('server', async () => {
+      await startEmbeddedServer()
+      if (skipServer) {
+        const ready = await waitForHealth()
+        if (!ready) {
+          console.warn('[verse-cast] API indisponible au démarrage — le NDI sera synchronisé dès que le serveur répondra.')
+        }
       }
+    })
+
+    const apiBase = `http://localhost:${PORT}`
+
+    await runSplashStep('bible', () => warmUpBible(apiBase))
+
+    await runSplashStep('ndi', async () => {
+      await reportNdiInfoToServer(apiBase)
+      await clearPersistedStageProjections(apiBase)
+      await applyNdiAutoStart(apiBase)
+    })
+
+    await runSplashStep('outputs', async () => {
+      await startStageOutputs()
+    })
+
+    if (process.env.VERSE_CAST_OUTPUT_ONLY !== '1') {
+      await runSplashStep('interface', async () => {
+        await createControlWindow(false)
+      })
     }
-    setSplashStatus('Préparation du NDI…')
-    await reportNdiInfoToServer(apiBase)
-    await clearPersistedStageProjections(apiBase)
-    await applyNdiAutoStart(apiBase)
-    setSplashStatus('Chargement de l\'interface…')
-    await createWindows()
-    await closeSplashWindow()
+
+    await finishSplashWindow()
+
+    if (process.env.VERSE_CAST_OUTPUT_ONLY !== '1') {
+      controlWindow?.show()
+      controlWindow?.focus()
+    }
+
     initDesktopUpdater(() => controlWindow)
-    await startStageOutputs()
     installDisplayListeners()
   } catch (error) {
     console.error('Erreur au démarrage VerseCast Desktop:', error)

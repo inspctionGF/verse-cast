@@ -19,6 +19,7 @@ import { CanvasEditor } from './CanvasEditor'
 import { SegmentField } from './fields'
 import { SAMPLE_LENGTHS, sampleState, type SampleLength } from './samples'
 import { StylePanel } from './StylePanel'
+import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface DesignWorkspaceProps {
   stage: StageConfig
@@ -38,6 +39,7 @@ const SYNC_DELAY_MS = 120
 
 export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initialLive, kind, onKindChange, onReload, notify }: DesignWorkspaceProps) {
   const draft = useUndoable(() => initialTheme)
+  const { confirm } = useDialogs()
   const theme = draft.value
   const preset = presets.find((item) => item.id === stage.themeId)
   const custom = Boolean(preset) && !preset?.builtin
@@ -134,16 +136,17 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
       return `Thème « ${name} » créé.`
     })
 
-  const discard = () => {
-    if (!window.confirm('Abandonner les modifications et revenir au thème enregistré ?')) return
+  const discard = async () => {
+    if (!(await confirm({ title: 'Abandonner les modifications ?', message: 'Le thème reviendra à sa version enregistrée.', confirmLabel: 'Abandonner', danger: true }))) return
     void attempt(async () => {
       await discardStageTheme(stage.id)
       return 'Modifications abandonnées.'
     })
   }
 
-  const remove = () => {
-    if (!preset || !window.confirm(`Supprimer le thème « ${preset.name} » ? Les sorties qui l'utilisent reviendront à « Classique ».`)) return
+  const remove = async () => {
+    if (!preset) return
+    if (!(await confirm({ title: `Supprimer « ${preset.name} » ?`, message: 'Les sorties qui utilisent ce thème reviendront à « Classique ».', confirmLabel: 'Supprimer', danger: true }))) return
     void attempt(async () => {
       await deleteTheme(preset.id)
       return `« ${preset.name} » supprimé.`
@@ -151,7 +154,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
   }
 
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
-    if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || naming) return
+    if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('dialog[open]')) return
     const key = event.key.toLowerCase()
     const typing = event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLInputElement && event.target.type !== 'range' && event.target.type !== 'color')
     const run = key === 's' ? save : typing ? null : key === 'z' ? (event.shiftKey ? draft.redo : draft.undo) : key === 'y' ? draft.redo : null
@@ -172,9 +175,10 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
 
   const setStyle = (next: ThemeConfig, burst?: string) => draft.set(withContentTheme(theme, kind, next), burst && `${kind}:${burst}`)
 
-  const leaveCanvas = () => {
+  const leaveCanvas = async () => {
     if (!classic) {
-      if (!window.confirm('Revenir aux réglages simples ? Le dessin du canevas sera retiré de ce thème (Ctrl+Z pour le rétablir).')) return
+      const accepted = await confirm({ title: 'Revenir aux réglages simples ?', message: 'Le dessin du canevas sera retiré de ce thème. Ctrl+Z le rétablit.', confirmLabel: 'Retirer le dessin', danger: true })
+      if (!accepted) return
       setStyle({ ...style, canvas: null })
     }
     setSimple(true)
@@ -196,15 +200,15 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
         <button type="button" aria-pressed={!simple || !classic} onClick={() => setSimple(false)}>
           Canevas
         </button>
-        <button type="button" aria-pressed={simple && classic} title="Réglages guidés, sans objets libres" onClick={leaveCanvas}>
+        <button type="button" aria-pressed={simple && classic} title="Réglages guidés, sans objets libres" onClick={() => void leaveCanvas()}>
           Simple
         </button>
       </div>
       <span className="rg-spacer" />
       {iconButton('Annuler (Ctrl+Z)', Undo2, !draft.canUndo, draft.undo)}
       {iconButton('Rétablir (Ctrl+Y)', Redo2, !draft.canRedo, draft.redo)}
-      {iconButton('Abandonner les modifications', RotateCcw, !dirty, discard)}
-      {custom ? iconButton('Supprimer ce thème', Trash2, false, remove) : null}
+      {iconButton('Abandonner les modifications', RotateCcw, !dirty, () => void discard())}
+      {custom ? iconButton('Supprimer ce thème', Trash2, false, () => void remove()) : null}
       <button type="button" className="rg-btn" disabled={busy} onClick={() => setNaming(true)}>
         <SaveAll className="rg-icon-sm" aria-hidden="true" />
         Enregistrer sous…
@@ -318,7 +322,6 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
         onSeparate={() => draft.set(withContentTheme(theme, 'song', style))}
         onFollowVerses={() => draft.set({ ...theme, song: null })}
         onPlayTransition={() => setAlternate((value) => !value)}
-        notify={notify}
       />
 
       {dialog}

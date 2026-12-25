@@ -10,6 +10,7 @@ import { TransportBar } from '../components/regie/TransportBar'
 import { Toast } from '../components/Toast'
 import { useDisplayState } from '../hooks/useDisplayState'
 import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
+import { useDialogs } from '../components/dialogs/DialogsProvider'
 
 interface LoadedTheme {
   key: string
@@ -23,6 +24,7 @@ type ToastState = { message: string; tone: 'success' | 'error' | 'info' }
 export function DesignerPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const integratedTitleBar = useIntegratedTitleBar()
+  const { confirm } = useDialogs()
   const { state, connected, registry, previewStageId, refreshStages } = useDisplayState('control')
   const stages = registry?.stages ?? []
   const stage = stages.find((item) => item.id === searchParams.get('stage')) ?? stages.find((item) => item.id === previewStageId) ?? stages[0]
@@ -66,7 +68,8 @@ export function DesignerPage() {
   async function pickTheme(preset: ThemePreset) {
     if (!stage || preset.id === stage.themeId) return
     if (loaded?.hasDraft || (await fetchStageTheme(stage.id).catch(() => null))?.draft) {
-      if (!window.confirm('Des modifications ne sont pas enregistrées. Changer de thème et les perdre ?')) return
+      const accepted = await confirm({ title: 'Changer de thème ?', message: 'Des modifications ne sont pas enregistrées : elles seront perdues.', confirmLabel: 'Changer sans enregistrer', danger: true })
+      if (!accepted) return
     }
     try {
       await setStageTheme(stage.id, preset.id)
