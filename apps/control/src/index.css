@@ -10755,6 +10755,7 @@ body.vc-companion-route #root {
 
 .vc-companion-verse-text {
   margin: 0;
+  white-space: pre-line;
   font-size: 0.8125rem;
   line-height: 1.45;
   text-align: justify;

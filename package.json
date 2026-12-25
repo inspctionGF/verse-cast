@@ -26,6 +26,8 @@
     "icons:generate": "node scripts/generate-app-icons.mjs",
     "bench:search": "npm run rebuild:sqlite && tsx scripts/bench-search.mjs",
     "lint": "eslint .",
+    "pretest": "npm run rebuild:sqlite && npm run build -w @verse-cast/shared",
+    "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\"",
     "postinstall": "node scripts/rebuild-better-sqlite3.mjs",
     "rebuild:sqlite": "node scripts/rebuild-better-sqlite3.mjs"
   },

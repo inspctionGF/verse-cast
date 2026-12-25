@@ -1,4 +1,5 @@
 import type { QueuedVerse } from './session-types.js'
+import type { SongCue } from './song-types.js'
 
 export const AGENDA_FORMAT = 'versecast-agenda' as const
 export const AGENDA_VERSION = 1
@@ -8,6 +9,7 @@ export interface AgendaVerseItem {
   translation: string
   dual: boolean
   secondaryTranslation?: string
+  song?: SongCue
   note?: string
 }
 
@@ -49,6 +51,7 @@ export function queuedVerseToAgendaItem(item: QueuedVerse): AgendaVerseItem {
     translation: item.translation,
     dual: item.dual,
     secondaryTranslation: item.secondaryTranslation,
+    song: item.song,
   }
 }
 
@@ -85,6 +88,12 @@ export function agendaToSummary(agenda: ServiceAgenda): ServiceAgendaSummary {
   }
 }
 
+function normalizeSongCue(raw: unknown): SongCue | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const { id, slide } = raw as Partial<SongCue>
+  return typeof id === 'string' && id && Number.isInteger(slide) && slide! >= 0 ? { id, slide: slide! } : undefined
+}
+
 export function normalizeAgendaVerseItem(raw: unknown): AgendaVerseItem | null {
   if (!raw || typeof raw !== 'object') return null
   const item = raw as Partial<AgendaVerseItem>
@@ -95,6 +104,7 @@ export function normalizeAgendaVerseItem(raw: unknown): AgendaVerseItem | null {
     dual: Boolean(item.dual),
     secondaryTranslation:
       typeof item.secondaryTranslation === 'string' ? item.secondaryTranslation : undefined,
+    song: normalizeSongCue(item.song),
     note: typeof item.note === 'string' ? item.note.trim() || undefined : undefined,
   }
 }

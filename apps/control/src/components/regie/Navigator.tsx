@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, CalendarDays, ChevronRight, History, Search } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronRight, History, Music, Search } from 'lucide-react'
 import type { BookTreeItem, HistoryEntry } from '@verse-cast/shared'
 import { formatRelativeTime } from '../../lib/companion-verse-utils'
 
-export type NavigatorTab = 'library' | 'agendas' | 'history'
+export type NavigatorTab = 'library' | 'songs' | 'agendas' | 'history'
 
 interface NavigatorProps {
   tab: NavigatorTab
@@ -14,11 +14,13 @@ interface NavigatorProps {
   onOpenChapter: (book: BookTreeItem, chapter: number) => void
   history: HistoryEntry[]
   onSelectHistory: (entry: HistoryEntry) => void
+  songs: ReactNode
   agendas: ReactNode
 }
 
 const TABS = [
-  { id: 'library', label: 'Bibliothèque', icon: BookOpen },
+  { id: 'library', label: 'Bible', icon: BookOpen },
+  { id: 'songs', label: 'Chants', icon: Music },
   { id: 'agendas', label: 'Agendas', icon: CalendarDays },
   { id: 'history', label: 'Historique', icon: History },
 ] as const
@@ -128,7 +130,7 @@ function Library({
   )
 }
 
-export function Navigator({ tab, onTabChange, history, onSelectHistory, agendas, ...library }: NavigatorProps) {
+export function Navigator({ tab, onTabChange, history, onSelectHistory, songs, agendas, ...library }: NavigatorProps) {
   return (
     <div className="rg-panel">
       <div className="rg-tabs" role="tablist" aria-label="Navigateur">
@@ -142,19 +144,22 @@ export function Navigator({ tab, onTabChange, history, onSelectHistory, agendas,
       <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'library'}>
         <Library {...library} />
       </div>
+      <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'songs'}>
+        {songs}
+      </div>
       <div className="rg-nav-body rg-agendas vc-scroll" role="tabpanel" hidden={tab !== 'agendas'}>
         {agendas}
       </div>
       <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'history'}>
         {history.length === 0 ? (
-          <p className="rg-empty">Les versets envoyés au programme apparaîtront ici.</p>
+          <p className="rg-empty">Les versets et chants envoyés au programme apparaîtront ici.</p>
         ) : (
           <ul className="rg-books vc-scroll">
             {history.map((entry) => (
               <li key={entry.id}>
                 <button type="button" className="rg-row rg-row-tall" title={entry.text} onClick={() => onSelectHistory(entry)}>
                   <span className="rg-row-title rg-ref">{entry.reference}</span>
-                  <span className="rg-row-meta">{entry.translation}</span>
+                  <span className="rg-row-meta">{entry.song ? 'Chant' : entry.translation}</span>
                   <span className="rg-row-sub">{formatRelativeTime(entry.displayedAt)}</span>
                 </button>
               </li>

@@ -27,7 +27,7 @@ export function MonitorPage() {
     : 'Activez le direct global puis affichez un verset.'
   const activeReference = hasVerse ? state.verses[0]?.reference : null
   const translationSummary = hasVerse
-    ? [...new Set(state.verses.map((verse) => verse.translationCode))].join(' + ')
+    ? [...new Set(state.verses.map((verse) => verse.translationCode).filter(Boolean))].join(' + ')
     : null
 
   const stageOptions = useMemo(

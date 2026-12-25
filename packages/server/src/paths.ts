@@ -55,6 +55,10 @@ export function getAgendasPath(): string {
   return join(getMonorepoRoot(), 'data/agendas')
 }
 
+export function getSongsDatabasePath(): string {
+  return process.env.SONGS_DB_PATH ?? join(dirname(getSettingsPath()), 'songs.sqlite')
+}
+
 export function getControlDistPath(): string {
   if (process.env.CONTROL_DIST) {
     return process.env.CONTROL_DIST

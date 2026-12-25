@@ -174,7 +174,7 @@ export function AgendaPanel({
 
           {agendas.length === 0 ? (
             <p className="vc-agenda-empty">
-              Aucun agenda enregistré. Préparez votre culte en ajoutant des versets au déroulé, puis
+              Aucun agenda enregistré. Préparez votre culte en ajoutant des versets et des chants au déroulé, puis
               cliquez sur Enregistrer.
             </p>
           ) : (
@@ -193,7 +193,7 @@ export function AgendaPanel({
                     >
                       <span className="vc-agenda-row-name">{agenda.name}</span>
                       <span className="vc-agenda-row-meta">
-                        {agenda.itemCount} verset{agenda.itemCount > 1 ? 's' : ''} ·{' '}
+                        {agenda.itemCount} élément{agenda.itemCount > 1 ? 's' : ''} ·{' '}
                         {formatAgendaDate(agenda.updatedAt)}
                       </span>
                       {agenda.description ? (
@@ -277,7 +277,7 @@ export function AgendaPanel({
               </div>
 
               {selectedAgenda.items.length === 0 ? (
-                <p className="vc-agenda-detail-empty">Cet agenda ne contient aucun verset.</p>
+                <p className="vc-agenda-detail-empty">Cet agenda est vide.</p>
               ) : (
                 <ol className="vc-agenda-items vc-scroll">
                   {selectedAgenda.items.map((item, index) => (
@@ -286,7 +286,7 @@ export function AgendaPanel({
                       <div className="vc-agenda-item-body">
                         <span className="vc-ref">{item.reference}</span>
                         <span className="vc-agenda-item-translation">
-                          {item.translation}
+                          {item.song ? 'Chant' : item.translation}
                           {item.dual && item.secondaryTranslation
                             ? ` + ${item.secondaryTranslation}`
                             : ''}

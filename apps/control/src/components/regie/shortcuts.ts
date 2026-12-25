@@ -1,6 +1,6 @@
 export const SHORTCUTS: ReadonlyArray<{ keys: string; label: string }> = [
   { keys: 'Entrée', label: "Envoyer l'aperçu au programme" },
-  { keys: 'N ou Espace', label: 'Envoyer le verset suivant du déroulé' },
+  { keys: 'N ou Espace', label: "Envoyer l'élément suivant du déroulé" },
   { keys: 'B ou Échap', label: 'Écran noir, puis retour' },
   { keys: '← ↑ ↓ →', label: 'Parcourir la grille en aperçu' },
   { keys: 'Q', label: "Ajouter l'aperçu au déroulé" },

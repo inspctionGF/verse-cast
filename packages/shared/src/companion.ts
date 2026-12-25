@@ -33,6 +33,7 @@ export interface CompanionPreviewItem {
   translation: string
   dual: boolean
   secondaryTranslation?: string
+  song?: import('./song-types.js').SongCue
 }
 
 export const COMPANION_TOKEN_HEADER = 'x-companion-token'

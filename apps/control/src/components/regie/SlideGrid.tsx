@@ -9,9 +9,9 @@ import {
   type ThemeConfig,
   type VerseResult,
 } from '@verse-cast/shared'
-import { referenceCovers } from '../../lib/verse-utils'
+import { targetCovers, type SlideTarget } from '../../lib/verse-utils'
 
-export type Slide = SearchResult | VerseResult
+export type Slide = (SearchResult | VerseResult) & { label?: string }
 
 interface SlideGridProps {
   slides: Slide[]
@@ -19,12 +19,14 @@ interface SlideGridProps {
   source: 'chapter' | 'results'
   resultCount: number
   hasChapter: boolean
+  /** La grille montre un chant ouvert à la place d'un chapitre. */
+  isSong: boolean
   emptyState: ReactNode
   theme: ThemeConfig
   columns: number
-  previewReference: string | null
+  preview: SlideTarget | null
   previewTranslation: string | null
-  programReference: string | null
+  program: SlideTarget | null
   programTranslation: string | null
   queue: QueuedVerse[]
   canSend: boolean
@@ -118,12 +120,13 @@ export function SlideGrid({
   source,
   resultCount,
   hasChapter,
+  isSong,
   emptyState,
   theme,
   columns,
-  previewReference,
+  preview,
   previewTranslation,
-  programReference,
+  program,
   programTranslation,
   queue,
   canSend,
@@ -154,10 +157,10 @@ export function SlideGrid({
 
   useEffect(() => {
     listRef.current?.querySelector('[data-preview]')?.scrollIntoView({ block: 'nearest' })
-  }, [previewReference, slides])
+  }, [preview, slides])
 
-  const matches = (slide: Slide, reference: string | null, translation: string | null) =>
-    referenceCovers(reference, slide.reference) && (!manyTranslations || slide.translationCode === translation)
+  const matches = (slide: Slide, target: SlideTarget | null, translation: string | null) =>
+    targetCovers(target, slide) && (!manyTranslations || slide.translationCode === translation)
 
   return (
     <div className="rg-panel">
@@ -167,7 +170,7 @@ export function SlideGrid({
         {hasChapter && resultCount > 0 ? (
           <div className="rg-segment rg-segment-sm" role="group" aria-label="Contenu de la grille">
             <button type="button" aria-pressed={source === 'chapter'} onClick={() => onSourceChange('chapter')}>
-              Chapitre
+              {isSong ? 'Chant' : 'Chapitre'}
             </button>
             <button type="button" aria-pressed={source === 'results'} onClick={() => onSourceChange('results')}>
               Résultats
@@ -176,7 +179,7 @@ export function SlideGrid({
           </div>
         ) : null}
         <span className="rg-spacer" />
-        {source === 'chapter' && slides.length > 0 ? (
+        {source === 'chapter' && !isSong && slides.length > 0 ? (
           <span className="rg-hint rg-hint-optional">Maj+clic pour une plage</span>
         ) : null}
         <label className="rg-zoom" title="Nombre de colonnes">
@@ -198,12 +201,12 @@ export function SlideGrid({
         <ul ref={listRef} className="rg-slides vc-scroll" style={slideStyle}>
           {slides.map((slide) => (
             <SlideCard
-              key={`${slide.translationCode}-${slide.id}`}
+              key={`${slide.song?.id ?? slide.translationCode}-${slide.id}`}
               slide={slide}
-              label={source === 'chapter' ? String(slide.verse) : `${slide.reference}${manyTranslations ? ` · ${slide.translationCode}` : ''}`}
-              isPreview={matches(slide, previewReference, previewTranslation)}
-              isProgram={matches(slide, programReference, programTranslation)}
-              queueIndex={queue.findIndex((item) => referenceCovers(item.reference, slide.reference))}
+              label={slide.label ? slide.label : source === 'chapter' ? String(slide.verse) : `${slide.reference}${manyTranslations ? ` · ${slide.translationCode}` : ''}`}
+              isPreview={matches(slide, preview, previewTranslation)}
+              isProgram={matches(slide, program, programTranslation)}
+              queueIndex={queue.findIndex((item) => targetCovers(item, slide))}
               canSend={canSend}
               onSelect={onSelect}
               onQueue={onQueue}

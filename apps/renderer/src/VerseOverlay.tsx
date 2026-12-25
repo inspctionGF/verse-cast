@@ -7,7 +7,8 @@ import {
   getActiveBackgroundVariant,
   getOverlayContentPanes,
   normalizeThemeConfig,
-  normalizeVerseText,
+  displayVerseText,
+  translationBadgeLabel,
   resolveLowerThirdBarStyle,
   resolveOverlayBackground,
   resolveOverlayBackgroundImage,
@@ -151,6 +152,7 @@ function VerseContentParts({ snapshot, theme, compact, container }: VerseContent
                 fontSize: typography.verseFontSize,
                 fontWeight: theme.fontWeight,
                 lineHeight: theme.lineHeight,
+                whiteSpace: 'pre-line',
                 textShadow,
                 letterSpacing,
                 margin: 0,
@@ -162,13 +164,13 @@ function VerseContentParts({ snapshot, theme, compact, container }: VerseContent
                   isDual && index === 0 ? '1px solid rgba(255,255,255,0.12)' : undefined,
               }}
             >
-              {normalizeVerseText(verse.text)}
+              {displayVerseText(verse)}
             </p>
           ))}
         </div>
       ) : null}
 
-      {includeBadge && snapshot.verses.length > 0 ? (
+      {includeBadge && translationBadgeLabel(snapshot.verses) ? (
         <div
           style={{
             width: '100%',
@@ -186,7 +188,7 @@ function VerseContentParts({ snapshot, theme, compact, container }: VerseContent
               textShadow,
             }}
           >
-            {snapshot.verses.map((verse) => verse.translationCode).join(' · ')}
+            {translationBadgeLabel(snapshot.verses)}
           </span>
         </div>
       ) : null}
@@ -347,6 +349,7 @@ function VerseBoxLayoutLayer({
                 fontSize: typography.verseFontSize,
                 fontWeight: theme.fontWeight,
                 lineHeight: theme.lineHeight,
+                whiteSpace: 'pre-line',
                 textShadow,
                 letterSpacing,
                 margin: 0,
@@ -358,7 +361,7 @@ function VerseBoxLayoutLayer({
                   isDual && index === 0 ? '1px solid rgba(255,255,255,0.12)' : undefined,
               }}
             >
-              {normalizeVerseText(verse.text)}
+              {displayVerseText(verse)}
             </p>
           ))}
         </div>
@@ -422,7 +425,7 @@ function LegacyVerseTextLayer({
                     : 'center',
             }}
           >
-            {wrapVerseContentBox(
+            {verse.reference && wrapVerseContentBox(
               theme,
               'reference',
               compact,
@@ -449,12 +452,13 @@ function LegacyVerseTextLayer({
                 fontSize: typography.verseFontSize,
                 fontWeight: theme.fontWeight,
                 lineHeight: theme.lineHeight,
+                whiteSpace: 'pre-line',
                 textShadow,
                 letterSpacing,
                 margin: 0,
               }}
             >
-              {normalizeVerseText(verse.text)}
+              {displayVerseText(verse)}
             </p>,
           )}
         </div>
@@ -775,7 +779,7 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
         !containerIncludesBadge &&
         !hidden &&
         showBadge &&
-        badgeSnapshot.verses.length > 0 && (
+        translationBadgeLabel(badgeSnapshot.verses) && (
         <div
           style={{
             position: 'absolute',
@@ -797,7 +801,7 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
             zIndex: 2,
           }}
         >
-          {badgeSnapshot.verses.map((verse) => verse.translationCode).join(' · ')}
+          {translationBadgeLabel(badgeSnapshot.verses)}
         </div>
       )}
 

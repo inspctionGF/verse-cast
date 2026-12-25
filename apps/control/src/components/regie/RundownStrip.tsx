@@ -88,7 +88,7 @@ export function RundownStrip({
           className="rg-btn rg-btn-quiet"
           disabled={busy || queue.length === 0}
           onClick={() => {
-            if (window.confirm(`Vider le déroulé (${queue.length} verset${queue.length > 1 ? 's' : ''}) ?`)) onClear()
+            if (window.confirm(`Vider le déroulé (${queue.length} élément${queue.length > 1 ? 's' : ''}) ?`)) onClear()
           }}
         >
           <Trash2 className="rg-icon-sm" aria-hidden="true" />
@@ -98,7 +98,7 @@ export function RundownStrip({
 
       {queue.length === 0 ? (
         <p className="rg-empty rg-rundown-empty">
-          Le déroulé est vide. Ajoutez des versets avec Q, ou chargez un agenda.
+          Le déroulé est vide. Ajoutez des versets ou des chants avec Q, ou chargez un agenda.
         </p>
       ) : (
         <ol className="rg-rundown vc-scroll">
@@ -146,7 +146,7 @@ export function RundownStrip({
                 </span>
                 <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>
                 <span className="rg-cue-meta">
-                  {item.translation}
+                  {item.song ? 'Chant' : item.translation}
                   {item.dual && item.secondaryTranslation ? ` + ${item.secondaryTranslation}` : ''}
                 </span>
               </button>

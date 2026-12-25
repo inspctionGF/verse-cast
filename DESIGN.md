@@ -248,7 +248,7 @@ Alignement : texte aligné à gauche partout, justifié dans les blocs de lectur
 
 - Bibliothèque `lucide-react` (déjà installée), 16 px, trait 1,75.
 - Icônes à 14 px dans les rangées denses, 20 px dans le Transport.
-- Correspondances fixes : `BookOpen` Bibliothèque, `CalendarDays` Agendas, `History` Historique, `LayoutGrid` Grille, `ListOrdered` Déroulé, `SlidersHorizontal` Inspecteur, `MonitorPlay` Programme, `Eye` Aperçu, `Radio` Antenne, `Cable` NDI, `Square` Écran noir, `ChevronsRight` Suivant, `Shuffle` Fondu, `Scissors` Coupe.
+- Correspondances fixes : `BookOpen` Bible, `Music` Chants, `CalendarDays` Agendas, `History` Historique, `LayoutGrid` Grille, `ListOrdered` Déroulé, `SlidersHorizontal` Inspecteur, `MonitorPlay` Programme, `Eye` Aperçu, `Radio` Antenne, `Cable` NDI, `Square` Écran noir, `ChevronsRight` Suivant, `Shuffle` Fondu, `Scissors` Coupe.
 
 ### 5.6 Mouvement
 

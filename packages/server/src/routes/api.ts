@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { isVerseInQueue, normalizeThemeConfig, type DisplayTransition } from '@verse-cast/shared'
+import { isVerseInQueue, normalizeThemeConfig } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
-import { resolveDisplayVerses } from '../display/resolve.js'
+import { broadcastSession, pushDisplay } from '../display/push.js'
+import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
@@ -49,7 +50,8 @@ import {
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import { registerStageRoutes } from './stages.js'
 import { registerCompanionRoutes } from './companion.js'
-import { stageIdsBody, themeConfigSchema, transitionSchema } from './schemas.js'
+import { registerSongRoutes } from './songs.js'
+import { songCueSchema, stageIdsBody, themeConfigSchema, transitionSchema } from './schemas.js'
 
 const translationQuery = z.object({
   translation: z.string().default('LSG'),
@@ -72,7 +74,9 @@ const verseQuery = z.object({
 })
 
 const versePreviewQuery = z.object({
-  ref: z.string().min(1),
+  ref: z.string().default(''),
+  song: z.string().min(1).optional(),
+  slide: z.coerce.number().int().min(0).default(0),
   translation: z.string().default('LSG'),
   dual: z
     .union([z.boolean(), z.enum(['true', 'false'])])
@@ -89,7 +93,8 @@ const chapterQuery = z.object({
 
 const displayBody = stageIdsBody.extend({
   translation: z.string().default('LSG'),
-  ref: z.string().optional(),
+  ref: z.string().default(''),
+  song: songCueSchema.optional(),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
   transition: transitionSchema.optional(),
@@ -99,7 +104,8 @@ const nextBody = z.object({ transition: transitionSchema.optional() })
 const clearBody = stageIdsBody.extend({ toggle: z.boolean().optional() })
 
 const queueBody = z.object({
-  ref: z.string().min(1),
+  ref: z.string().default(''),
+  song: songCueSchema.optional(),
   translation: z.string().default('LSG'),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
@@ -171,6 +177,7 @@ const agendaVerseItemBody = z.object({
   translation: z.string().default('LSG'),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
+  song: songCueSchema.optional(),
   note: z.string().optional(),
 })
 
@@ -185,45 +192,6 @@ const updateAgendaBody = z.object({
   description: z.string().optional(),
   items: z.array(agendaVerseItemBody).optional(),
 })
-
-function broadcastSession(wsHub: WsHub, sessionManager: SessionManager): void {
-  wsHub.broadcast({
-    type: 'session:sync',
-    payload: {
-      queue: sessionManager.getQueue(),
-      history: sessionManager.getHistory(),
-    },
-  })
-}
-
-function pushDisplay(
-  programManager: ProgramManager,
-  stageManager: StageManager,
-  sessionManager: SessionManager,
-  wsHub: WsHub,
-  reference: string,
-  translation: string,
-  dual: boolean,
-  secondaryTranslation?: string,
-  stageIds?: string[],
-  transition?: DisplayTransition,
-) {
-  const resolved = resolveDisplayVerses(reference, translation, dual, secondaryTranslation)
-  if (!resolved) return null
-
-  stageManager.clearStageOverrides(stageIds)
-  programManager.showVerses(reference, translation, dual, secondaryTranslation, transition)
-  sessionManager.recordHistory(resolved.verses, reference, translation)
-  const states = broadcastLiveStages(
-    programManager,
-    stageManager,
-    wsHub,
-    'display:verse',
-    stageIds,
-  )
-  broadcastSession(wsHub, sessionManager)
-  return states
-}
 
 function broadcastNdiStates(wsHub: WsHub): void {
   for (const state of getNdiStates()) {
@@ -244,7 +212,9 @@ export async function registerApiRoutes(
 ): Promise<void> {
   registerStageRoutes(app, programManager, stageManager, wsHub)
   await registerCompanionRoutes(app, programManager, stageManager, sessionManager, wsHub)
+  registerSongRoutes(app)
   initNdiFromPreferences()
+  const context = { programManager, stageManager, sessionManager, wsHub }
 
   app.get('/api/health', async () => ({ ok: true }))
 
@@ -302,12 +272,13 @@ export async function registerApiRoutes(
   })
 
   app.get('/api/verse/preview', async (request, reply) => {
-    const { ref, translation, dual, secondaryTranslation } = versePreviewQuery.parse(request.query)
-    const resolved = resolveDisplayVerses(ref, translation, dual ?? false, secondaryTranslation)
+    const { ref, song, slide, ...options } = versePreviewQuery.parse(request.query)
+    const target = { ...options, reference: ref, song: song ? { id: song, slide } : undefined }
+    const resolved = resolveTarget(target)
     if (!resolved) {
-      return reply.status(404).send({ error: 'Référence introuvable.' })
+      return reply.status(404).send({ error: missingTargetMessage(target) })
     }
-    return resolved
+    return { verses: resolved.verses, layout: resolved.layout }
   })
 
   app.get('/api/chapter', async (request) => {
@@ -414,36 +385,47 @@ export async function registerApiRoutes(
 
   app.post('/api/queue', async (request, reply) => {
     const body = queueBody.parse(request.body ?? {})
-    if (sessionManager.isQueueFull() && !isVerseInQueue(body.ref, sessionManager.getQueue())) {
-      return reply.status(409).send({ ok: false, error: 'Le déroulé est plein (20 versets).' })
+    let reference = body.ref
+    if (body.song) {
+      const target = { ...body, reference }
+      const resolved = resolveTarget(target)
+      if (!resolved) return reply.status(404).send({ ok: false, error: missingTargetMessage(target) })
+      reference = resolved.reference
+    }
+    if (!reference) {
+      return reply.status(400).send({ ok: false, error: 'Référence requise.' })
+    }
+    if (sessionManager.isQueueFull() && !isVerseInQueue(reference, sessionManager.getQueue(), body.song)) {
+      return reply.status(409).send({ ok: false, error: 'Le déroulé est plein (20 éléments).' })
     }
     const queue = sessionManager.addToQueue(
-      body.ref,
+      reference,
       body.translation,
       body.dual,
       body.secondaryTranslation,
+      body.song,
     )
     if (!queue) {
       return reply.status(409).send({
         ok: false,
         duplicate: true,
-        error: 'Ce verset est déjà dans le déroulé.',
+        error: 'Cet élément est déjà dans le déroulé.',
       })
     }
-    broadcastSession(wsHub, sessionManager)
+    broadcastSession(context)
     return { ok: true, queue }
   })
 
   app.delete('/api/queue/:id', async (request) => {
     const { id } = request.params as { id: string }
     const queue = sessionManager.removeFromQueue(id)
-    broadcastSession(wsHub, sessionManager)
+    broadcastSession(context)
     return { ok: true, queue }
   })
 
   app.delete('/api/queue', async () => {
     const queue = sessionManager.clearQueue()
-    broadcastSession(wsHub, sessionManager)
+    broadcastSession(context)
     return { ok: true, queue }
   })
 
@@ -454,7 +436,7 @@ export async function registerApiRoutes(
       return reply.status(400).send({ error: 'Ordre de file invalide.' })
     }
     const queue = sessionManager.reorderQueue(ids)
-    broadcastSession(wsHub, sessionManager)
+    broadcastSession(context)
     return { ok: true, queue }
   })
 
@@ -464,25 +446,12 @@ export async function registerApiRoutes(
     if (!next) {
       return reply.status(409).send({ ok: false, error: 'Le déroulé est vide.' })
     }
-    const states = pushDisplay(
-      programManager,
-      stageManager,
-      sessionManager,
-      wsHub,
-      next.reference,
-      next.translation,
-      next.dual,
-      next.secondaryTranslation,
-      undefined,
-      transition,
-    )
+    const states = pushDisplay(context, next, { transition })
     if (!states) {
-      return reply
-        .status(404)
-        .send({ error: `Référence introuvable : ${next.reference} (${next.translation}).` })
+      return reply.status(404).send({ error: missingTargetMessage(next) })
     }
     const queue = sessionManager.removeFromQueue(next.id)
-    broadcastSession(wsHub, sessionManager)
+    broadcastSession(context)
     return { ok: true, states, state: states[0], queue }
   })
 
@@ -563,39 +532,29 @@ export async function registerApiRoutes(
       return reply.status(404).send({ error: 'Agenda introuvable.' })
     }
     const { queue, truncated } = sessionManager.replaceQueueFromAgenda(agenda.items)
-    broadcastSession(wsHub, sessionManager)
+    broadcastSession(context)
     return {
       ok: true,
       queue,
       truncated,
       message:
         truncated > 0
-          ? `${truncated} verset(s) non chargé(s) — le déroulé est limité à 20.`
+          ? `${truncated} élément(s) non chargé(s) — le déroulé est limité à 20.`
           : undefined,
     }
   })
 
   app.post('/api/display', async (request, reply) => {
     const body = displayBody.parse(request.body ?? {})
-    if (!body.ref) {
+    if (!body.ref && !body.song) {
       return reply.status(400).send({ error: 'Référence requise.' })
     }
 
-    const states = pushDisplay(
-      programManager,
-      stageManager,
-      sessionManager,
-      wsHub,
-      body.ref,
-      body.translation,
-      body.dual,
-      body.secondaryTranslation,
-      body.stageIds,
-      body.transition,
-    )
+    const target = { ...body, reference: body.ref }
+    const states = pushDisplay(context, target, body)
 
     if (!states) {
-      return reply.status(404).send({ error: 'Référence introuvable.' })
+      return reply.status(404).send({ error: missingTargetMessage(target) })
     }
 
     return { ok: true, states, state: states[0] }

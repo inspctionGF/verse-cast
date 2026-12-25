@@ -1,9 +1,14 @@
 import {
+  buildSongSlides,
   parseReference,
+  songCueReference,
+  songCuesMatch,
   type DisplayState,
   type ParsedReference,
   type QueuedVerse,
   type SearchResult,
+  type Song,
+  type SongCue,
   type VerseResult,
 } from '@verse-cast/shared'
 
@@ -35,7 +40,8 @@ export function isVerseOnAir(
 
 export function liveReferenceLabel(state: DisplayState): string | null {
   if (state.mode !== 'verse' || state.verses.length === 0) return null
-  return state.verses[0].reference
+  const [verse] = state.verses
+  return verse.song?.label ?? verse.reference
 }
 
 export function queueItemToSearchResult(item: QueuedVerse): SearchResult {
@@ -48,6 +54,7 @@ export function queueItemToSearchResult(item: QueuedVerse): SearchResult {
     reference: item.reference,
     translationCode: item.translation,
     bookName: '',
+    song: item.song,
     snippet: item.reference,
   }
 }
@@ -82,6 +89,38 @@ export function referenceCovers(reference: string | null, verseReference: string
       verse.verseStart >= range.verseStart &&
       verse.verseEnd <= range.verseEnd,
   )
+}
+
+/** Élément repérable dans la grille : un verset par sa référence, un chant par sa diapositive. */
+export interface SlideTarget {
+  reference: string
+  song?: SongCue
+}
+
+export function targetCovers(target: SlideTarget | null | undefined, slide: SlideTarget): boolean {
+  if (!target) return false
+  if (target.song || slide.song) return songCuesMatch(target.song, slide.song)
+  return referenceCovers(target.reference, slide.reference)
+}
+
+export interface SongSlideResult extends VerseResult {
+  label: string
+}
+
+/** Diapositives d'un chant au format des versets, pour la grille et l'aperçu. */
+export function songToSlides(song: Song): SongSlideResult[] {
+  return buildSongSlides(song).map((slide, index) => ({
+    id: index + 1,
+    bookId: 0,
+    chapter: 0,
+    verse: index + 1,
+    text: slide.text,
+    reference: songCueReference(song.title, slide, index),
+    translationCode: '',
+    bookName: '',
+    song: { id: song.id, slide: index },
+    label: slide.label,
+  }))
 }
 
 /** Regroupe des versets consécutifs d'un même chapitre en une seule sélection. */

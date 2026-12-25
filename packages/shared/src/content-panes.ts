@@ -3,7 +3,7 @@ import { resolveVerseBlockLayout } from './theme-layout.js'
 import { resolveVerseTypography } from './theme-typography.js'
 import { resolveTextShadow } from './theme-shadow.js'
 import { resolveWatermarkStyle } from './overlay-styles.js'
-import { normalizeVerseText } from './verse-text.js'
+import { displayVerseText, translationBadgeLabel } from './verse-text.js'
 import { verseCastAssetUrl } from './urls.js'
 import {
   backgroundVariantCssClass,
@@ -178,7 +178,7 @@ function buildPaneRenderStyles(
           margin: 0,
           width: 'fit-content',
           maxWidth: '100%',
-          whiteSpace: pane.type === 'reference' ? 'nowrap' : undefined,
+          whiteSpace: pane.type === 'reference' ? 'nowrap' : pane.type === 'verse-body' ? 'pre-line' : undefined,
         },
       }
     }
@@ -196,7 +196,7 @@ function buildPaneRenderStyles(
         margin: 0,
         width: 'auto',
         maxWidth: '100%',
-        whiteSpace: pane.type === 'reference' ? 'nowrap' : undefined,
+        whiteSpace: pane.type === 'reference' ? 'nowrap' : pane.type === 'verse-body' ? 'pre-line' : undefined,
       },
     }
   }
@@ -248,6 +248,7 @@ function resolvePaneTextStyle(
   } else if (pane.type === 'verse-body') {
     style.color = pane.style?.color ?? theme.textColor
     style.fontSize = pane.style?.fontSize ?? typography.verseFontSize
+    style.whiteSpace = 'pre-line'
   } else if (pane.type === 'translation-badge') {
     style.color = pane.style?.color ?? theme.textColor
     style.fontSize = pane.style?.fontSize ?? typography.badgeFontSize
@@ -263,6 +264,16 @@ function resolvePaneTextStyle(
   return style
 }
 
+const HTML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]!)
+}
+
+function htmlVerseText(verse: VersePayload): string {
+  return escapeHtml(displayVerseText(verse)).replace(/\n/g, '<br>')
+}
+
 export function interpolatePaneTemplate(
   template: string,
   verses: VersePayload[],
@@ -272,15 +283,15 @@ export function interpolatePaneTemplate(
   if (!verse) return template
 
   const replacements: Record<string, string> = {
-    '{{reference}}': verse.reference,
-    '{{text}}': normalizeVerseText(verse.text),
+    '{{reference}}': escapeHtml(verse.reference),
+    '{{text}}': htmlVerseText(verse),
     '{{translation}}': verse.translationCode,
     '{{translationCode}}': verse.translationCode,
   }
 
   verses.forEach((item, index) => {
-    replacements[`{{reference_${index}}}`] = item.reference
-    replacements[`{{text_${index}}}`] = normalizeVerseText(item.text)
+    replacements[`{{reference_${index}}}`] = escapeHtml(item.reference)
+    replacements[`{{text_${index}}}`] = htmlVerseText(item)
     replacements[`{{translation_${index}}}`] = item.translationCode
   })
 
@@ -314,14 +325,14 @@ function resolvePaneContent(
 
   switch (pane.type) {
     case 'reference':
-      if (!verse) return { kind: 'none' }
+      if (!verse?.reference) return { kind: 'none' }
       return { kind: 'text', text: verse.reference }
     case 'verse-body':
       if (!verse) return { kind: 'none' }
-      return { kind: 'text', text: normalizeVerseText(verse.text) }
+      return { kind: 'text', text: displayVerseText(verse) }
     case 'translation-badge': {
       if (theme.showTranslationBadge === false) return { kind: 'none' }
-      const label = verses.map((item) => item.translationCode).join(' · ')
+      const label = translationBadgeLabel(verses)
       if (!label) return { kind: 'none' }
       return { kind: 'text', text: label }
     }

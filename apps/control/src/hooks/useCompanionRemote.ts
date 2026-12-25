@@ -53,10 +53,11 @@ export function useCompanionRemote({
           item.translation,
           dual,
           secondary,
+          item.song,
         )
 
         if (!result) {
-          setPreviewError('Référence introuvable.')
+          setPreviewError(item.song ? 'Chant introuvable.' : 'Référence introuvable.')
           return false
         }
 
@@ -110,6 +111,7 @@ export function useCompanionRemote({
         preview.translation,
         dual,
         secondary,
+        preview.song,
       )
       companionHaptic([12, 40, 12])
       clearPreview()
@@ -126,6 +128,18 @@ export function useCompanionRemote({
   const stepVerse = useCallback(
     async (direction: 'prev' | 'next', baseReference: string) => {
       if (!token) return false
+
+      if (preview?.song) {
+        const slide = preview.song.slide + (direction === 'next' ? 1 : -1)
+        const song = { ...preview.song, slide }
+        const result = slide < 0 ? null : await companionPreview(token, baseReference, '', preview.dual, undefined, song)
+        if (!result) return false
+        setPreview({ ...preview, reference: result.reference, song })
+        setPreviewVerses(result.verses)
+        setPreviewLayout(result.layout)
+        companionHaptic(6)
+        return true
+      }
 
       const candidates = getVerseStepCandidates(baseReference, direction)
       if (candidates.length === 0) return false

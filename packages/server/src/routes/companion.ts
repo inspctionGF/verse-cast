@@ -2,7 +2,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
-import { resolveDisplayVerses } from '../display/resolve.js'
+import { broadcastSession, pushDisplay } from '../display/push.js'
+import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
@@ -16,7 +17,7 @@ import {
   validateCompanionToken,
   verifyCompanionPin,
 } from '../companion/manager.js'
-import { stageIdsBody } from './schemas.js'
+import { songCueSchema, stageIdsBody } from './schemas.js'
 
 const loginBody = z.object({
   pin: z.string().min(4).max(8),
@@ -30,6 +31,7 @@ const setupBody = z.object({
 const displayBody = stageIdsBody.extend({
   translation: z.string().default('LSG'),
   ref: z.string().min(1),
+  song: songCueSchema.optional(),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
 })
@@ -43,6 +45,7 @@ const searchQuery = z.object({
 const previewBody = z.object({
   translation: z.string().default('LSG'),
   ref: z.string().min(1),
+  song: songCueSchema.optional(),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
 })
@@ -67,44 +70,6 @@ function requireCompanionAuth(request: FastifyRequest, reply: FastifyReply): boo
   return true
 }
 
-function broadcastSession(wsHub: WsHub, sessionManager: SessionManager): void {
-  wsHub.broadcast({
-    type: 'session:sync',
-    payload: {
-      queue: sessionManager.getQueue(),
-      history: sessionManager.getHistory(),
-    },
-  })
-}
-
-function pushDisplay(
-  programManager: ProgramManager,
-  stageManager: StageManager,
-  sessionManager: SessionManager,
-  wsHub: WsHub,
-  reference: string,
-  translation: string,
-  dual: boolean,
-  secondaryTranslation?: string,
-  stageIds?: string[],
-) {
-  const resolved = resolveDisplayVerses(reference, translation, dual, secondaryTranslation)
-  if (!resolved) return null
-
-  stageManager.clearStageOverrides(stageIds)
-  programManager.showVerses(reference, translation, dual, secondaryTranslation)
-  sessionManager.recordHistory(resolved.verses, reference, translation)
-  const states = broadcastLiveStages(
-    programManager,
-    stageManager,
-    wsHub,
-    'display:verse',
-    stageIds,
-  )
-  broadcastSession(wsHub, sessionManager)
-  return states
-}
-
 export async function registerCompanionRoutes(
   app: FastifyInstance,
   programManager: ProgramManager,
@@ -112,6 +77,8 @@ export async function registerCompanionRoutes(
   sessionManager: SessionManager,
   wsHub: WsHub,
 ): Promise<void> {
+  const context = { programManager, stageManager, sessionManager, wsHub }
+
   app.get('/api/companion/status', async () => getCompanionStatus())
 
   app.post('/api/companion/setup', async (request) => {
@@ -157,17 +124,12 @@ export async function registerCompanionRoutes(
   app.post('/api/companion/preview', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
     const body = previewBody.parse(request.body ?? {})
-    const resolved = resolveDisplayVerses(
-      body.ref,
-      body.translation,
-      body.dual,
-      body.secondaryTranslation,
-    )
+    const resolved = resolveTarget({ ...body, reference: body.ref })
     if (!resolved) {
       return reply.status(404).send({ error: 'Référence introuvable.' })
     }
     return {
-      reference: body.ref,
+      reference: resolved.reference,
       verses: resolved.verses,
       layout: resolved.layout,
     }
@@ -176,17 +138,7 @@ export async function registerCompanionRoutes(
   app.post('/api/companion/display', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
     const body = displayBody.parse(request.body ?? {})
-    const states = pushDisplay(
-      programManager,
-      stageManager,
-      sessionManager,
-      wsHub,
-      body.ref,
-      body.translation,
-      body.dual,
-      body.secondaryTranslation,
-      body.stageIds,
-    )
+    const states = pushDisplay(context, { ...body, reference: body.ref }, body)
     if (!states) {
       return reply.status(404).send({ error: 'Référence introuvable.' })
     }
@@ -199,23 +151,12 @@ export async function registerCompanionRoutes(
     if (!next) {
       return reply.status(400).send({ ok: false, error: 'Le déroulé est vide.' })
     }
-    const states = pushDisplay(
-      programManager,
-      stageManager,
-      sessionManager,
-      wsHub,
-      next.reference,
-      next.translation,
-      next.dual,
-      next.secondaryTranslation,
-    )
+    const states = pushDisplay(context, next)
     if (!states) {
-      return reply
-        .status(404)
-        .send({ error: `Référence introuvable : ${next.reference} (${next.translation}).` })
+      return reply.status(404).send({ error: missingTargetMessage(next) })
     }
     const queue = sessionManager.removeFromQueue(next.id)
-    broadcastSession(wsHub, sessionManager)
+    broadcastSession(context)
     return { ok: true, states, state: states[0], queue }
   })
 

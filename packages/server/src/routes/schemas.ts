@@ -146,6 +146,11 @@ export const themeConfigSchema = z.object({
 
 export const transitionSchema = z.enum(['cut', 'fade'])
 
+export const songCueSchema = z.object({
+  id: z.string().min(1),
+  slide: z.number().int().min(0),
+})
+
 export const stageIdsBody = z.object({
   stageIds: z.array(z.string().min(1)).optional(),
 })

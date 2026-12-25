@@ -1,3 +1,5 @@
+import type { SongCue } from './song-types.js'
+
 export type TextAlignOption = 'left' | 'center' | 'right'
 export type BackgroundImageFit = 'cover' | 'contain' | 'fill' | 'none'
 export type WatermarkPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
@@ -150,6 +152,8 @@ export interface VersePayload {
   bookId: number
   chapter: number
   verse: number
+  /** Présent pour un chant : le texte garde alors ses retours à la ligne. */
+  song?: SongCue & { label: string }
 }
 
 export interface DisplayState {
@@ -192,6 +196,7 @@ export interface VerseResult {
   reference: string
   translationCode: string
   bookName: string
+  song?: SongCue
 }
 
 export interface ParsedReference {

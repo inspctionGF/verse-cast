@@ -8,6 +8,9 @@ import type {
   HistoryEntry,
   QueuedVerse,
   SearchResult,
+  Song,
+  SongCue,
+  SongInput,
   ThemePreset,
   VerseResult,
 } from '@verse-cast/shared'
@@ -29,6 +32,7 @@ import { ShortcutsDialog } from '../components/regie/ShortcutsDialog'
 import { SlideGrid, type Slide } from '../components/regie/SlideGrid'
 import { TakeBlock } from '../components/regie/TakeBlock'
 import { TransportBar } from '../components/regie/TransportBar'
+import { SongsPanel } from '../components/regie/SongsPanel'
 import { StageProjectionModal } from '../components/StageProjectionModal'
 import { StudioLayoutToggles } from '../components/studio/StudioLayoutToggles'
 import { StudioStatusBar } from '../components/studio/StudioStatusBar'
@@ -49,6 +53,7 @@ import { useDisplayState } from '../hooks/useDisplayState'
 import { useLiveOutputGate } from '../hooks/useLiveOutputGate'
 import { usePendingVerse } from '../hooks/usePendingVerse'
 import { useSessionState } from '../hooks/useSessionState'
+import { useSongs } from '../hooks/useSongs'
 import { useStableCallback } from '../hooks/useStableCallback'
 import { useStageActions } from '../hooks/useStages'
 import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
@@ -61,6 +66,7 @@ import {
   fetchChapter,
   fetchHistory,
   fetchQueue,
+  fetchSong,
   fetchThemes,
   fetchTranslations,
   removeFromQueue,
@@ -76,6 +82,8 @@ import {
   parseQuery,
   queueItemToSearchResult,
   referenceCovers,
+  songToSlides,
+  targetCovers,
   type VerseSelectionOptions,
 } from '../lib/verse-utils'
 
@@ -84,7 +92,7 @@ interface Selection {
   /** Traductions propres à l'élément (déroulé, historique) ; sinon réglages de l'opérateur. */
   options: VerseSelectionOptions | null
   queueId: string | null
-  origin: 'chapter' | 'results' | 'rundown' | 'history'
+  origin: 'chapter' | 'results' | 'song' | 'rundown' | 'history'
 }
 
 interface Passage {
@@ -167,6 +175,10 @@ function ControlDeck() {
   const [source, setSource] = useState<'chapter' | 'results'>('chapter')
   const [passage, setPassage] = useSessionState<Passage | null>('passage', null)
   const [chapterVerses, setChapterVerses] = useState<VerseResult[]>([])
+  /** Chant ouvert dans la grille, à la place du chapitre. */
+  const [openSongId, setOpenSongId] = useSessionState<string | null>('open-song', null)
+  const [loadedSong, setLoadedSong] = useState<Song | null>(null)
+  const [songDual, setSongDual] = useSessionState('song-dual', true)
   const [selection, setSelection] = useSessionState<Selection | null>('selection', null)
   const [transition, setTransition] = useSessionState<DisplayTransition>('transition', 'fade')
   const [columns, setColumns] = useSessionState('columns', 6)
@@ -213,6 +225,7 @@ function ControlDeck() {
     [setQueue, setSelection],
   )
   const agendas = useAgendas({ run, notify, onQueueLoaded: handleQueueLoaded })
+  const songs = useSongs({ run, notify, connection })
 
   // --- Données de référence, rechargées à chaque reconnexion -------------------------------
 
@@ -300,6 +313,31 @@ function ControlDeck() {
     }
   }, [passage, translation, connection, setSelection, settleSearch])
 
+  const openSong = loadedSong?.id === openSongId ? loadedSong : null
+  const songSlides = useMemo(() => (openSong ? songToSlides(openSong) : []), [openSong])
+
+  // Un chant mis en aperçu, d'où qu'il vienne, s'ouvre dans la grille.
+  useEffect(() => {
+    if (selection?.verse.song) setOpenSongId(selection.verse.song.id)
+  }, [selection, setOpenSongId])
+
+  useEffect(() => {
+    if (!openSongId) return
+    let cancelled = false
+    fetchSong(openSongId)
+      .then(({ song }) => {
+        if (!cancelled) setLoadedSong(song)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setOpenSongId(null)
+        notify(error instanceof Error ? error.message : 'Impossible d’ouvrir ce chant.', 'error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [openSongId, connection, setOpenSongId, notify])
+
   const searchAll = deck.searchAllTranslations
   const intent = useMemo(() => parseQuery(query), [query])
   const searchText = intent?.kind === 'text' || (intent?.kind === 'reference' && searchAll) ? query.trim() : null
@@ -347,16 +385,21 @@ function ControlDeck() {
     const { bookOrder, chapter, verseStart, verseEnd } = next.target
     jumpRef.current = next.kind === 'reference' ? { start: verseStart, end: verseEnd } : null
     setSearching(true)
+    setOpenSongId(null)
     setPassage({ order: bookOrder, chapter })
     if (layoutMode !== 'wide') showView('grid')
   })
 
-  const slides: Slide[] = source === 'results' ? results : chapterVerses
+  const slides: Slide[] = source === 'results' ? results : openSongId ? songSlides : chapterVerses
   const passageBook = passage ? getBookByOrder(passage.order) : undefined
   const gridTitle =
     source === 'results'
       ? `Résultats · ${results.length}`
-      : passageBook && passage
+      : openSongId
+        ? openSong
+          ? `${openSong.title} · ${songSlides.length} diapositive${songSlides.length > 1 ? 's' : ''}`
+          : 'Chant'
+        : passageBook && passage
         ? `${passageBook.nameFr} ${passage.chapter} · ${chapterVerses.length} versets`
         : 'Grille'
 
@@ -365,21 +408,24 @@ function ControlDeck() {
   const resolveContent = useCallback(
     (item: Selection | null): InspectorContent => ({
       translation: item?.options?.translationCode ?? item?.verse.translationCode ?? translation,
-      dual: item?.options?.dual ?? deck.dualMode,
+      dual: item?.options?.dual ?? (item?.verse.song ? songDual : deck.dualMode),
       secondaryTranslation: item?.options?.secondaryTranslation ?? deck.secondaryTranslation,
     }),
-    [translation, deck.dualMode, deck.secondaryTranslation],
+    [translation, deck.dualMode, deck.secondaryTranslation, songDual],
   )
   const content = useMemo(() => resolveContent(selection), [resolveContent, selection])
 
   const toRequest = (item: Selection) => {
     const { translation: code, dual, secondaryTranslation } = resolveContent(item)
+    const { song } = item.verse
+    if (song) return { reference: item.verse.reference, translation: '', dual, secondaryTranslation: undefined, song }
     const bilingual = dual && Boolean(secondaryTranslation) && secondaryTranslation !== code
     return {
       reference: item.verse.reference,
       translation: code,
       dual: bilingual,
       secondaryTranslation: bilingual ? secondaryTranslation : undefined,
+      song: undefined,
     }
   }
 
@@ -387,8 +433,10 @@ function ControlDeck() {
   const request = selection ? toRequest(selection) : null
   const previewRequest = request
     ? {
-        ...resolveStageContentOverride({ mode: 'verse', ...request }, previewStage?.contentOverride),
+        ...resolveStageContentOverride({ mode: 'verse', ...request, song: undefined }, previewStage?.contentOverride),
         reference: request.reference,
+        song: request.song,
+        revision: request.song?.id === openSong?.id ? openSong?.updatedAt : undefined,
       }
     : null
   const { pendingPreview, loading: previewLoading, error: previewError } = usePendingVerse(previewRequest)
@@ -399,6 +447,12 @@ function ControlDeck() {
   }, [selection, pendingPreview, state.theme])
 
   const handleContentChange = useStableCallback((patch: Partial<InspectorContent>) => {
+    if (selection?.verse.song) {
+      const dual = patch.dual ?? content.dual
+      setSongDual(dual)
+      if (selection.options) setSelection({ ...selection, options: { ...selection.options, dual } })
+      return
+    }
     const next = { ...content, ...patch }
     if (next.dual && next.secondaryTranslation === next.translation) {
       next.secondaryTranslation =
@@ -423,7 +477,19 @@ function ControlDeck() {
 
   // --- Envoi au programme ------------------------------------------------------------------
 
-  const cueAfter = (sent: Selection, remaining: QueuedVerse[]) => {
+  const songSlideAfter = async (cue: SongCue) => {
+    const song = openSong?.id === cue.id ? openSong : (await fetchSong(cue.id)).song
+    return songToSlides(song)[cue.slide + 1]
+  }
+
+  const cueAfter = async (sent: Selection, remaining: QueuedVerse[]) => {
+    if (sent.verse.song) {
+      const following = await songSlideAfter(sent.verse.song)
+      if (following) {
+        setSelection({ verse: following, options: sent.options, queueId: null, origin: 'song' })
+        return
+      }
+    }
     if (sent.origin === 'chapter') {
       const last = chapterVerses.findLastIndex((verse) => referenceCovers(sent.verse.reference, verse.reference))
       const following = last >= 0 ? chapterVerses[last + 1] : undefined
@@ -444,7 +510,7 @@ function ControlDeck() {
         remaining = (await removeFromQueue(item.queueId)).queue
         setQueue(remaining)
       }
-      if (cue) cueAfter(item, remaining)
+      if (cue) await cueAfter(item, remaining)
       else if (item.queueId) setSelection({ ...item, queueId: null })
     })
 
@@ -466,9 +532,11 @@ function ControlDeck() {
     }
     setConfirming(null)
     return run(async () => {
+      const sent = queue[0]!
       const data = await displayNextInQueue(transition)
       setQueue(data.queue)
-      if (!selection || selection.origin === 'rundown') {
+      if (sent.song) await cueAfter(fromQueue(sent), data.queue)
+      else if (!selection || selection.origin === 'rundown' || selection.origin === 'song') {
         setSelection(data.queue[0] ? fromQueue(data.queue[0]) : null)
       }
     })
@@ -484,11 +552,11 @@ function ControlDeck() {
     verse: slide,
     options: null,
     queueId: null,
-    origin: source === 'results' ? 'results' : 'chapter',
+    origin: source === 'results' ? 'results' : slide.song ? 'song' : 'chapter',
   })
 
   const handleSlideSelect = useStableCallback((slide: Slide, extend: boolean) => {
-    if (extend && source === 'chapter' && selection?.origin === 'chapter') {
+    if (extend && source === 'chapter' && !slide.song && selection?.origin === 'chapter') {
       const anchor = chapterVerses.findIndex((verse) => verse.verse === selection.verse.verse)
       const target = chapterVerses.findIndex((verse) => verse.id === slide.id)
       if (anchor >= 0 && target >= 0) {
@@ -507,13 +575,13 @@ function ControlDeck() {
   })
 
   const queueSelection = useStableCallback((item: Selection) => {
-    const { reference, translation: code, dual, secondaryTranslation } = toRequest(item)
-    if (isVerseInQueue(reference, queue)) {
+    const { reference, translation: code, dual, secondaryTranslation, song } = toRequest(item)
+    if (isVerseInQueue(reference, queue, song)) {
       notify(`${reference} est déjà dans le déroulé.`)
       return
     }
     void run(async () => {
-      setQueue((await addToQueue(reference, code, dual, secondaryTranslation)).queue)
+      setQueue((await addToQueue(reference, code, dual, secondaryTranslation, song)).queue)
     })
   })
 
@@ -562,6 +630,57 @@ function ControlDeck() {
     })
   }
 
+  // --- Chants ------------------------------------------------------------------------------
+
+  const loadSong = async (id: string) => {
+    let loaded: Song | null = null
+    await run(async () => {
+      loaded = (await fetchSong(id)).song
+    })
+    return loaded as Song | null
+  }
+
+  const cueSong = (song: Song, slide = 0) => {
+    setLoadedSong(song)
+    const slides = songToSlides(song)
+    const verse = slides[slide] ?? slides[0]
+    if (verse) setSelection({ verse, options: null, queueId: null, origin: 'song' })
+  }
+
+  /** Ouvre le chant et prépare sa première diapositive, sans rien envoyer même en mode direct. */
+  const handleOpenSong = (id: string) =>
+    void loadSong(id).then((song) => {
+      if (!song) return
+      handleQueryChange('')
+      cueSong(song)
+      setOpenSongId(id)
+      if (layoutMode !== 'wide') showView('grid')
+    })
+
+  const handleQueueSong = (id: string) => {
+    const cue = { id, slide: 0 }
+    if (isVerseInQueue('', queue, cue)) {
+      notify('Ce chant est déjà dans le déroulé.')
+      return
+    }
+    void run(async () => {
+      setQueue((await addToQueue('', '', songDual, undefined, cue)).queue)
+    })
+  }
+
+  const handleSaveSong = async (id: string | null, input: SongInput) => {
+    const song = await songs.save(id, input)
+    const cue = selection?.verse.song
+    if (!id || cue?.id === id) cueSong(song, cue?.id === id ? cue.slide : 0)
+    else if (openSongId === id) setLoadedSong(song)
+  }
+
+  const handleDeleteSong = async (id: string) => {
+    await songs.remove(id)
+    if (openSongId === id) setOpenSongId(null)
+    if (selection?.verse.song?.id === id) setSelection(null)
+  }
+
   const handleRemoveFromQueue = (id: string) =>
     void run(async () => {
       setQueue((await removeFromQueue(id)).queue)
@@ -586,7 +705,7 @@ function ControlDeck() {
   const moveInGrid = (key: string) => {
     if (slides.length === 0) return
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -gridColumns, ArrowDown: gridColumns }[key]!
-    const current = slides.findIndex((slide) => referenceCovers(selection?.verse.reference ?? null, slide.reference))
+    const current = slides.findIndex((slide) => targetCovers(selection?.verse, slide))
     const target = current < 0 ? 0 : current + step
     const slide = slides[target]
     if (slide) setSelection(toSlideSelection(slide))
@@ -674,6 +793,8 @@ function ControlDeck() {
   // --- Rendu -------------------------------------------------------------------------------
 
   const programReference = liveReferenceLabel(state)
+  const programVerse = state.mode === 'verse' ? state.verses[0] : undefined
+  const programTarget = programVerse ? { reference: programVerse.reference, song: programVerse.song } : null
   const programTheme = normalizeThemeConfig(state.theme)
   const stageLive = liveStageIds.includes(previewStageId)
   const fadeLabel =
@@ -880,13 +1001,16 @@ function ControlDeck() {
               title={gridTitle}
               source={source}
               resultCount={results.length}
-              hasChapter={chapterVerses.length > 0}
+              hasChapter={openSongId ? songSlides.length > 0 : chapterVerses.length > 0}
+              isSong={openSongId !== null}
               emptyState={
                 source === 'results' ? (
                   <p>Aucun verset ne contient « {query.trim()} » en {searchAll ? 'aucune traduction' : translation}.</p>
+                ) : openSongId ? (
+                  <p>Chargement du chant…</p>
                 ) : (
                   <>
-                    <p>Ouvrez un chapitre dans la bibliothèque, ou tapez « Jean 3 ».</p>
+                    <p>Ouvrez un chapitre ou un chant dans le navigateur, ou tapez « Jean 3 ».</p>
                     <button type="button" className="rg-btn" onClick={() => searchInputRef.current?.focus()}>
                       Rechercher
                       <kbd>Ctrl+K</kbd>
@@ -896,9 +1020,9 @@ function ControlDeck() {
               }
               theme={state.theme}
               columns={gridColumns}
-              previewReference={previewReference}
+              preview={selection?.verse ?? null}
               previewTranslation={content.translation}
-              programReference={programReference}
+              program={programTarget}
               programTranslation={state.verses[0]?.translationCode ?? null}
               queue={queue}
               canSend={workspace === 'direct' && connected}
@@ -918,11 +1042,27 @@ function ControlDeck() {
               openChapter={passage?.chapter ?? null}
               onOpenChapter={(book, chapter) => {
                 handleQueryChange('')
+                setOpenSongId(null)
                 setPassage({ order: book.order, chapter })
                 if (layoutMode !== 'wide') showView('grid')
               }}
               history={history}
               onSelectHistory={handleHistorySelect}
+              songs={
+                <SongsPanel
+                  songs={songs.songs}
+                  query={songs.query}
+                  openSongId={openSongId}
+                  busy={busy || !connected}
+                  onQueryChange={songs.setQuery}
+                  onOpen={handleOpenSong}
+                  onQueue={handleQueueSong}
+                  onLoadSong={loadSong}
+                  onSave={handleSaveSong}
+                  onDelete={handleDeleteSong}
+                  onImport={(files) => void songs.importFiles(files)}
+                />
+              }
               agendas={
                 <AgendaPanel
                   agendas={agendas.agendas}
@@ -945,11 +1085,12 @@ function ControlDeck() {
             <div className="rg-side">
               <Inspector
                 reference={previewReference}
+                isSong={Boolean(selection?.verse.song)}
                 verses={pendingPreview?.verses ?? []}
                 loading={previewLoading}
                 error={previewError}
                 content={content}
-                inQueue={Boolean(previewReference && isVerseInQueue(previewReference, queue))}
+                inQueue={Boolean(previewReference && isVerseInQueue(previewReference, queue, selection?.verse.song))}
                 busy={busy}
                 translations={translations}
                 stage={previewStage}

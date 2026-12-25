@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { VersePayload } from '@verse-cast/shared'
+import type { SongCue, VersePayload } from '@verse-cast/shared'
 import { fetchVersePreview } from '../lib/api'
 
 export interface PendingVerseRequest {
@@ -7,6 +7,9 @@ export interface PendingVerseRequest {
   translation: string
   dual: boolean
   secondaryTranslation?: string
+  song?: SongCue
+  /** Change quand le contenu du chant est modifié : l'aperçu est alors rechargé. */
+  revision?: string
 }
 
 interface PendingPreview {
@@ -23,6 +26,9 @@ export function usePendingVerse(request: PendingVerseRequest | null) {
   const translation = request?.translation ?? ''
   const dual = request?.dual ?? false
   const secondaryTranslation = request?.secondaryTranslation
+  const songId = request?.song?.id
+  const slide = request?.song?.slide ?? 0
+  const revision = request?.revision
 
   useEffect(() => {
     setError(null)
@@ -34,14 +40,18 @@ export function usePendingVerse(request: PendingVerseRequest | null) {
 
     let cancelled = false
     setLoading(true)
-    fetchVersePreview(reference, translation, { dual, secondaryTranslation })
+    fetchVersePreview(reference, translation, {
+      dual,
+      secondaryTranslation,
+      song: songId ? { id: songId, slide } : undefined,
+    })
       .then((data) => {
         if (!cancelled) setPendingPreview(data)
       })
       .catch((err: unknown) => {
         if (cancelled) return
         setPendingPreview(null)
-        setError(err instanceof Error ? err.message : 'Impossible de charger le verset.')
+        setError(err instanceof Error ? err.message : 'Impossible de charger l’aperçu.')
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -50,7 +60,7 @@ export function usePendingVerse(request: PendingVerseRequest | null) {
     return () => {
       cancelled = true
     }
-  }, [reference, translation, dual, secondaryTranslation])
+  }, [reference, translation, dual, secondaryTranslation, songId, slide, revision])
 
   return { pendingPreview, loading, error }
 }

@@ -1,0 +1,57 @@
+/** Désigne une diapositive d'un chant de la bibliothèque. */
+export interface SongCue {
+  id: string
+  slide: number
+}
+
+export interface SongInput {
+  title: string
+  author?: string
+  copyright?: string
+  ccli?: string
+  /** Paroles source : sections entre crochets, diapositives séparées par une ligne vide. */
+  lyrics: string
+  /** Ordre de passage des sections ; vide = ordre d'écriture. */
+  arrangement: string[]
+  /** Découpe les blocs trop longs ; 0 = jamais. */
+  linesPerSlide: number
+}
+
+export interface Song extends SongInput {
+  id: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SongSummary {
+  id: string
+  title: string
+  author?: string
+  excerpt: string
+}
+
+export interface SongSlide {
+  /** Nom affiché à l'opérateur, unique dans une section : « Couplet 1 (2/3) ». */
+  label: string
+  text: string
+  translation?: string
+}
+
+/** Contenu figé au moment de l'envoi : modifier ou supprimer le chant ne touche pas l'antenne. */
+export interface SongProgram {
+  cue: SongCue
+  title: string
+  text: string
+  translation?: string
+}
+
+export const DEFAULT_LINES_PER_SLIDE = 4
+export const MAX_LINES_PER_SLIDE = 12
+
+export function songCuesMatch(a: SongCue | undefined, b: SongCue | undefined): boolean {
+  return Boolean(a && b && a.id === b.id && a.slide === b.slide)
+}
+
+export function songCueReference(title: string, slide: SongSlide, index: number): string {
+  return index === 0 ? title : `${title} · ${slide.label}`
+}

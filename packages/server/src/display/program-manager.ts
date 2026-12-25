@@ -1,37 +1,19 @@
-import type { DisplayTransition, ProgramState, VersePayload } from '@verse-cast/shared'
+import type { DisplayTransition, ProgramState } from '@verse-cast/shared'
 import { createDefaultProgramState } from '@verse-cast/shared'
 
-interface VerseSnapshot {
-  reference: string
-  translation: string
-  dual: boolean
-  secondaryTranslation?: string
-}
+type ProgramContent = Omit<ProgramState, 'mode' | 'transition'>
 
 export class ProgramManager {
   private program: ProgramState = createDefaultProgramState()
-  private lastVerseSnapshot: VerseSnapshot | null = null
+  private lastContent: ProgramContent | null = null
 
   getProgram(): ProgramState {
     return structuredClone(this.program)
   }
 
-  showVerses(
-    reference: string,
-    translation: string,
-    dual: boolean,
-    secondaryTranslation?: string,
-    transition?: DisplayTransition,
-  ): ProgramState {
-    this.lastVerseSnapshot = { reference, translation, dual, secondaryTranslation }
-    this.program = {
-      mode: 'verse',
-      reference,
-      translation,
-      dual,
-      secondaryTranslation,
-      transition,
-    }
+  show(content: ProgramContent, transition?: DisplayTransition): ProgramState {
+    this.lastContent = content
+    this.program = { ...content, mode: 'verse', transition }
     return this.getProgram()
   }
 
@@ -43,11 +25,7 @@ export class ProgramManager {
       this.program = createDefaultProgramState()
       return this.getProgram()
     }
-    if (this.lastVerseSnapshot) {
-      const snap = this.lastVerseSnapshot
-      return this.showVerses(snap.reference, snap.translation, snap.dual, snap.secondaryTranslation)
-    }
-    return this.getProgram()
+    return this.lastContent ? this.show(this.lastContent) : this.getProgram()
   }
 
   setBlack(): ProgramState {
@@ -67,19 +45,11 @@ export class ProgramManager {
 
   clear(): ProgramState {
     this.program = createDefaultProgramState()
-    this.lastVerseSnapshot = null
+    this.lastContent = null
     return this.getProgram()
-  }
-
-  getLastVerseSnapshot(): VerseSnapshot | null {
-    return this.lastVerseSnapshot ? structuredClone(this.lastVerseSnapshot) : null
   }
 }
 
 export function programUsesVerses(program: ProgramState): boolean {
   return program.mode === 'verse' && Boolean(program.reference)
-}
-
-export function snapshotToHistoryVerses(_verses: VersePayload[]): VersePayload[] {
-  return _verses
 }

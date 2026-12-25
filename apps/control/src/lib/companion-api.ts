@@ -4,6 +4,7 @@ import type {
   CompanionSetupResult,
   CompanionStatus,
   SearchResult,
+  SongCue,
   StagesRuntimeResponse,
 } from '@verse-cast/shared'
 import { COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
@@ -80,6 +81,7 @@ export async function companionPreview(
   translation: string,
   dual = false,
   secondaryTranslation?: string,
+  song?: SongCue,
 ): Promise<CompanionPreviewResult | null> {
   const headers = new Headers({ 'Content-Type': 'application/json' })
   headers.set(COMPANION_TOKEN_HEADER, token)
@@ -89,7 +91,7 @@ export async function companionPreview(
     response = await fetch('/api/companion/preview', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ ref, translation, dual, secondaryTranslation }),
+      body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song }),
     })
   } catch {
     throw new Error('Connexion au serveur impossible. Vérifiez le réseau local.')
@@ -111,10 +113,11 @@ export function companionDisplay(
   translation: string,
   dual = false,
   secondaryTranslation?: string,
+  song?: SongCue,
 ): Promise<{ ok: boolean }> {
   return companionRequest('/api/companion/display', token, {
     method: 'POST',
-    body: JSON.stringify({ ref, translation, dual, secondaryTranslation }),
+    body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song }),
   })
 }
 

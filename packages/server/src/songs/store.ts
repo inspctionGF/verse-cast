@@ -1,0 +1,225 @@
+import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import Database from 'better-sqlite3'
+import {
+  buildSongSlides,
+  DEFAULT_LINES_PER_SLIDE,
+  parseArrangement,
+  parseSongFile,
+  type Song,
+  type SongInput,
+  type SongSummary,
+} from '@verse-cast/shared'
+import { resolveSqliteBinding } from '../native-binding.js'
+import { getSongsDatabasePath } from '../paths.js'
+
+interface SongRow {
+  id: string
+  title: string
+  author: string | null
+  copyright: string | null
+  ccli: string | null
+  lyrics: string
+  arrangement: string
+  lines_per_slide: number
+  created_at: string
+  updated_at: string
+}
+
+export class SongInvalidError extends Error {
+  override name = 'SongInvalidError'
+}
+
+let dbInstance: Database.Database | null = null
+
+/** Bibliothèque de l'église, séparée de la base biblique qui est remplacée à chaque mise à jour. */
+function getSongsDb(): Database.Database {
+  if (dbInstance) return dbInstance
+  const path = getSongsDatabasePath()
+  mkdirSync(dirname(path), { recursive: true })
+  const db = new Database(path, { nativeBinding: resolveSqliteBinding() })
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS songs (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      author TEXT,
+      copyright TEXT,
+      ccli TEXT,
+      lyrics TEXT NOT NULL,
+      arrangement TEXT NOT NULL DEFAULT '',
+      lines_per_slide INTEGER NOT NULL DEFAULT ${DEFAULT_LINES_PER_SLIDE},
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS songs_fts USING fts5(
+      id UNINDEXED,
+      title,
+      author,
+      lyrics,
+      tokenize='unicode61 remove_diacritics 2'
+    );
+  `)
+  dbInstance = db
+  return db
+}
+
+export function closeSongsDb(): void {
+  dbInstance?.close()
+  dbInstance = null
+}
+
+function toSong(row: SongRow): Song {
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author ?? undefined,
+    copyright: row.copyright ?? undefined,
+    ccli: row.ccli ?? undefined,
+    lyrics: row.lyrics,
+    arrangement: parseArrangement(row.arrangement),
+    linesPerSlide: row.lines_per_slide,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function toSummary(row: SongRow): SongSummary {
+  const slide = buildSongSlides(toSong(row))[0]
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author ?? undefined,
+    excerpt: slide?.text.replaceAll('\n', ' / ') ?? '',
+  }
+}
+
+function assertPlayable(input: SongInput): void {
+  if (!input.title.trim()) throw new SongInvalidError('Indiquez un titre pour le chant.')
+  if (buildSongSlides(input).length === 0) {
+    throw new SongInvalidError('Ce chant ne contient aucune parole à afficher.')
+  }
+}
+
+function writeSong(song: Song): Song {
+  const db = getSongsDb()
+  db.transaction(() => {
+    db.prepare(
+      `
+      INSERT INTO songs (id, title, author, copyright, ccli, lyrics, arrangement, lines_per_slide, created_at, updated_at)
+      VALUES (@id, @title, @author, @copyright, @ccli, @lyrics, @arrangement, @linesPerSlide, @createdAt, @updatedAt)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        author = excluded.author,
+        copyright = excluded.copyright,
+        ccli = excluded.ccli,
+        lyrics = excluded.lyrics,
+        arrangement = excluded.arrangement,
+        lines_per_slide = excluded.lines_per_slide,
+        updated_at = excluded.updated_at
+    `,
+    ).run({
+      ...song,
+      author: song.author ?? null,
+      copyright: song.copyright ?? null,
+      ccli: song.ccli ?? null,
+      arrangement: song.arrangement.join(', '),
+    })
+    db.prepare('DELETE FROM songs_fts WHERE id = ?').run(song.id)
+    db.prepare('INSERT INTO songs_fts (id, title, author, lyrics) VALUES (?, ?, ?, ?)').run(
+      song.id,
+      song.title,
+      song.author ?? '',
+      song.lyrics,
+    )
+  })()
+  return song
+}
+
+const clean = (value: string | undefined) => value?.trim() || undefined
+
+function normalizeInput(input: SongInput): SongInput {
+  assertPlayable(input)
+  return {
+    title: input.title.trim(),
+    author: clean(input.author),
+    copyright: clean(input.copyright),
+    ccli: clean(input.ccli),
+    lyrics: input.lyrics.trim(),
+    arrangement: input.arrangement,
+    linesPerSlide: input.linesPerSlide,
+  }
+}
+
+export function getSong(id: string): Song | null {
+  const row = getSongsDb().prepare('SELECT * FROM songs WHERE id = ?').get(id) as SongRow | undefined
+  return row ? toSong(row) : null
+}
+
+export function listSongs(query = ''): SongSummary[] {
+  const db = getSongsDb()
+  const terms = query.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
+  if (terms.length > 0) {
+    const match = terms.map((term) => `"${term}"*`).join(' AND ')
+    const rows = db
+      .prepare(
+        `
+        SELECT s.* FROM songs_fts
+        JOIN songs s ON s.id = songs_fts.id
+        WHERE songs_fts MATCH ?
+        ORDER BY bm25(songs_fts, 0, 10, 4, 1)
+        LIMIT 100
+      `,
+      )
+      .all(match) as SongRow[]
+    return rows.map(toSummary)
+  }
+  const rows = db.prepare('SELECT * FROM songs').all() as SongRow[]
+  return rows.map(toSummary).sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true }))
+}
+
+export function createSong(input: SongInput): Song {
+  const now = new Date().toISOString()
+  return writeSong({ ...normalizeInput(input), id: `song-${randomUUID()}`, createdAt: now, updatedAt: now })
+}
+
+export function updateSong(id: string, input: SongInput): Song | null {
+  const current = getSong(id)
+  if (!current) return null
+  return writeSong({
+    ...normalizeInput(input),
+    id,
+    createdAt: current.createdAt,
+    updatedAt: new Date().toISOString(),
+  })
+}
+
+export function deleteSong(id: string): boolean {
+  const db = getSongsDb()
+  return db.transaction(() => {
+    db.prepare('DELETE FROM songs_fts WHERE id = ?').run(id)
+    return db.prepare('DELETE FROM songs WHERE id = ?').run(id).changes > 0
+  })()
+}
+
+export interface SongImportReport {
+  imported: Song[]
+  duplicates: string[]
+  errors: Array<{ filename: string; error: string }>
+}
+
+export function importSongs(files: Array<{ filename: string; content: string }>): SongImportReport {
+  const report: SongImportReport = { imported: [], duplicates: [], errors: [] }
+  const exists = getSongsDb().prepare('SELECT 1 FROM songs WHERE title = ? AND lyrics = ?')
+  for (const { filename, content } of files) {
+    try {
+      const input = normalizeInput(parseSongFile(filename, content))
+      if (exists.get(input.title, input.lyrics)) report.duplicates.push(input.title)
+      else report.imported.push(createSong(input))
+    } catch (error) {
+      report.errors.push({ filename, error: error instanceof Error ? error.message : 'Fichier illisible.' })
+    }
+  }
+  return report
+}

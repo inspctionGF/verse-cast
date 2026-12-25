@@ -7,6 +7,10 @@ import type {
   AppPreferences,
   QueuedVerse,
   SearchResult,
+  Song,
+  SongCue,
+  SongInput,
+  SongSummary,
   ServiceAgenda,
   ServiceAgendaSummary,
   AgendaVerseItem,
@@ -192,6 +196,10 @@ export function fetchVersePreview(
 ): Promise<{ verses: VersePayload[]; layout: 'single' | 'dual' }> {
   const params = new URLSearchParams({ ref, translation })
   if (options.dual) params.set('dual', 'true')
+  if (options.song) {
+    params.set('song', options.song.id)
+    params.set('slide', String(options.song.slide))
+  }
   if (options.secondaryTranslation) {
     params.set('secondaryTranslation', options.secondaryTranslation)
   }
@@ -207,11 +215,12 @@ export function addToQueue(
   translation: string,
   dual: boolean,
   secondaryTranslation?: string,
+  song?: SongCue,
 ): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
   return requestJson('/api/queue', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref, translation, dual, secondaryTranslation }),
+    body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song }),
   })
 }
 
@@ -248,6 +257,7 @@ export function fetchHistory(): Promise<{ history: HistoryEntry[] }> {
 export interface DisplayOptions {
   dual?: boolean
   secondaryTranslation?: string
+  song?: SongCue
   stageIds?: string[]
   transition?: DisplayTransition
 }
@@ -487,4 +497,44 @@ export function downloadAgendaFile(agenda: ServiceAgenda, filename?: string): vo
   anchor.download = filename ?? `${agenda.name.replace(/[^\w\-]+/g, '_')}.versecast-agenda.json`
   anchor.click()
   URL.revokeObjectURL(url)
+}
+
+export function fetchSongs(query = ''): Promise<{ songs: SongSummary[] }> {
+  return requestJson(`/api/songs?${new URLSearchParams({ q: query })}`)
+}
+
+export function fetchSong(id: string): Promise<{ song: Song }> {
+  return requestJson(`/api/songs/${encodeURIComponent(id)}`)
+}
+
+export function createSong(input: SongInput): Promise<{ ok: boolean; song: Song }> {
+  return requestJson('/api/songs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateSong(id: string, input: SongInput): Promise<{ ok: boolean; song: Song }> {
+  return requestJson(`/api/songs/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+}
+
+export function deleteSong(id: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/songs/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export function importSongFiles(files: Array<{ filename: string; content: string }>): Promise<{
+  imported: Song[]
+  duplicates: string[]
+  errors: Array<{ filename: string; error: string }>
+}> {
+  return requestJson('/api/songs/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ files }),
+  })
 }

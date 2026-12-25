@@ -1,7 +1,7 @@
 import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig } from '@verse-cast/shared'
 import { createEmptyDisplayState, resolveStageContentOverride } from '@verse-cast/shared'
 import { programUsesVerses } from '../display/program-manager.js'
-import { resolveDisplayVerses } from '../display/resolve.js'
+import { resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
 import {
   getLiveStageIds,
   getStageById,
@@ -78,12 +78,14 @@ export class StageManager {
     }
 
     const content = resolveStageContentOverride(program, stage?.contentOverride)
-    const resolved = resolveDisplayVerses(
-      program.reference,
-      content.translation,
-      content.dual,
-      content.secondaryTranslation,
-    )
+    const resolved = program.song
+      ? resolveSongVerses(program.song, program.reference, content.dual)
+      : resolveDisplayVerses(
+          program.reference,
+          content.translation,
+          content.dual,
+          content.secondaryTranslation,
+        )
 
     if (!resolved) {
       return {

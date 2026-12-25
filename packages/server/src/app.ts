@@ -27,6 +27,7 @@ import { assetsDirectoryReady } from './assets.js'
 export interface ServerOptions {
   port?: number
   host?: string
+  logger?: boolean
 }
 
 export interface VerseCastServer {
@@ -53,7 +54,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   const sessionManager = new SessionManager()
   const wsHub = new WsHub()
   const app = Fastify({
-    logger: true,
+    logger: options.logger ?? true,
     bodyLimit: 10 * 1024 * 1024,
   })
 

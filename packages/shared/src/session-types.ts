@@ -1,5 +1,6 @@
 import type { VersePayload } from './types.js'
 import type { StageNetworkEndpoints } from './stage-types.js'
+import { songCuesMatch, type SongCue } from './song-types.js'
 
 export interface QueuedVerse {
   id: string
@@ -7,6 +8,7 @@ export interface QueuedVerse {
   translation: string
   secondaryTranslation?: string
   dual: boolean
+  song?: SongCue
   addedAt: number
 }
 
@@ -15,6 +17,7 @@ export interface HistoryEntry {
   reference: string
   translation: string
   text: string
+  song?: SongCue
   displayedAt: number
 }
 
@@ -58,6 +61,7 @@ export function verseToQueueItem(
   translation: string,
   dual: boolean,
   secondaryTranslation?: string,
+  song?: SongCue,
 ): QueuedVerse {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -65,6 +69,7 @@ export function verseToQueueItem(
     translation,
     secondaryTranslation,
     dual,
+    song,
     addedAt: Date.now(),
   }
 }
@@ -73,12 +78,14 @@ export function versesToHistory(
   verses: VersePayload[],
   reference: string,
   translation: string,
+  song?: SongCue,
 ): HistoryEntry {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     reference,
     translation,
     text: verses[0]?.text ?? '',
+    song,
     displayedAt: Date.now(),
   }
 }
@@ -87,8 +94,10 @@ export function referencesMatch(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
 
-export function isVerseInQueue(reference: string, queue: QueuedVerse[]): boolean {
-  return queue.some((item) => referencesMatch(item.reference, reference))
+export function isVerseInQueue(reference: string, queue: QueuedVerse[], song?: SongCue): boolean {
+  return queue.some((item) =>
+    song || item.song ? songCuesMatch(item.song, song) : referencesMatch(item.reference, reference),
+  )
 }
 
 export function isVerseInHistory(reference: string, history: HistoryEntry[]): boolean {

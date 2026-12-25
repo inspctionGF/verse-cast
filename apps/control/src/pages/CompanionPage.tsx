@@ -231,7 +231,7 @@ function StepperControls({
         type="button"
         className="vc-companion-stepper-btn"
         disabled={disabled}
-        aria-label="Verset précédent"
+        aria-label="Précédent"
         onClick={onPrev}
       >
         <ChevronLeft className="h-4 w-4" strokeWidth={2} />
@@ -240,7 +240,7 @@ function StepperControls({
         type="button"
         className="vc-companion-stepper-btn"
         disabled={disabled}
-        aria-label="Verset suivant"
+        aria-label="Suivant"
         onClick={onNext}
       >
         <ChevronRight className="h-4 w-4" strokeWidth={2} />
@@ -366,6 +366,7 @@ export function CompanionPage() {
         translation: item.translation,
         dual: item.dual,
         secondaryTranslation: item.secondaryTranslation,
+        song: item.song,
       })
       setActiveTab('control')
     },
@@ -386,6 +387,7 @@ export function CompanionPage() {
         reference: entry.reference,
         translation: entry.translation,
         dual: false,
+        song: entry.song,
       })
       setActiveTab('control')
     },
@@ -443,7 +445,7 @@ export function CompanionPage() {
 
   const transportBusy = actionBusy || takeBusy
   const liveStageCount = registry?.liveStageIds.length ?? 0
-  const commandTitle = preview ? 'Prêt à envoyer' : 'Préparez le prochain verset'
+  const commandTitle = preview ? 'Prêt à envoyer' : 'Préparez le prochain élément'
   const commandCopy = preview
     ? `${preview.reference} attend votre confirmation.`
     : 'Cherchez, choisissez, puis envoyez seulement quand la salle est prête.'
@@ -518,7 +520,7 @@ export function CompanionPage() {
                   />
                 ) : (
                   <p className="vc-companion-empty-state vc-companion-empty-state-card">
-                    {liveState?.mode === 'black' ? 'Écran noir' : 'Aucun verset'}
+                    {liveState?.mode === 'black' ? 'Écran noir' : 'Rien à l’antenne'}
                   </p>
                 )}
               </article>

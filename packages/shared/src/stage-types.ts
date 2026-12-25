@@ -1,3 +1,4 @@
+import type { SongProgram } from './song-types.js'
 import type { DisplayState, DisplayTransition, ThemeConfig } from './types.js'
 
 export const DEFAULT_STAGE_ID = 'main'
@@ -62,6 +63,7 @@ export interface ProgramState {
   translation: string
   dual: boolean
   secondaryTranslation?: string
+  song?: SongProgram
   transition?: DisplayTransition
 }
 

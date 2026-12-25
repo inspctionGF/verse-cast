@@ -1,4 +1,4 @@
-import type { QueuedVerse, HistoryEntry } from '@verse-cast/shared'
+import type { QueuedVerse, HistoryEntry, SongCue } from '@verse-cast/shared'
 import {
   isVerseInQueue,
   referencesMatch,
@@ -28,11 +28,12 @@ export class SessionManager {
     translation: string,
     dual: boolean,
     secondaryTranslation?: string,
+    song?: SongCue,
   ): QueuedVerse[] | null {
-    if (isVerseInQueue(reference, this.queue)) {
+    if (isVerseInQueue(reference, this.queue, song)) {
       return null
     }
-    this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation))
+    this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation, song))
     return this.getQueue()
   }
 
@@ -69,7 +70,7 @@ export class SessionManager {
     const accepted = items.slice(0, limit)
     for (const item of accepted) {
       this.queue.push(
-        verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation),
+        verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song),
       )
     }
     return {
@@ -78,11 +79,17 @@ export class SessionManager {
     }
   }
 
-  recordHistory(verses: VersePayload[], reference: string, translation: string): HistoryEntry[] {
+  /** Un chant occupe une seule entrée, qui suit la dernière diapositive envoyée. */
+  recordHistory(
+    verses: VersePayload[],
+    reference: string,
+    translation: string,
+    song?: SongCue,
+  ): HistoryEntry[] {
     if (verses.length === 0) return this.getHistory()
 
     const existingIndex = this.history.findIndex((entry) =>
-      referencesMatch(entry.reference, reference),
+      song || entry.song ? entry.song?.id === song?.id : referencesMatch(entry.reference, reference),
     )
 
     if (existingIndex !== -1) {
@@ -91,6 +98,7 @@ export class SessionManager {
         ...existing,
         translation,
         text: verses[0]?.text ?? existing.text,
+        song,
         displayedAt: Date.now(),
       }
       this.history.splice(existingIndex, 1)
@@ -98,7 +106,7 @@ export class SessionManager {
       return this.getHistory()
     }
 
-    this.history.unshift(versesToHistory(verses, reference, translation))
+    this.history.unshift(versesToHistory(verses, reference, translation, song))
     if (this.history.length > MAX_HISTORY) {
       this.history = this.history.slice(0, MAX_HISTORY)
     }

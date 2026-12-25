@@ -13,6 +13,8 @@ export interface InspectorContent {
 
 interface InspectorProps {
   reference: string | null
+  /** L'aperçu est un chant : les traductions bibliques ne s'appliquent pas. */
+  isSong: boolean
   verses: VersePayload[]
   loading: boolean
   error: string | null
@@ -43,6 +45,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function Inspector({
   reference,
+  isSong,
   verses,
   loading,
   error,
@@ -87,7 +90,7 @@ export function Inspector({
               </button>
             </div>
             {error ? <p className="rg-error-text">{error}</p> : null}
-            <div className="rg-reading" data-loading={loading || undefined}>
+            <div className="rg-reading" data-song={isSong || undefined} data-loading={loading || undefined}>
               {verses.map((verse, index) => (
                 <p key={`${verse.translationCode}-${verse.verse}-${index}`}>{verse.text}</p>
               ))}
@@ -110,24 +113,26 @@ export function Inspector({
         )}
 
         <Section title="Traduction">
+          {isSong ? null : (
+            <div className="rg-form-row">
+              <span>Principale</span>
+              <Combobox
+                value={content.translation}
+                options={translationOptions}
+                ariaLabel="Traduction principale"
+                onChange={(translation) => onContentChange({ translation })}
+              />
+            </div>
+          )}
           <div className="rg-form-row">
-            <span>Principale</span>
-            <Combobox
-              value={content.translation}
-              options={translationOptions}
-              ariaLabel="Traduction principale"
-              onChange={(translation) => onContentChange({ translation })}
-            />
-          </div>
-          <div className="rg-form-row">
-            <span>Double langue</span>
+            <span>{isSong ? 'Afficher la traduction' : 'Double langue'}</span>
             <Switch
               checked={content.dual}
-              label="Afficher deux traductions"
+              label={isSong ? 'Afficher la traduction des paroles' : 'Afficher deux traductions'}
               onChange={(dual) => onContentChange({ dual })}
             />
           </div>
-          {content.dual ? (
+          {content.dual && !isSong ? (
             <div className="rg-form-row">
               <span>Seconde</span>
               <Combobox
