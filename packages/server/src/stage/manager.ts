@@ -1,5 +1,6 @@
 import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig } from '@verse-cast/shared'
 import { createEmptyDisplayState, resolveStageContentOverride } from '@verse-cast/shared'
+import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
 import { resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
 import {
@@ -14,6 +15,8 @@ type StageModeOverride = 'black' | 'empty'
 
 export class StageManager {
   private stageModeOverrides = new Map<string, StageModeOverride>()
+
+  constructor(private readonly timer: TimerManager) {}
 
   getRegistry(): StageRegistry {
     return getStageRegistry()
@@ -42,6 +45,13 @@ export class StageManager {
   }
 
   composeStageState(stageId: string, program: ProgramState): StageDisplayState {
+    const state = this.composeContent(stageId, program)
+    const live = Boolean(getStageById(stageId)?.enabled) && getLiveStageIds().includes(stageId)
+    const timer = live && state.mode !== 'black' ? this.timer.overlayFor(stageId, state.mode === 'verse') : undefined
+    return timer ? { ...state, timer } : state
+  }
+
+  private composeContent(stageId: string, program: ProgramState): StageDisplayState {
     const stage = getStageById(stageId)
     const theme = applyOutputTransparency(getStageTheme(stageId), stage)
     const override = this.stageModeOverrides.get(stageId)

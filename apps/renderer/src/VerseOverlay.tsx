@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import type { DisplayState, ThemeConfig } from '@verse-cast/shared'
 import {
   applyReferenceBoxFromContentPanes,
@@ -36,6 +36,7 @@ import {
   type VersePaneContext,
   type VerseContentBoxKind,
 } from '@verse-cast/shared'
+import { TimerOverlay } from './TimerOverlay.js'
 import { useVerseCrossfade, type VerseSnapshot } from './useVerseCrossfade.js'
 import { useThemeWebFont } from './hooks/useThemeWebFont.js'
 
@@ -592,6 +593,7 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
     state.transition === 'cut' ? 0 : theme.transitionMs,
   )
   const activeOpacity = incoming ? 1 - incomingOpacity : 1
+  const [timerVisible, setTimerVisible] = useState(false)
   const layout = resolveVerseBlockLayout(theme, compact)
   const badgeSnapshot = incoming ?? active
   const textAlign = theme.textAlign ?? 'center'
@@ -805,7 +807,11 @@ export function VerseOverlay({ state, compact = false, forceTransparent = false 
         </div>
       )}
 
-      {isEmpty && !isBlack && !forceTransparent && !theme.outputTransparent && (
+      {state.timer && !isBlack ? (
+        <TimerOverlay timer={state.timer} theme={theme} onVisibleChange={setTimerVisible} />
+      ) : null}
+
+      {isEmpty && !timerVisible && !isBlack && !forceTransparent && !theme.outputTransparent && (
         <div
           style={{
             position: 'absolute',

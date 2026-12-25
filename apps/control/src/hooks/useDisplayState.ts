@@ -6,6 +6,7 @@ import type {
   QueuedVerse,
   StageDisplayState,
   StageRegistry,
+  TimerState,
   WsMessage,
 } from '@verse-cast/shared'
 import {
@@ -47,6 +48,7 @@ export function useDisplayState(
   const [connected, setConnected] = useState(false)
   const [queue, setQueue] = useState<QueuedVerse[]>([])
   const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [timer, setTimer] = useState<TimerState | null>(null)
 
   const state = useMemo(
     () => pickStateForRole(stageStates, registry, role, monitorStageId),
@@ -137,6 +139,10 @@ export function useDisplayState(
           }))
         }
 
+        if (message.type === 'timer:sync') {
+          setTimer(message.payload)
+        }
+
         if (message.type === 'session:sync') {
           setQueue(message.payload.queue)
           setHistory(message.payload.history)
@@ -191,6 +197,7 @@ export function useDisplayState(
     connected,
     queue,
     history,
+    timer,
     setQueue,
     setHistory,
     refreshStages,

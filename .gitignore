@@ -20,6 +20,7 @@ data/cache/
 data/settings.json
 data/agendas/
 data/songs.sqlite*
+data/timer.json*
 data/assets/
 apps/desktop/.pack/
 apps/desktop/release/

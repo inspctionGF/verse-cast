@@ -28,6 +28,7 @@ import { Omnibox, type OmniboxCommand } from '../components/regie/Omnibox'
 import { OutputsMatrix } from '../components/regie/OutputsMatrix'
 import { RundownStrip } from '../components/regie/RundownStrip'
 import { ServiceClock } from '../components/regie/ServiceClock'
+import { ServiceTimer } from '../components/regie/ServiceTimer'
 import { ShortcutsDialog } from '../components/regie/ShortcutsDialog'
 import { SlideGrid, type Slide } from '../components/regie/SlideGrid'
 import { TakeBlock } from '../components/regie/TakeBlock'
@@ -143,7 +144,7 @@ function ControlDeck() {
   const { showView, toggleNavigator, toggleSide } = useStudioLayoutActions()
   const { theme: appTheme, toggleTheme } = useAppTheme()
   const integratedTitleBar = useIntegratedTitleBar()
-  const { state, connected, queue, history, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
+  const { state, connected, queue, history, timer, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
     useDisplayState('control')
   const { updateStageConfig, addStage, removeStage, setPreview } = useStageActions(refreshStages)
   const deck = useDeckSettings()
@@ -927,6 +928,7 @@ function ControlDeck() {
           </button>
         </div>
         <ServiceClock />
+        <ServiceTimer timer={timer} stages={stages} disabled={!connected} notify={notify} />
         <div className="rg-tools">
           <StudioLayoutToggles />
           <BroadcastLinksPanel onOpenPreferences={openPreferences} />

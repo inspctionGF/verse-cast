@@ -1,4 +1,5 @@
 import type { SongCue } from './song-types.js'
+import type { TimerOverlayState } from './timer.js'
 
 export type TextAlignOption = 'left' | 'center' | 'right'
 export type BackgroundImageFit = 'cover' | 'contain' | 'fill' | 'none'
@@ -162,6 +163,7 @@ export interface DisplayState {
   verses: VersePayload[]
   theme: ThemeConfig
   transition?: DisplayTransition
+  timer?: TimerOverlayState
 }
 
 /** `cut` ignore la durée de transition du thème pour cet affichage. */

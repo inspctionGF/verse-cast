@@ -23,6 +23,8 @@ import {
 import { broadcastStageRegistry, broadcastLiveStages } from './stage/broadcast.js'
 import { getStageRegistry } from './settings/stages.js'
 import { assetsDirectoryReady } from './assets.js'
+import { registerTimerRoutes } from './routes/timer.js'
+import { TimerManager } from './timer/manager.js'
 
 export interface ServerOptions {
   port?: number
@@ -50,7 +52,8 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   assetsDirectoryReady()
 
   const programManager = new ProgramManager()
-  const stageManager = new StageManager()
+  const timerManager = new TimerManager()
+  const stageManager = new StageManager(timerManager)
   const sessionManager = new SessionManager()
   const wsHub = new WsHub()
   const app = Fastify({
@@ -76,6 +79,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
 
   await app.register(fastifyWebsocket)
   await registerApiRoutes(app, programManager, stageManager, sessionManager, wsHub, port)
+  registerTimerRoutes(app, timerManager, { programManager, stageManager, sessionManager, wsHub })
 
   if (existsSync(ASSETS_DIR)) {
     await app.register(fastifyStatic, {
@@ -111,6 +115,8 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
         },
       }),
     )
+
+    socket.send(JSON.stringify({ type: 'timer:sync', payload: timerManager.getState() }))
 
     socket.on('message', (raw) => {
       const message = parseWsMessage(String(raw))

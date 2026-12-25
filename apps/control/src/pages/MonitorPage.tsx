@@ -1,17 +1,23 @@
 import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Monitor, WifiOff } from 'lucide-react'
-import { DEFAULT_STAGE_ID } from '@verse-cast/shared'
+import { DEFAULT_STAGE_ID, formatTimer, timerRemaining } from '@verse-cast/shared'
 import { PreviewStage } from '../components/PreviewStage'
 import { Combobox } from '../components/Combobox'
 import { useDisplayState } from '../hooks/useDisplayState'
+import { useServerNow } from '../hooks/useServerNow'
 
 export function MonitorPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const stageId = searchParams.get('stage') ?? DEFAULT_STAGE_ID
-  const { state, connected, registry } = useDisplayState('monitor', { monitorStageId: stageId })
+  const { state, connected, registry, timer } = useDisplayState('monitor', { monitorStageId: stageId })
+  const run = timer?.run ?? null
+  const now = useServerNow(timer, Boolean(run?.endsAt))
+  const remaining = run ? timerRemaining(run, now) : null
   const stageName = registry?.stages.find((stage) => stage.id === stageId)?.name ?? stageId
+  // Le pasteur a son propre minuteur, avec le dépassement : celui du public ferait doublon.
+  const screen = useMemo(() => ({ ...state, timer: undefined }), [state])
   const isBlack = state.mode === 'black'
   const hasVerse = state.mode === 'verse' && state.verses.length > 0
   const statusTone = !connected ? 'offline' : hasVerse ? 'live' : isBlack ? 'black' : 'idle'
@@ -75,8 +81,15 @@ export function MonitorPage() {
         )}
       </div>
 
+      {run && remaining !== null ? (
+        <div className="vc-pastor-timer" role="timer" data-late={remaining <= -1000 || undefined}>
+          <span>{run.endsAt === null ? 'En pause' : run.label}</span>
+          <strong>{formatTimer(remaining)}</strong>
+        </div>
+      ) : null}
+
       <PreviewStage
-        state={state}
+        state={screen}
         shellClassName="vc-pastor-screen-shell"
         stageClassName="vc-pastor-screen-stage"
       />

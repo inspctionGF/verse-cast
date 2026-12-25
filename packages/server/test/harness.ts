@@ -50,6 +50,7 @@ export async function startTestServer() {
     SETTINGS_PATH: join(dir, 'settings.json'),
     AGENDAS_PATH: join(dir, 'agendas'),
     SONGS_DB_PATH: join(dir, 'songs.sqlite'),
+    TIMER_PATH: join(dir, 'timer.json'),
     ASSETS_PATH: join(dir, 'assets'),
     CONTROL_DIST: join(dir, 'absent'),
     RENDERER_DIST: join(dir, 'absent'),

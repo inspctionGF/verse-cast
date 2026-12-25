@@ -2,6 +2,7 @@ import type { DisplayState } from './types.js'
 import type { SessionState } from './session-types.js'
 import type { AppPreferences } from './preferences.js'
 import type { StageDisplayState, StageRegistry } from './stage-types.js'
+import type { TimerState } from './timer.js'
 
 export type ClientRole = 'control' | 'renderer' | 'preview' | 'monitor' | 'companion'
 
@@ -20,6 +21,7 @@ export type WsMessage =
   | { type: 'stage:sync'; payload: StageRegistry }
   | { type: 'stage:state'; stageId: string; payload: StageDisplayState }
   | { type: 'session:sync'; payload: SessionState }
+  | { type: 'timer:sync'; payload: TimerState }
   | { type: 'ndi:state'; payload: NdiRuntimeState }
   | { type: 'ndi:stage:state'; stageId: string; payload: NdiRuntimeState }
   | { type: 'client:hello'; payload: ClientHelloPayload }

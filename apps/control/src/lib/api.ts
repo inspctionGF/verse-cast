@@ -23,6 +23,9 @@ import type {
   ThemeConfig,
   ThemeDraft,
   ThemePreset,
+  TimerAction,
+  TimerSettings,
+  TimerState,
   Translation,
   VersePayload,
   VerseResult,
@@ -539,5 +542,21 @@ export function importSongFiles(files: Array<{ filename: string; content: string
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ files }),
+  })
+}
+
+export function runTimer(action: TimerAction): Promise<{ timer: TimerState }> {
+  return requestJson('/api/timer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(action),
+  })
+}
+
+export function updateTimer(patch: Partial<TimerSettings>): Promise<{ timer: TimerState }> {
+  return requestJson('/api/timer', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
   })
 }

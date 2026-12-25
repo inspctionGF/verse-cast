@@ -5544,6 +5544,30 @@ button:active:not(:disabled) {
 }
 
 /* Métadonnées discrètes en surimpression, en haut de l'écran. */
+.vc-pastor-timer {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.25rem;
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.72);
+  padding: 0.5rem 0.875rem;
+  color: #fff;
+  font-size: 1.125rem;
+}
+
+.vc-pastor-timer > strong {
+  font-size: clamp(2.5rem, 7vw, 6rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.vc-pastor-timer[data-late] > strong {
+  color: var(--vc-pastor-danger);
+}
+
 .vc-pastor-meta {
   position: absolute;
   top: 0;
