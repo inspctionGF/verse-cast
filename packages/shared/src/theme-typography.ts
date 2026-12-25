@@ -69,15 +69,15 @@ export function resolveBodyTextStyle(theme: ThemeConfig, size: number, index = 0
 
 const MIN_FIT = 0.2
 
-/** Le plus grand facteur, entre 0,2 et 1, pour lequel `overflows` est faux. */
-export function findTextFit(overflows: (fit: number) => boolean): number {
+/** Le plus grand facteur, entre `min` et 1, pour lequel `overflows` est faux. */
+export function findTextFit(overflows: (fit: number) => boolean, min = MIN_FIT): number {
   if (!overflows(1)) return 1
-  let low = MIN_FIT
+  let low = min
   let high = 1
-  for (let step = 0; step < 7; step += 1) {
+  for (let step = 0; step < 8; step += 1) {
     const middle = (low + high) / 2
     if (overflows(middle)) high = middle
     else low = middle
   }
-  return Math.floor(low * 100) / 100
+  return Math.floor(low * 200) / 200
 }

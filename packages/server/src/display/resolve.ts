@@ -111,6 +111,10 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
       text: formatSongCredits(song),
       first: target.song.slide === 0,
       last: target.song.slide === slides.length - 1,
+      author: song.author,
+      ccli: song.ccli,
+      section: slide.label.replace(/ \(\d+\/\d+\)$/, ''),
+      total: slides.length,
     },
   }
   const reference = songCueReference(song.title, slide, target.song.slide)

@@ -1,5 +1,6 @@
 import type { SongCredits, SongCue } from './song-types.js'
 import type { TimerOverlayState } from './timer.js'
+import type { CanvasDesign } from './canvas.js'
 
 export type TextAlignOption = 'left' | 'center' | 'right'
 export type BackgroundImageFit = 'cover' | 'contain' | 'fill' | 'none'
@@ -109,6 +110,8 @@ export type SongStyle = Omit<ThemeConfig, 'song' | 'outputTransparent'>
 export interface ThemeConfig {
   /** Style propre aux chants. `null` ou absent : les chants suivent les versets. */
   song?: SongStyle | null
+  /** Dessin libre. `null` ou absent : mise en page classique, réglée par les champs ci-dessous. */
+  canvas?: CanvasDesign | null
   italic?: boolean
   uppercase?: boolean
   outlineWidth?: number
@@ -189,6 +192,8 @@ export interface DisplayState {
   theme: ThemeConfig
   transition?: DisplayTransition
   timer?: TimerOverlayState
+  /** Minuteur en cours, pour un canevas qui l'affiche lui-même. */
+  clock?: Pick<TimerOverlayState, 'run' | 'serverNow'>
 }
 
 /** `cut` ignore la durée de transition du thème pour cet affichage. */

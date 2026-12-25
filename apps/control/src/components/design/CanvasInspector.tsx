@@ -1,0 +1,590 @@
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  AlignCenter,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceAround,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignVerticalJustifyStart,
+  AlignVerticalSpaceAround,
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Copy,
+  ImagePlus,
+  Italic,
+  Paintbrush,
+  PaintRoller,
+  Play,
+  Trash2,
+  Underline,
+  type LucideIcon,
+} from 'lucide-react'
+import {
+  alignElements,
+  CANVAS_TEMPLATES,
+  CANVAS_VARIABLES,
+  createCanvasText,
+  DEFAULT_CANVAS_SHADOW,
+  DEFAULT_THEME,
+  distributeElements,
+  FONT_PRESET_OPTIONS,
+  reorderElements,
+  unknownVariables,
+  verseCastAssetUrl,
+  type CanvasAlignment,
+  type CanvasDesign,
+  type CanvasElement,
+  type CanvasFill,
+  type CanvasShadow,
+  type CanvasText,
+  type CanvasWhen,
+  type ContentKind,
+  type ThemeConfig,
+} from '@verse-cast/shared'
+import { uploadImage } from '../../lib/upload-image'
+import { Combobox } from '../Combobox'
+import { PreviewStage } from '../PreviewStage'
+import { CANVAS_SHAPES } from './canvas-shapes'
+import { ColorField, Section, SegmentField, SliderField, SwitchField } from './fields'
+import { FontField } from './FontField'
+import { sampleState } from './samples'
+
+type Notify = (message: string, tone?: 'success' | 'error' | 'info') => void
+
+interface CanvasInspectorProps {
+  design: CanvasDesign
+  selected: CanvasElement[]
+  style: ThemeConfig
+  kind: ContentKind
+  pageSettings: ReactNode
+  onUpdate: (ids: string[], change: (element: CanvasElement) => CanvasElement, burst?: string) => void
+  onSetElements: (elements: CanvasElement[]) => void
+  onDuplicate: () => void
+  onRemove: () => void
+  onDesignChange: (design: CanvasDesign, burst?: string) => void
+  onTemplate: (design: CanvasDesign) => void
+  onStyleChange: (patch: Partial<ThemeConfig>, burst?: string) => void
+  onPlayTransition: () => void
+  notify: Notify
+}
+
+type Tab = 'shape' | 'text' | 'when'
+
+const TABS = [
+  { value: 'shape', label: 'Forme' },
+  { value: 'text', label: 'Texte' },
+  { value: 'when', label: 'Affichage' },
+] as const
+
+const ALIGN: Array<{ to: CanvasAlignment; label: string; Icon: LucideIcon }> = [
+  { to: 'left', label: 'Aligner à gauche', Icon: AlignStartVertical },
+  { to: 'center', label: 'Centrer horizontalement', Icon: AlignCenterVertical },
+  { to: 'right', label: 'Aligner à droite', Icon: AlignEndVertical },
+  { to: 'top', label: 'Aligner en haut', Icon: AlignStartHorizontal },
+  { to: 'middle', label: 'Centrer verticalement', Icon: AlignCenterHorizontal },
+  { to: 'bottom', label: 'Aligner en bas', Icon: AlignEndHorizontal },
+]
+
+const WHEN: Array<{ value: CanvasWhen; label: string; description: string }> = [
+  { value: 'content', label: 'Avec un texte à l’écran', description: 'Verset ou chant' },
+  { value: 'single', label: 'Une seule langue', description: 'Masqué en double langue' },
+  { value: 'dual', label: 'Deux langues', description: 'Masqué avec une seule langue' },
+  { value: 'first', label: 'Première diapositive', description: 'Début du chant' },
+  { value: 'last', label: 'Dernière diapositive', description: 'Fin du chant' },
+  { value: 'empty', label: 'Écran vide', description: 'Accueil, attente' },
+  { value: 'always', label: 'Toujours', description: 'Sauf écran noir' },
+]
+
+const TEXT_ALIGN: Array<{ value: CanvasText['align']; label: string; Icon: LucideIcon }> = [
+  { value: 'left', label: 'Texte à gauche', Icon: AlignLeft },
+  { value: 'center', label: 'Texte centré', Icon: AlignCenter },
+  { value: 'right', label: 'Texte à droite', Icon: AlignRight },
+  { value: 'justify', label: 'Texte justifié', Icon: AlignJustify },
+]
+const TEXT_VALIGN: Array<{ value: CanvasText['valign']; label: string; Icon: LucideIcon }> = [
+  { value: 'top', label: 'Texte en haut', Icon: AlignVerticalJustifyStart },
+  { value: 'middle', label: 'Texte au milieu', Icon: AlignVerticalJustifyCenter },
+  { value: 'bottom', label: 'Texte en bas', Icon: AlignVerticalJustifyEnd },
+]
+
+/** Style copié, conservé d'un thème à l'autre. */
+let copiedStyle: CanvasElement | null = null
+
+export function CanvasInspector(props: CanvasInspectorProps) {
+  const { selected } = props
+  return (
+    <aside className="rg-panel rg-design-style" aria-label="Réglages">
+      {selected.length === 0 ? <PagePanel {...props} /> : <ObjectPanel {...props} />}
+    </aside>
+  )
+}
+
+// --- Page -----------------------------------------------------------------------------------
+
+function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTemplate, onStyleChange, onPlayTransition, notify }: CanvasInspectorProps) {
+  return (
+    <>
+      <header className="rg-panel-head">
+        <h2 className="rg-label">Page</h2>
+      </header>
+      <div className="rg-inspector-body vc-scroll">
+        {pageSettings}
+        <Section title="Partir d'un modèle" open>
+          <ul className="rg-canvas-templates">
+            {CANVAS_TEMPLATES.map((template) => (
+              <li key={template.id}>
+                <button type="button" onClick={() => onTemplate(template.create())}>
+                  <TemplateThumbnail id={template.id} kind={kind} />
+                  <span>{template.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="rg-hint">Un modèle remplace le dessin. Ctrl+Z le rétablit.</p>
+        </Section>
+        <Section title="Fond de la page" open>
+          <FillFields fill={design.background} allowNone={false} onChange={(background, burst) => onDesignChange({ ...design, background }, burst && `page:${burst}`)} notify={notify} />
+          <p className="rg-hint">Une sortie transparente (OBS, NDI) ignore ce fond, mais garde les objets.</p>
+        </Section>
+        <Section title="Transition" open>
+          <SegmentField
+            label="Type de transition"
+            value={style.transitionType ?? 'fade'}
+            options={[
+              { value: 'fade', label: 'Fondu' },
+              { value: 'slide', label: 'Glissement' },
+            ]}
+            onChange={(transitionType) => onStyleChange({ transitionType })}
+          />
+          <SliderField label="Durée" value={style.transitionMs} min={0} max={1500} step={50} unit="ms" onChange={(transitionMs) => onStyleChange({ transitionMs }, 'transitionMs')} />
+          <button type="button" className="rg-btn" onClick={onPlayTransition}>
+            <Play className="rg-icon-sm" aria-hidden="true" />
+            Voir la transition
+          </button>
+        </Section>
+      </div>
+    </>
+  )
+}
+
+const TemplateThumbnail = memo(function TemplateThumbnail({ id, kind }: { id: string; kind: ContentKind }) {
+  const state = useMemo(() => {
+    const canvas = CANVAS_TEMPLATES.find((template) => template.id === id)!.create()
+    return sampleState({ ...DEFAULT_THEME, canvas }, kind, id === 'accueil' ? 'empty' : id === 'colonnes' ? 'dual' : 'short')
+  }, [id, kind])
+  return (
+    <span className="rg-tile-screen" aria-hidden="true">
+      <PreviewStage state={state} />
+    </span>
+  )
+})
+
+// --- Objet ----------------------------------------------------------------------------------
+
+function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, onRemove, notify }: CanvasInspectorProps) {
+  const first = selected[0]!
+  const [tab, setTab] = useState<Tab>(first.text ? 'text' : 'shape')
+  const [, refresh] = useState(0)
+  const single = selected.length === 1
+  const ids = selected.map((element) => element.id)
+  const unlocked = selected.filter((element) => !element.locked)
+
+  const patch = (change: Partial<CanvasElement>, burst?: string) => onUpdate(ids, (element) => ({ ...element, ...change }), burst)
+  const place = (positions: Record<string, { x: number; y: number }>) =>
+    onUpdate(Object.keys(positions), (element) => ({ ...element, x: Math.round(positions[element.id]!.x), y: Math.round(positions[element.id]!.y) }))
+  const order = (to: 'front' | 'back') => onSetElements(reorderElements(design.elements, ids, to))
+  const pasteStyle = () => {
+    const source = copiedStyle
+    if (!source) return
+    onUpdate(ids, (element) => ({
+      ...element,
+      fill: source.fill,
+      stroke: source.stroke,
+      radius: source.radius,
+      shadow: source.shadow,
+      blur: source.blur,
+      opacity: source.opacity,
+      text: element.text && source.text ? { ...source.text, content: element.text.content } : element.text,
+    }))
+  }
+
+  const button = (label: string, Icon: LucideIcon, run: () => void, disabled = false) => (
+    <button key={label} type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title={label} aria-label={label} disabled={disabled} onClick={run}>
+      <Icon className="rg-icon-sm" />
+    </button>
+  )
+
+  return (
+    <>
+      <header className="rg-panel-head">
+        <h2 className="rg-label">{single ? first.name : `${selected.length} objets`}</h2>
+        <span className="rg-spacer" />
+        {button('Copier le style', Paintbrush, () => {
+          copiedStyle = structuredClone(first)
+          refresh((value) => value + 1)
+        })}
+        {button('Coller le style', PaintRoller, pasteStyle, !copiedStyle)}
+        {button('Dupliquer (Ctrl+D)', Copy, onDuplicate)}
+        {button('Supprimer (Suppr)', Trash2, onRemove, unlocked.length === 0)}
+      </header>
+      <div className="rg-canvas-tabs">
+        <SegmentField label="Réglages de l'objet" value={tab} options={TABS} onChange={setTab} />
+      </div>
+      <div className="rg-inspector-body vc-scroll">
+        {tab === 'shape' ? (
+          <>
+            <Section title="Disposition" open>
+              <div className="rg-canvas-align" role="group" aria-label={single ? 'Aligner sur la page' : 'Aligner les objets entre eux'}>
+                {ALIGN.map(({ to, label, Icon }) => button(label, Icon, () => place(alignElements(unlocked, to)), unlocked.length === 0))}
+                {button('Espacer également en largeur', AlignHorizontalSpaceAround, () => place(distributeElements(unlocked, 'x')), unlocked.length < 3)}
+                {button('Espacer également en hauteur', AlignVerticalSpaceAround, () => place(distributeElements(unlocked, 'y')), unlocked.length < 3)}
+                {button('Premier plan (Ctrl+Maj+])', ArrowUpToLine, () => order('front'))}
+                {button('Arrière-plan (Ctrl+Maj+[)', ArrowDownToLine, () => order('back'))}
+              </div>
+              {single ? (
+                <div className="rg-canvas-numbers">
+                  <NumberField label="X" value={first.x} min={-4000} max={6000} onChange={(x) => patch({ x }, 'x')} />
+                  <NumberField label="Y" value={first.y} min={-4000} max={6000} onChange={(y) => patch({ y }, 'y')} />
+                  <NumberField label="Largeur" value={first.width} min={8} max={6000} onChange={(width) => patch({ width }, 'width')} />
+                  <NumberField label="Hauteur" value={first.height} min={8} max={6000} onChange={(height) => patch({ height }, 'height')} />
+                  <NumberField label="Rotation" value={first.rotation} min={-360} max={360} onChange={(rotation) => patch({ rotation }, 'rotation')} />
+                </div>
+              ) : null}
+              <SliderField label="Opacité" value={first.opacity} min={0} max={1} step={0.05} unit="%" onChange={(opacity) => patch({ opacity }, 'opacity')} />
+            </Section>
+            <Section title="Forme" open>
+              <div className="rg-segment rg-segment-sm" role="group" aria-label="Forme de l'objet">
+                {CANVAS_SHAPES.map(({ shape, label, Icon }) => (
+                  <button key={shape} type="button" title={label} aria-label={label} aria-pressed={first.shape === shape} onClick={() => patch({ shape })}>
+                    <Icon className="rg-icon-sm" />
+                  </button>
+                ))}
+              </div>
+              {first.shape === 'rect' ? (
+                <SliderField label="Arrondi" value={first.radius} min={0} max={200} unit="px" onChange={(radius) => patch({ radius }, 'radius')} />
+              ) : null}
+            </Section>
+            <Section title="Remplissage" open>
+              <FillFields fill={first.fill} onChange={(fill, burst) => patch({ fill }, burst)} notify={notify} />
+              <SliderField label="Flou derrière" value={first.blur} min={0} max={40} unit="px" onChange={(blur) => patch({ blur }, 'blur')} />
+            </Section>
+            <Section title="Contour">
+              <SliderField label="Épaisseur" value={first.stroke.width} min={0} max={40} unit="px" onChange={(width) => patch({ stroke: { ...first.stroke, width } }, 'stroke')} />
+              <ColorField label="Couleur" value={first.stroke.color} onChange={(color) => patch({ stroke: { ...first.stroke, color } }, 'stroke')} />
+            </Section>
+            <Section title="Ombre">
+              <ShadowFields shadow={first.shadow} onChange={(shadow, burst) => patch({ shadow }, burst)} />
+            </Section>
+          </>
+        ) : tab === 'text' ? (
+          <TextFields key={ids.join()} selected={selected} onUpdate={onUpdate} />
+        ) : (
+          <Section title="Quand l'afficher" open>
+            <Combobox
+              fullWidth
+              ariaLabel="Moment où l'objet s'affiche"
+              value={first.when}
+              options={WHEN}
+              onChange={(when) => patch({ when: when as CanvasWhen })}
+            />
+            <SwitchField label="Masquer si la variable est vide" checked={first.hideWhenEmpty} onChange={(hideWhenEmpty) => patch({ hideWhenEmpty })} />
+            <p className="rg-hint">Utile pour un cadre de traduction : il disparaît avec son fond quand le texte n’existe pas.</p>
+            <SwitchField label="Visible" checked={first.visible} onChange={(visible) => patch({ visible })} />
+            <SwitchField label="Verrouillé" checked={first.locked} onChange={(locked) => patch({ locked })} />
+          </Section>
+        )}
+      </div>
+    </>
+  )
+}
+
+function TextFields({ selected, onUpdate }: Pick<CanvasInspectorProps, 'selected' | 'onUpdate'>) {
+  const areaRef = useRef<HTMLTextAreaElement>(null)
+  const ids = selected.map((element) => element.id)
+  const text = selected.find((element) => element.text)?.text
+  const set = (change: Partial<CanvasText>, burst?: string) =>
+    onUpdate(ids, (element) => (element.text ? { ...element, text: { ...element.text, ...change } } : element), burst && `texte:${burst}`)
+
+  if (!text) {
+    return (
+      <div className="rg-canvas-notext">
+        <p>Cette forme n’a pas de texte.</p>
+        <button type="button" className="rg-btn" onClick={() => onUpdate(ids, (element) => ({ ...element, text: createCanvasText({ size: 48 }) }))}>
+          Ajouter un texte
+        </button>
+      </div>
+    )
+  }
+
+  const unknown = unknownVariables(text.content)
+  const insertVariable = (name: string) => {
+    const area = areaRef.current
+    const from = area?.selectionStart ?? text.content.length
+    const to = area?.selectionEnd ?? from
+    const tag = `{{${name}}}`
+    set({ content: text.content.slice(0, from) + tag + text.content.slice(to) })
+    window.requestAnimationFrame(() => {
+      area?.focus()
+      area?.setSelectionRange(from + tag.length, from + tag.length)
+    })
+  }
+  const preset = FONT_PRESET_OPTIONS.find((item) => item.family && item.family === text.fontFamily)
+
+  return (
+    <>
+      <Section title="Contenu" open>
+        {selected.length === 1 ? (
+          <>
+            <textarea
+              ref={areaRef}
+              className="rg-canvas-content"
+              rows={3}
+              maxLength={4000}
+              value={text.content}
+              aria-label="Contenu du texte"
+              onChange={(event) => set({ content: event.target.value }, 'contenu')}
+            />
+            {unknown.length > 0 ? <p className="rg-error-text">Variable inconnue : {unknown.join(', ')}. Elle restera vide.</p> : null}
+            <Combobox
+              fullWidth
+              searchable
+              searchPlaceholder="Rechercher une variable…"
+              ariaLabel="Insérer une variable"
+              placeholder="Insérer une variable…"
+              value=""
+              options={CANVAS_VARIABLES.map((variable) => ({ value: variable.name, label: variable.label, description: `${variable.group} · ${variable.hint}` }))}
+              onChange={insertVariable}
+            />
+          </>
+        ) : (
+          <p className="rg-hint">Sélectionnez un seul objet pour modifier son contenu.</p>
+        )}
+      </Section>
+      <Section title="Caractères" open>
+        <FontField theme={{ ...DEFAULT_THEME, fontFamily: text.fontFamily, fontPreset: preset?.id ?? 'custom' }} onChange={({ fontFamily }) => set({ fontFamily })} />
+        <div className="rg-design-row">
+          <button type="button" className="rg-btn rg-btn-icon" aria-pressed={text.italic} aria-label="Italique" title="Italique" onClick={() => set({ italic: !text.italic })}>
+            <Italic className="rg-icon-sm" />
+          </button>
+          <button type="button" className="rg-btn rg-btn-icon" aria-pressed={text.underline} aria-label="Souligné" title="Souligné" onClick={() => set({ underline: !text.underline })}>
+            <Underline className="rg-icon-sm" />
+          </button>
+          <SegmentField
+            label="Casse"
+            value={text.casing}
+            options={[
+              { value: 'none', label: 'Normal' },
+              { value: 'upper', label: 'AA' },
+              { value: 'lower', label: 'aa' },
+              { value: 'title', label: 'Aa' },
+            ]}
+            onChange={(casing) => set({ casing })}
+          />
+        </div>
+        <ColorField label="Couleur" value={text.color} onChange={(color) => set({ color }, 'color')} />
+        <SliderField label="Taille" value={text.size} min={12} max={400} unit="px" onChange={(size) => set({ size }, 'size')} />
+        <SliderField label="Graisse" value={text.weight} min={300} max={800} step={100} onChange={(weight) => set({ weight }, 'weight')} />
+        <SliderField label="Interligne" value={text.lineHeight} min={0.8} max={2.2} step={0.05} onChange={(lineHeight) => set({ lineHeight }, 'lineHeight')} />
+        <SliderField label="Espacement" value={text.letterSpacing} min={-0.05} max={0.4} step={0.01} unit="em" onChange={(letterSpacing) => set({ letterSpacing }, 'letterSpacing')} />
+      </Section>
+      <Section title="Dans le cadre" open>
+        <div className="rg-design-row">
+          <IconSegment label="Alignement du texte" value={text.align} options={TEXT_ALIGN} onChange={(align) => set({ align })} />
+          <IconSegment label="Position du texte dans le cadre" value={text.valign} options={TEXT_VALIGN} onChange={(valign) => set({ valign })} />
+        </div>
+        <SegmentField
+          label="Ajustement du texte"
+          value={text.fit}
+          options={[
+            { value: 'none', label: 'Taille fixe' },
+            { value: 'shrink', label: 'Réduire' },
+            { value: 'fill', label: 'Remplir' },
+          ]}
+          onChange={(fit) => set({ fit })}
+        />
+        <p className="rg-hint">
+          {text.fit === 'none' ? 'Un texte trop long dépasse du cadre.' : text.fit === 'shrink' ? 'Un texte trop long rapetisse pour tenir.' : 'Le texte prend toute la place du cadre.'}
+        </p>
+        <SliderField label="Marge interne" value={text.padding} min={0} max={120} unit="px" onChange={(padding) => set({ padding }, 'padding')} />
+      </Section>
+      <Section title="Contour du texte">
+        <SliderField label="Épaisseur" value={text.outlineWidth} min={0} max={12} step={0.5} unit="px" onChange={(outlineWidth) => set({ outlineWidth }, 'outline')} />
+        <ColorField label="Couleur" value={text.outlineColor} onChange={(outlineColor) => set({ outlineColor }, 'outline')} />
+      </Section>
+      <Section title="Ombre du texte">
+        <ShadowFields shadow={text.shadow} onChange={(shadow, burst) => set({ shadow }, burst)} />
+      </Section>
+      <Section title="Fond derrière les lignes">
+        <SwitchField label="Surligner chaque ligne" checked={Boolean(text.lineFill)} onChange={(on) => set({ lineFill: on ? { color: '#000000', opacity: 0.7 } : null })} />
+        {text.lineFill ? (
+          <>
+            <ColorField label="Couleur" value={text.lineFill.color} onChange={(color) => set({ lineFill: { ...text.lineFill!, color } }, 'lineFill')} />
+            <SliderField label="Opacité" value={text.lineFill.opacity} min={0} max={1} step={0.05} unit="%" onChange={(opacity) => set({ lineFill: { ...text.lineFill!, opacity } }, 'lineFill')} />
+          </>
+        ) : null}
+      </Section>
+    </>
+  )
+}
+
+// --- Champs ---------------------------------------------------------------------------------
+
+interface IconSegmentProps<T extends string> {
+  label: string
+  value: T
+  options: Array<{ value: T; label: string; Icon: LucideIcon }>
+  onChange: (value: T) => void
+}
+
+function IconSegment<T extends string>({ label, value, options, onChange }: IconSegmentProps<T>) {
+  return (
+    <div className="rg-segment rg-segment-sm" role="group" aria-label={label}>
+      {options.map(({ value: option, label: name, Icon }) => (
+        <button key={option} type="button" title={name} aria-label={name} aria-pressed={option === value} onClick={() => onChange(option)}>
+          <Icon className="rg-icon-sm" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+interface NumberFieldProps {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}
+
+function NumberField({ label, value, min, max, onChange }: NumberFieldProps) {
+  /** Saisie en cours : « 1 » reste affiché en attendant « 1920 ». */
+  const [typed, setTyped] = useState<string | null>(null)
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={typed ?? Math.round(value)}
+        onChange={(event) => {
+          setTyped(event.target.value)
+          const next = event.target.valueAsNumber
+          if (next >= min && next <= max) onChange(next)
+        }}
+        onBlur={() => setTyped(null)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur()
+        }}
+      />
+    </label>
+  )
+}
+
+const FILL_TYPES = [
+  { value: 'none', label: 'Aucun' },
+  { value: 'solid', label: 'Couleur' },
+  { value: 'gradient', label: 'Dégradé' },
+  { value: 'image', label: 'Image' },
+] as const
+
+interface FillFieldsProps {
+  fill: CanvasFill
+  allowNone?: boolean
+  onChange: (fill: CanvasFill, burst?: string) => void
+  notify: Notify
+}
+
+function FillFields({ fill, allowNone = true, onChange, notify }: FillFieldsProps) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const opacity = fill.type === 'none' ? 1 : fill.opacity
+  const color = fill.type === 'solid' ? fill.color : fill.type === 'gradient' ? fill.from : '#3b6fb6'
+
+  const pickType = (type: CanvasFill['type']) => {
+    if (type === fill.type) return
+    if (type === 'image') fileRef.current?.click()
+    else if (type === 'none') onChange({ type })
+    else if (type === 'solid') onChange({ type, color, opacity })
+    else onChange({ type, from: color, to: '#0b1120', angle: 160, opacity })
+  }
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      onChange({ type: 'image', url: await uploadImage(file), fit: fill.type === 'image' ? fill.fit : 'cover', opacity })
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Envoi de l’image impossible.', 'error')
+    }
+  }
+
+  return (
+    <>
+      <SegmentField label="Type de remplissage" value={fill.type} options={FILL_TYPES.filter((item) => allowNone || item.value !== 'none')} onChange={pickType} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(event) => {
+          void pickImage(event.target.files?.[0])
+          event.target.value = ''
+        }}
+      />
+      {fill.type === 'solid' ? <ColorField label="Couleur" value={fill.color} onChange={(next) => onChange({ ...fill, color: next }, 'fill')} /> : null}
+      {fill.type === 'gradient' ? (
+        <>
+          <ColorField label="Départ" value={fill.from} onChange={(from) => onChange({ ...fill, from }, 'fill')} />
+          <ColorField label="Arrivée" value={fill.to} onChange={(to) => onChange({ ...fill, to }, 'fill')} />
+          <SliderField label="Direction" value={fill.angle} min={0} max={360} step={5} unit="°" onChange={(angle) => onChange({ ...fill, angle }, 'fill')} />
+        </>
+      ) : null}
+      {fill.type === 'image' ? (
+        <>
+          <img className="rg-design-image" src={verseCastAssetUrl(fill.url)} alt="Image actuelle" />
+          <button type="button" className="rg-btn" onClick={() => fileRef.current?.click()}>
+            <ImagePlus className="rg-icon-sm" aria-hidden="true" />
+            Remplacer l’image
+          </button>
+          <SegmentField
+            label="Ajustement de l'image"
+            value={fill.fit}
+            options={[
+              { value: 'cover', label: 'Remplir' },
+              { value: 'contain', label: 'Entière' },
+              { value: 'fill', label: 'Étirer' },
+            ]}
+            onChange={(fit) => onChange({ ...fill, fit })}
+          />
+        </>
+      ) : null}
+      {fill.type === 'none' ? null : (
+        <SliderField label="Opacité du fond" value={fill.opacity} min={0} max={1} step={0.05} unit="%" onChange={(next) => onChange({ ...fill, opacity: next }, 'fill')} />
+      )}
+    </>
+  )
+}
+
+function ShadowFields({ shadow, onChange }: { shadow: CanvasShadow | null; onChange: (shadow: CanvasShadow | null, burst?: string) => void }) {
+  const set = (change: Partial<CanvasShadow>) => shadow && onChange({ ...shadow, ...change }, 'ombre')
+  return (
+    <>
+      <SwitchField label="Afficher une ombre" checked={Boolean(shadow)} onChange={(on) => onChange(on ? DEFAULT_CANVAS_SHADOW : null)} />
+      {shadow ? (
+        <>
+          <ColorField label="Couleur" value={shadow.color} onChange={(color) => set({ color })} />
+          <SliderField label="Opacité" value={shadow.opacity} min={0} max={1} step={0.05} unit="%" onChange={(opacity) => set({ opacity })} />
+          <SliderField label="Flou" value={shadow.blur} min={0} max={100} unit="px" onChange={(blur) => set({ blur })} />
+          <SliderField label="Horizontal" value={shadow.x} min={-60} max={60} unit="px" onChange={(x) => set({ x })} />
+          <SliderField label="Vertical" value={shadow.y} min={-60} max={60} unit="px" onChange={(y) => set({ y })} />
+        </>
+      ) : null}
+    </>
+  )
+}

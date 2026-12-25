@@ -1,11 +1,12 @@
 import type { ContentKind, DisplayState, ThemeConfig, VersePayload } from '@verse-cast/shared'
 
-export type SampleLength = 'short' | 'long' | 'dual'
+export type SampleLength = 'short' | 'long' | 'dual' | 'empty'
 
 export const SAMPLE_LENGTHS: ReadonlyArray<{ value: SampleLength; label: string }> = [
   { value: 'short', label: 'Court' },
   { value: 'long', label: 'Long' },
   { value: 'dual', label: 'Deux langues' },
+  { value: 'empty', label: 'Vide' },
 ]
 
 const verse = (reference: string, text: string, translationCode = 'LSG'): VersePayload => ({
@@ -23,7 +24,8 @@ const slide = (index: number, text: string, reference = 'À toi la gloire'): Ver
     id: 'exemple',
     slide: index,
     label: '',
-    credits: { text: 'À toi la gloire — Edmond Budry · Domaine public', first: index === 0, last: index === 1 },
+    next: index === 0 ? 'Brillant de lumière, l’ange est descendu' : undefined,
+    credits: { text: 'À toi la gloire — Edmond Budry · Domaine public', first: index === 0, last: index === 1, author: 'Edmond Budry', ccli: '22025', section: `Couplet ${index + 1}`, total: 2 },
   },
 })
 
@@ -34,7 +36,7 @@ const VERSE_1 = 'À toi la gloire, ô Ressuscité !\nÀ toi la victoire pour l�
 const VERSE_2 = 'Brillant de lumière, l’ange est descendu,\nIl roule la pierre du tombeau vaincu.'
 
 /** Deux exemples par longueur : le second sert à jouer la transition. */
-const SAMPLES: Record<ContentKind, Record<SampleLength, [VersePayload[], VersePayload[]]>> = {
+const SAMPLES: Record<ContentKind, Record<Exclude<SampleLength, 'empty'>, [VersePayload[], VersePayload[]]>> = {
   verse: {
     short: [[verse('Jean 3:16', JOHN)], [verse('Philippiens 4:13', 'Je puis tout par celui qui me fortifie.')]],
     long: [[verse('Psaumes 23:1-5', PSALM)], [verse('Jean 3:16', JOHN)]],
@@ -60,6 +62,7 @@ const SAMPLES: Record<ContentKind, Record<SampleLength, [VersePayload[], VersePa
 }
 
 export function sampleState(theme: ThemeConfig, kind: ContentKind, length: SampleLength, alternate = false): DisplayState {
+  if (length === 'empty') return { mode: 'empty', layout: 'single', verses: [], theme }
   const verses = SAMPLES[kind][length][alternate ? 1 : 0]
   return { mode: 'verse', layout: verses.length > 1 ? 'dual' : 'single', verses, theme }
 }

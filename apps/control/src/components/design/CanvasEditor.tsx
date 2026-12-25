@@ -1,0 +1,666 @@
+import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react'
+import { Braces, Grid3x3, ImagePlus, Magnet, Minus, Plus, Ruler, Scan, Shapes, Type } from 'lucide-react'
+import {
+  boundsOf,
+  buildCanvasValues,
+  CANVAS_HEIGHT,
+  CANVAS_VARIABLES,
+  CANVAS_WIDTH,
+  canvasId,
+  createCanvasElement,
+  createCanvasText,
+  elementBounds,
+  isElementShown,
+  MAX_CANVAS_ELEMENTS,
+  reorderElements,
+  resizeElement,
+  SAFE_X,
+  SAFE_Y,
+  snapMove,
+  snapTargets,
+  type CanvasDesign,
+  type CanvasElement,
+  type CanvasGuide,
+  type CanvasHandle,
+  type CanvasShape,
+  type ContentKind,
+  type ThemeConfig,
+} from '@verse-cast/shared'
+import { useStableCallback } from '../../hooks/useStableCallback'
+import { uploadImage } from '../../lib/upload-image'
+import { PreviewStage } from '../PreviewStage'
+import { CanvasInspector } from './CanvasInspector'
+import { CanvasLayers } from './CanvasLayers'
+import { CANVAS_SHAPES } from './canvas-shapes'
+import { SAMPLE_LENGTHS, sampleState, type SampleLength } from './samples'
+import { SegmentField } from './fields'
+
+interface CanvasEditorProps {
+  kind: ContentKind
+  /** Style complet du contenu modifié ; son dessin est `design`. */
+  style: ThemeConfig
+  design: CanvasDesign
+  transparent: boolean
+  header: ReactNode
+  status: ReactNode
+  /** Réglages de la page propres au thème, sous le fond. */
+  pageSettings: ReactNode
+  alternate: boolean
+  onChange: (design: CanvasDesign, burst?: string) => void
+  onStyleChange: (patch: Partial<ThemeConfig>, burst?: string) => void
+  onPlayTransition: () => void
+  notify: (message: string, tone?: 'success' | 'error' | 'info') => void
+}
+
+type Gesture =
+  | { type: 'press' | 'move'; ids: string[]; start: CanvasDesign }
+  | { type: 'resize'; element: CanvasElement; handle: CanvasHandle; start: CanvasDesign }
+  | { type: 'rotate'; element: CanvasElement; start: CanvasDesign }
+  | { type: 'marquee'; keep: string[] }
+
+interface Point {
+  x: number
+  y: number
+}
+
+const HANDLES: CanvasHandle[] = [
+  { x: -1, y: -1 },
+  { x: 0, y: -1 },
+  { x: 1, y: -1 },
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+  { x: -1, y: 1 },
+  { x: -1, y: 0 },
+]
+const CURSORS = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize']
+const DRAG_THRESHOLD_PX = 3
+const SNAP_PX = 7
+const GAP_PX = 56
+const ZOOM_MIN = 0.1
+const ZOOM_MAX = 3
+
+/** Copie conservée d'un thème à l'autre. */
+let clipboard: CanvasElement[] = []
+
+const cursorFor = ({ x, y }: CanvasHandle, rotation: number) => {
+  const angle = (Math.atan2(x, -y) * 180) / Math.PI + rotation
+  return CURSORS[((Math.round(angle / 45) % 4) + 4) % 4]
+}
+
+const isField = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.closest('input, textarea, select, dialog, [role="listbox"], [role="combobox"]') !== null
+
+export function CanvasEditor({
+  kind,
+  style,
+  design,
+  transparent,
+  header,
+  status,
+  pageSettings,
+  alternate,
+  onChange,
+  onStyleChange,
+  onPlayTransition,
+  notify,
+}: CanvasEditorProps) {
+  const [selection, setSelection] = useState<string[]>([])
+  const [draft, setDraft] = useState<CanvasDesign | null>(null)
+  const [guides, setGuides] = useState<CanvasGuide[]>([])
+  const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [length, setLength] = useState<SampleLength>('short')
+  const [snapping, setSnapping] = useState(true)
+  const [grid, setGrid] = useState(false)
+  const [margins, setMargins] = useState(false)
+  /** `null` : la page s'ajuste à la place disponible. */
+  const [zoom, setZoom] = useState<number | null>(null)
+  const [room, setRoom] = useState({ width: 0, height: 0 })
+  const [menu, setMenu] = useState<'shapes' | 'variables' | null>(null)
+  const [pointer, setPointer] = useState<Point | null>(null)
+
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const gestureRef = useRef<{ gesture: Gesture; from: Point; moved: boolean } | null>(null)
+  const pressedRef = useRef<string | null>(null)
+
+  const shown = draft ?? design
+  const state = useMemo(() => {
+    const sample = sampleState({ ...style, canvas: shown }, kind, length, alternate)
+    const serverNow = Date.now()
+    return { ...sample, clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
+  }, [style, shown, kind, length, alternate])
+  const values = useMemo(() => buildCanvasValues(state, { heure: '10:30', date: 'dimanche', minuteur: '04:59', minuteur_nom: 'Louange' }), [state])
+  const selected = shown.elements.filter((element) => selection.includes(element.id))
+  const single = selected.length === 1 ? selected[0]! : null
+  const visibleIds = new Set(shown.elements.filter((element) => isElementShown(element, state, values)).map((element) => element.id))
+
+  const fitted = Math.max(ZOOM_MIN, Math.min((room.width - GAP_PX * 2) / CANVAS_WIDTH, (room.height - GAP_PX * 2) / CANVAS_HEIGHT))
+  const scale = zoom ?? fitted
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const observer = new ResizeObserver(() => setRoom({ width: viewport.clientWidth, height: viewport.clientHeight }))
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [])
+
+  const changeZoom = useStableCallback((factor: number) => setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale * factor))))
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    // React pose la molette en écoute passive : le zoom du navigateur ne pourrait pas être évité.
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      changeZoom(event.deltaY < 0 ? 1.1 : 1 / 1.1)
+    }
+    viewport.addEventListener('wheel', handleWheel, { passive: false })
+    return () => viewport.removeEventListener('wheel', handleWheel)
+  }, [changeZoom])
+
+  // --- Modifications -------------------------------------------------------------------------
+
+  const setElements = (elements: CanvasElement[], burst?: string) => onChange({ ...design, elements }, burst)
+  const updateElements = (ids: string[], change: (element: CanvasElement) => CanvasElement, burst?: string) =>
+    setElements(
+      design.elements.map((element) => (ids.includes(element.id) ? change(element) : element)),
+      burst && `${ids.join()}:${burst}`,
+    )
+
+  const insert = (elements: CanvasElement[]) => {
+    if (design.elements.length + elements.length > MAX_CANVAS_ELEMENTS) {
+      notify(`Un dessin contient au plus ${MAX_CANVAS_ELEMENTS} objets.`, 'error')
+      return
+    }
+    setElements([...design.elements, ...elements])
+    setSelection(elements.map((element) => element.id))
+    setMenu(null)
+  }
+
+  const copyOf = (elements: CanvasElement[], offset: number) =>
+    elements.map((element) => ({ ...structuredClone(element), id: canvasId(), x: element.x + offset, y: element.y + offset, locked: false }))
+
+  const remove = (ids: string[]) => {
+    const kept = design.elements.filter((element) => !ids.includes(element.id) || element.locked)
+    if (kept.length < design.elements.length) setElements(kept)
+    setSelection([])
+  }
+
+  const addText = (content: string, name = 'Texte') =>
+    insert([createCanvasElement({ name, x: 460, y: 440, width: 1000, height: 200, text: createCanvasText({ content }) })])
+
+  const addShape = (shape: CanvasShape, name: string) => {
+    const square = shape !== 'rect' && shape !== 'slant' && shape !== 'arrow'
+    const width = square ? 320 : 560
+    const height = square ? 320 : 240
+    insert([
+      createCanvasElement({ name, shape, width, height, x: (CANVAS_WIDTH - width) / 2, y: (CANVAS_HEIGHT - height) / 2, fill: { type: 'solid', color: '#3b6fb6', opacity: 1 } }),
+    ])
+  }
+
+  const addImage = async (file: File | undefined, at?: Point) => {
+    if (!file) return
+    try {
+      const [url, size] = await Promise.all([uploadImage(file), imageSize(file)])
+      const ratio = Math.min(1, 900 / size.width, 700 / size.height)
+      const width = Math.max(20, Math.round(size.width * ratio))
+      const height = Math.max(20, Math.round(size.height * ratio))
+      const center = at ?? { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 }
+      insert([
+        createCanvasElement({
+          name: file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Image',
+          x: Math.round(center.x - width / 2),
+          y: Math.round(center.y - height / 2),
+          width,
+          height,
+          fill: { type: 'image', url, fit: 'contain', opacity: 1 },
+        }),
+      ])
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Envoi de l’image impossible.', 'error')
+    }
+  }
+
+  // --- Pointeur ------------------------------------------------------------------------------
+
+  const toPage = (event: { clientX: number; clientY: number }): Point => {
+    const rect = pageRef.current!.getBoundingClientRect()
+    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale }
+  }
+
+  const begin = (event: PointerEvent, gesture: Gesture) => {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    surfaceRef.current?.setPointerCapture(event.pointerId)
+    gestureRef.current = { gesture, from: toPage(event), moved: false }
+    setMenu(null)
+  }
+
+  const pressElement = (event: PointerEvent, element: CanvasElement) => {
+    if (event.button !== 0) return
+    pressedRef.current = element.id
+    const already = selection.includes(element.id)
+    const ids = event.shiftKey ? (already ? selection.filter((id) => id !== element.id) : [...selection, element.id]) : already ? selection : [element.id]
+    setSelection(ids)
+    begin(event, { type: 'press', ids, start: design })
+  }
+
+  const handlePointerMove = (event: PointerEvent) => {
+    const at = toPage(event)
+    setPointer(at)
+    const current = gestureRef.current
+    if (!current) return
+    const delta = { x: at.x - current.from.x, y: at.y - current.from.y }
+    if (!current.moved && Math.hypot(delta.x, delta.y) * scale < DRAG_THRESHOLD_PX) return
+    current.moved = true
+    const { gesture } = current
+    const magnet = snapping && !event.altKey
+
+    if (gesture.type === 'marquee') {
+      setMarquee({ from: current.from, to: at })
+      const area = boundsOf([{ ...current.from, width: 0, height: 0 }, { ...at, width: 0, height: 0 }])!
+      const touched = design.elements.filter((element) => {
+        const box = elementBounds(element)
+        const crosses = box.x < area.x + area.width && box.x + box.width > area.x && box.y < area.y + area.height && box.y + box.height > area.y
+        return crosses && !element.locked && visibleIds.has(element.id)
+      })
+      setSelection([...new Set([...gesture.keep, ...touched.map((element) => element.id)])])
+      return
+    }
+
+    const { start } = gesture
+    const ids = gesture.type === 'resize' || gesture.type === 'rotate' ? [gesture.element.id] : gesture.ids
+    const targets = snapTargets(
+      start.elements.filter((element) => !ids.includes(element.id) && visibleIds.has(element.id)).map(elementBounds),
+    )
+    const reach = SNAP_PX / scale
+    const replace = (change: (element: CanvasElement) => CanvasElement) =>
+      setDraft({ ...start, elements: start.elements.map((element) => (ids.includes(element.id) && !element.locked ? change(element) : element)) })
+
+    if (gesture.type === 'resize') {
+      const { guides: found, ...box } = resizeElement(gesture.element, gesture.handle, delta, {
+        keepRatio: event.shiftKey,
+        fromCenter: event.ctrlKey || event.metaKey,
+        targets: magnet ? targets : undefined,
+        reach,
+      })
+      setGuides(found)
+      replace((element) => ({ ...element, x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }))
+    } else if (gesture.type === 'rotate') {
+      const { element } = gesture
+      const angle = (Math.atan2(at.x - element.x - element.width / 2, -(at.y - element.y - element.height / 2)) * 180) / Math.PI
+      const step = event.shiftKey ? 15 : 1
+      const near = Math.round(angle / 45) * 45
+      const rotation = magnet && !event.shiftKey && Math.abs(angle - near) < 3 ? near : Math.round(angle / step) * step
+      replace((item) => ({ ...item, rotation }))
+    } else {
+      gesture.type = 'move'
+      // Maj garde le déplacement droit.
+      if (event.shiftKey) delta[Math.abs(delta.x) > Math.abs(delta.y) ? 'y' : 'x'] = 0
+      const box = boundsOf(start.elements.filter((element) => ids.includes(element.id)).map(elementBounds))
+      if (!box) return
+      const snap = magnet ? snapMove({ ...box, x: box.x + delta.x, y: box.y + delta.y }, targets, reach) : { dx: 0, dy: 0, guides: [] }
+      setGuides(snap.guides)
+      replace((element) => ({ ...element, x: Math.round(element.x + delta.x + snap.dx), y: Math.round(element.y + delta.y + snap.dy) }))
+    }
+  }
+
+  const endGesture = (commit: boolean) => {
+    const current = gestureRef.current
+    gestureRef.current = null
+    if (commit && draft) onChange(draft)
+    if (commit && current?.gesture.type === 'marquee' && !current.moved) setSelection(current.gesture.keep)
+    setDraft(null)
+    setGuides([])
+    setMarquee(null)
+  }
+
+  const editText = (id: string) => {
+    const element = design.elements.find((item) => item.id === id)
+    if (!element || element.locked) return
+    if (!element.text) updateElements([id], (item) => ({ ...item, text: createCanvasText({ content: '', size: 48 }) }))
+    setSelection([id])
+    setEditing(id)
+  }
+
+  const dropImage = (event: DragEvent) => {
+    event.preventDefault()
+    const file = [...event.dataTransfer.files].find((item) => item.type.startsWith('image/'))
+    void addImage(file, toPage(event))
+  }
+
+  // --- Clavier -------------------------------------------------------------------------------
+
+  const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
+    if (event.defaultPrevented || isField(event.target)) return
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+    const ids = selected.map((element) => element.id)
+    const movable = selected.filter((element) => !element.locked).map((element) => element.id)
+    let run: (() => void) | undefined
+
+    if (event.ctrlKey || event.metaKey) {
+      run = {
+        a: () => setSelection(design.elements.filter((element) => !element.locked && visibleIds.has(element.id)).map((element) => element.id)),
+        c: () => {
+          clipboard = structuredClone(selected)
+        },
+        x: () => {
+          clipboard = structuredClone(selected)
+          remove(ids)
+        },
+        v: () => {
+          if (clipboard.length === 0) return
+          insert(copyOf(clipboard, 30))
+          clipboard = clipboard.map((element) => ({ ...element, x: element.x + 30, y: element.y + 30 }))
+        },
+        d: () => {
+          if (selected.length > 0) insert(copyOf(selected, 30))
+        },
+        ']': () => setElements(reorderElements(design.elements, ids, event.shiftKey ? 'front' : 'forward')),
+        '[': () => setElements(reorderElements(design.elements, ids, event.shiftKey ? 'back' : 'backward')),
+        '0': () => setZoom(null),
+        '=': () => changeZoom(1.2),
+        '+': () => changeZoom(1.2),
+        '-': () => changeZoom(1 / 1.2),
+      }[key]
+    } else if (!event.altKey) {
+      const step = event.shiftKey ? 10 : 1
+      const arrow = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[key]
+      if (arrow && movable.length > 0) {
+        run = () => updateElements(movable, (element) => ({ ...element, x: element.x + arrow[0]!, y: element.y + arrow[1]! }), 'fleches')
+      } else if ((key === 'Delete' || key === 'Backspace') && ids.length > 0) run = () => remove(ids)
+      else if (key === 'Enter' && single && event.target === document.body) run = () => editText(single.id)
+      else if (key === 'Escape') run = () => (gestureRef.current ? endGesture(false) : menu ? setMenu(null) : setSelection([]))
+    }
+    if (!run) return
+    event.preventDefault()
+    run()
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleKeyDown])
+
+  // --- Rendu ---------------------------------------------------------------------------------
+
+  const placed = (element: CanvasElement) => ({
+    left: element.x * scale,
+    top: element.y * scale,
+    width: element.width * scale,
+    height: element.height * scale,
+    transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
+  })
+  const toggle = (label: string, Icon: typeof Magnet, pressed: boolean, run: () => void) => (
+    <button type="button" className="rg-btn rg-btn-icon" title={label} aria-label={label} aria-pressed={pressed} onClick={run}>
+      <Icon className="rg-icon-sm" />
+    </button>
+  )
+  const edited = shown.elements.find((element) => element.id === editing && element.text)
+  const selectionBox = boundsOf(selected.map(elementBounds))
+
+  return (
+    <>
+      <CanvasLayers
+        elements={shown.elements}
+        selection={selection}
+        shownIds={visibleIds}
+        onSelect={setSelection}
+        onReorder={(elements) => setElements(elements)}
+        onPatch={(id, patch) => updateElements([id], (element) => ({ ...element, ...patch }))}
+      />
+
+      <section className="rg-panel rg-design-stage" aria-label="Canevas">
+        {header}
+        <div className="rg-canvas-bar" role="toolbar" aria-label="Ajouter au canevas">
+          <button type="button" className="rg-btn" onClick={() => addText('Texte')}>
+            <Type className="rg-icon-sm" aria-hidden="true" />
+            Texte
+          </button>
+          <div className="rg-canvas-menu">
+            <button type="button" className="rg-btn" aria-expanded={menu === 'shapes'} onClick={() => setMenu(menu === 'shapes' ? null : 'shapes')}>
+              <Shapes className="rg-icon-sm" aria-hidden="true" />
+              Forme
+            </button>
+            {menu === 'shapes' ? (
+              <div className="rg-canvas-pop rg-canvas-shapes">
+                {CANVAS_SHAPES.map(({ shape, label, Icon }) => (
+                  <button key={shape} type="button" title={label} aria-label={label} onClick={() => addShape(shape, label)}>
+                    <Icon className="rg-icon" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <button type="button" className="rg-btn" onClick={() => fileRef.current?.click()}>
+            <ImagePlus className="rg-icon-sm" aria-hidden="true" />
+            Image
+          </button>
+          <div className="rg-canvas-menu">
+            <button type="button" className="rg-btn" aria-expanded={menu === 'variables'} onClick={() => setMenu(menu === 'variables' ? null : 'variables')}>
+              <Braces className="rg-icon-sm" aria-hidden="true" />
+              Variable
+            </button>
+            {menu === 'variables' ? (
+              <ul className="rg-canvas-pop rg-canvas-variables vc-scroll">
+                {CANVAS_VARIABLES.map((variable) => (
+                  <li key={variable.name}>
+                    <button type="button" onClick={() => addText(`{{${variable.name}}}`, variable.label)}>
+                      <span>{variable.label}</span>
+                      <small>{variable.hint}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => {
+              void addImage(event.target.files?.[0])
+              event.target.value = ''
+            }}
+          />
+          <span className="rg-spacer" />
+          <SegmentField label="Contenu de l'exemple" value={length} options={SAMPLE_LENGTHS} onChange={setLength} />
+        </div>
+
+        <div ref={viewportRef} className="rg-canvas-viewport vc-scroll">
+          <div
+            ref={surfaceRef}
+            className="rg-canvas-surface"
+            style={{ width: CANVAS_WIDTH * scale + GAP_PX * 2, height: CANVAS_HEIGHT * scale + GAP_PX * 2 }}
+            onPointerDown={(event) => {
+              pressedRef.current = null
+              const keep = event.shiftKey ? selection : []
+              begin(event, { type: 'marquee', keep })
+            }}
+            onPointerMove={handlePointerMove}
+            onPointerUp={() => endGesture(true)}
+            onPointerCancel={() => endGesture(false)}
+            onPointerLeave={() => setPointer(null)}
+            onDoubleClick={() => pressedRef.current && editText(pressedRef.current)}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={dropImage}
+          >
+            <Rulers scale={scale} box={selectionBox} />
+            <div ref={pageRef} className="rg-canvas-page" style={{ left: GAP_PX, top: GAP_PX, width: CANVAS_WIDTH * scale, height: CANVAS_HEIGHT * scale }}>
+              <PreviewStage state={state} forceTransparent={transparent} />
+              {grid ? <div className="rg-canvas-grid" style={{ backgroundSize: `${60 * scale}px ${60 * scale}px` }} /> : null}
+              {margins ? <div className="rg-canvas-margins" style={{ inset: `${SAFE_Y * scale}px ${SAFE_X * scale}px` }} /> : null}
+
+              {shown.elements.map((element) => {
+                const isSelected = selection.includes(element.id)
+                if ((!visibleIds.has(element.id) || element.locked) && !isSelected) return null
+                return (
+                  <div
+                    key={element.id}
+                    className="rg-canvas-box"
+                    data-selected={isSelected || undefined}
+                    data-hidden={!visibleIds.has(element.id) || undefined}
+                    data-locked={element.locked || undefined}
+                    data-element={element.name}
+                    style={placed(element)}
+                    onPointerDown={element.locked ? undefined : (event) => pressElement(event, element)}
+                  />
+                )
+              })}
+
+              {single && !single.locked && !edited ? (
+                <div className="rg-canvas-handles" style={placed(single)}>
+                  {HANDLES.map((handle) => (
+                    <span
+                      key={`${handle.x}${handle.y}`}
+                      className="rg-canvas-handle"
+                      data-handle={`${handle.x},${handle.y}`}
+                      style={{ left: `${(handle.x + 1) * 50}%`, top: `${(handle.y + 1) * 50}%`, cursor: cursorFor(handle, single.rotation) }}
+                      onPointerDown={(event) => begin(event, { type: 'resize', element: single, handle, start: design })}
+                    />
+                  ))}
+                  <span
+                    className="rg-canvas-handle rg-canvas-rotate"
+                    title="Tourner. Maj : par 15°"
+                    onPointerDown={(event) => begin(event, { type: 'rotate', element: single, start: design })}
+                  />
+                </div>
+              ) : null}
+
+              {edited?.text ? (
+                <textarea
+                  key={edited.id}
+                  autoFocus
+                  className="rg-canvas-textarea"
+                  aria-label="Texte de l'objet"
+                  style={{ ...placed(edited), fontSize: Math.max(13, Math.min(edited.text.size, 90) * scale), textAlign: edited.text.align }}
+                  value={edited.text.content}
+                  maxLength={4000}
+                  onFocus={(event) => event.target.select()}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onDoubleClick={(event) => event.stopPropagation()}
+                  onChange={(event) => {
+                    const content = event.target.value
+                    updateElements([edited.id], (element) => (element.text ? { ...element, text: { ...element.text, content } } : element), 'contenu')
+                  }}
+                  onBlur={() => setEditing(null)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Escape') return
+                    event.preventDefault()
+                    event.currentTarget.blur()
+                  }}
+                />
+              ) : null}
+
+              {guides.map((guide) => (
+                <span key={`${guide.axis}${guide.at}`} className="rg-canvas-guide" data-axis={guide.axis} style={{ [guide.axis === 'x' ? 'left' : 'top']: guide.at * scale }} />
+              ))}
+              {marquee ? (
+                <span
+                  className="rg-canvas-marquee"
+                  style={{
+                    left: Math.min(marquee.from.x, marquee.to.x) * scale,
+                    top: Math.min(marquee.from.y, marquee.to.y) * scale,
+                    width: Math.abs(marquee.to.x - marquee.from.x) * scale,
+                    height: Math.abs(marquee.to.y - marquee.from.y) * scale,
+                  }}
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        <footer className="rg-design-foot">
+          {toggle('Magnétisme (Alt pour l’ignorer)', Magnet, snapping, () => setSnapping(!snapping))}
+          {toggle('Grille', Grid3x3, grid, () => setGrid(!grid))}
+          {toggle('Marges de sécurité', Ruler, margins, () => setMargins(!margins))}
+          <span className="rg-canvas-zoom">
+            <button type="button" className="rg-btn rg-btn-icon" aria-label="Réduire" title="Ctrl+−" onClick={() => changeZoom(1 / 1.2)}>
+              <Minus className="rg-icon-sm" />
+            </button>
+            <output className="rg-mono">{Math.round(scale * 100)} %</output>
+            <button type="button" className="rg-btn rg-btn-icon" aria-label="Agrandir" title="Ctrl++" onClick={() => changeZoom(1.2)}>
+              <Plus className="rg-icon-sm" />
+            </button>
+            {toggle('Ajuster à la fenêtre (Ctrl+0)', Scan, zoom === null, () => setZoom(null))}
+          </span>
+          <span className="rg-canvas-position rg-mono">
+            {selectionBox
+              ? `X ${Math.round(selectionBox.x)}  Y ${Math.round(selectionBox.y)}  L ${Math.round(selectionBox.width)}  H ${Math.round(selectionBox.height)}`
+              : pointer
+                ? `X ${Math.round(pointer.x)}  Y ${Math.round(pointer.y)}`
+                : ''}
+          </span>
+          {status}
+        </footer>
+      </section>
+
+      <CanvasInspector
+        design={shown}
+        selected={selected}
+        style={style}
+        kind={kind}
+        pageSettings={pageSettings}
+        onUpdate={updateElements}
+        onSetElements={setElements}
+        onDuplicate={() => insert(copyOf(selected, 30))}
+        onRemove={() => remove(selected.map((element) => element.id))}
+        onDesignChange={onChange}
+        onTemplate={(next) => {
+          setSelection([])
+          onChange(next)
+        }}
+        onStyleChange={onStyleChange}
+        onPlayTransition={onPlayTransition}
+        notify={notify}
+      />
+    </>
+  )
+}
+
+async function imageSize(file: File): Promise<{ width: number; height: number }> {
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    // Un SVG sans dimensions annonce zéro.
+    return { width: image.naturalWidth || 400, height: image.naturalHeight || 400 }
+  } catch {
+    throw new Error('Cette image est illisible.')
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/** Règles en pixels de l'image finale ; la zone claire montre la place de la sélection. */
+function Rulers({ scale, box }: { scale: number; box: { x: number; y: number; width: number; height: number } | null }) {
+  const step = scale < 0.3 ? 200 : 100
+  const ticks = (size: number) => Array.from({ length: Math.floor(size / step) + 1 }, (_, index) => index * step)
+  return (
+    <>
+      <div className="rg-canvas-ruler" data-axis="x" aria-hidden="true" style={{ left: GAP_PX, width: CANVAS_WIDTH * scale }}>
+        {box ? <i style={{ left: box.x * scale, width: box.width * scale }} /> : null}
+        {ticks(CANVAS_WIDTH).map((at) => (
+          <span key={at} style={{ left: at * scale }}>
+            {at}
+          </span>
+        ))}
+      </div>
+      <div className="rg-canvas-ruler" data-axis="y" aria-hidden="true" style={{ top: GAP_PX, height: CANVAS_HEIGHT * scale }}>
+        {box ? <i style={{ top: box.y * scale, height: box.height * scale }} /> : null}
+        {ticks(CANVAS_HEIGHT).map((at) => (
+          <span key={at} style={{ top: at * scale }}>
+            {at}
+          </span>
+        ))}
+      </div>
+    </>
+  )
+}

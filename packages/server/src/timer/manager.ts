@@ -84,6 +84,11 @@ export class TimerManager {
     return { mode: display, run: { ...this.run }, hideAtZero, serverNow: Date.now() }
   }
 
+  /** Minuteur en cours, sans condition d'affichage : le canevas décide de sa place. */
+  clock(): Pick<TimerState, 'serverNow'> & { run: TimerRun } | undefined {
+    return this.run ? { run: { ...this.run }, serverNow: Date.now() } : undefined
+  }
+
   private persist(): TimerState {
     const path = getTimerPath()
     mkdirSync(dirname(path), { recursive: true })

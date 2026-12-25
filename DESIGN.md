@@ -357,6 +357,12 @@ Trois colonnes : galerie des thèmes, scène, réglages. Le sélecteur **Versets
 - Les réglages restent invisibles sur la sortie jusqu'à « Enregistrer ». « Montrer en direct » (rouge, car il touche l'antenne) les diffuse au fur et à mesure. « Abandonner » revient au thème enregistré.
 - Un geste de curseur compte pour une seule annulation.
 
+**Canevas** (mode par défaut) : galerie et objets à gauche, page au centre, réglages à droite. Sans sélection, les réglages concernent la page ; avec une sélection, l'objet.
+
+- La page montre le vrai rendu de la sortie. Les poignées, repères et règles sont dessinés par-dessus, en couleur de signal ; le magenta est réservé aux repères d'alignement.
+- Un thème classique s'ouvre traduit en objets, mais reste classique tant que rien n'est modifié.
+- **Simple** garde les réglages guidés.
+
 ### 6.8 Palette de commandes (`Ctrl+K`)
 
 - Une entrée unique pour tout : références (« jn 3 16 »), livres, agendas, commandes (« écran noir », « sortie OBS live », « espace Préparation »).

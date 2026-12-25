@@ -36,14 +36,16 @@ import {
   usesVerseContentBoxLayout,
   usesVerseContainerFreeLayout,
   isVerseContainerEnabled,
+  type CanvasDesign,
   type ContentPane,
   type VersePaneContext,
   type VerseContentBoxKind,
 } from '@verse-cast/shared'
 import { useContentScenes, useSceneFade, useTextFit } from './overlay-scenes.js'
+import { CanvasLayer } from './CanvasLayer.js'
 import { TimerOverlay } from './TimerOverlay.js'
 import { useVerseCrossfade, type VerseSnapshot } from './useVerseCrossfade.js'
-import { useThemeWebFont } from './hooks/useThemeWebFont.js'
+import { useCanvasWebFonts, useThemeWebFont } from './hooks/useThemeWebFont.js'
 
 interface VerseOverlayProps {
   state: DisplayState
@@ -622,7 +624,45 @@ function SceneLayer({ fade, durationMs, children }: SceneLayerProps) {
   )
 }
 
-function OverlayScene({ state, kind, compact = false, forceTransparent = false }: VerseOverlayProps & { kind: ContentKind }) {
+interface OverlaySceneProps extends VerseOverlayProps {
+  kind: ContentKind
+}
+
+function OverlayScene(props: OverlaySceneProps) {
+  const verses = resolveContentTheme(props.state.theme ?? {}, 'verse')
+  // À vide, l'accueil ne doit pas dépendre du dernier contenu passé à l'antenne.
+  const theme = props.state.mode === 'empty' && verses.canvas ? verses : resolveContentTheme(props.state.theme ?? {}, props.kind)
+  return theme.canvas ? <CanvasScene {...props} theme={theme} design={theme.canvas} /> : <ClassicScene {...props} />
+}
+
+function CanvasScene({ state, theme, design, forceTransparent = false }: OverlaySceneProps & { theme: ThemeConfig; design: CanvasDesign }) {
+  useCanvasWebFonts(design)
+  const durationMs = state.transition === 'cut' ? 0 : theme.transitionMs
+  const { hidden, active, incoming, incomingOpacity } = useVerseCrossfade(state, durationMs)
+  const transparent = forceTransparent || Boolean(theme.outputTransparent)
+  const nothing = { mode: state.mode, verses: [], layout: 'single' as const }
+
+  return (
+    <div className="verse-overlay-root" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      {state.mode === 'black' ? (
+        transparent ? null : <div style={{ position: 'absolute', inset: 0, background: '#000' }} />
+      ) : (
+        <CanvasLayer
+          design={design}
+          active={hidden ? nothing : { mode: 'verse', verses: active.verses, layout: active.layout }}
+          incoming={!hidden && incoming ? { mode: 'verse', verses: incoming.verses, layout: incoming.layout } : null}
+          incomingOpacity={incomingOpacity}
+          transition={{ type: theme.transitionType ?? 'fade', durationMs }}
+          transparent={transparent}
+          clock={state.clock}
+        />
+      )}
+      {state.timer && state.mode !== 'black' ? <TimerOverlay timer={state.timer} theme={theme} /> : null}
+    </div>
+  )
+}
+
+function ClassicScene({ state, kind, compact = false, forceTransparent = false }: OverlaySceneProps) {
   const normalized = normalizeThemeConfig(resolveContentTheme(state.theme ?? {}, kind))
   const baseTheme: ThemeConfig = resolveThemeForRender(normalized)
   const theme = applyReferenceBoxFromContentPanes(baseTheme)

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_CANVAS_ELEMENTS } from '@verse-cast/shared'
 
 const contentPaneLayoutSchema = z.object({
   top: z.number().min(0).max(100),
@@ -84,7 +85,71 @@ const backgroundVariantSchema = z.object({
   customCss: z.string().optional(),
 })
 
+const hexColor = z.string().regex(/^#[\da-f]{6}$/i)
+const ratio = z.number().min(0).max(1)
+const canvasFill = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('none') }),
+  z.object({ type: z.literal('solid'), color: hexColor, opacity: ratio }),
+  z.object({ type: z.literal('gradient'), from: hexColor, to: hexColor, angle: z.number().min(-360).max(360), opacity: ratio }),
+  z.object({ type: z.literal('image'), url: z.string().max(500), fit: z.enum(['cover', 'contain', 'fill']), opacity: ratio }),
+])
+const canvasShadow = z
+  .object({ x: z.number(), y: z.number(), blur: z.number().min(0).max(200), color: hexColor, opacity: ratio })
+  .nullable()
+const position = z.number().min(-4000).max(6000)
+
+const canvasSchema = z.object({
+  background: canvasFill,
+  elements: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        name: z.string().max(80),
+        shape: z.enum(['rect', 'ellipse', 'triangle', 'diamond', 'hexagon', 'arrow', 'star', 'slant']),
+        x: position,
+        y: position,
+        width: z.number().min(1).max(6000),
+        height: z.number().min(1).max(6000),
+        rotation: z.number().min(-360).max(360),
+        opacity: ratio,
+        visible: z.boolean(),
+        locked: z.boolean(),
+        when: z.enum(['content', 'always', 'empty', 'single', 'dual', 'first', 'last']),
+        hideWhenEmpty: z.boolean(),
+        fill: canvasFill,
+        stroke: z.object({ color: hexColor, width: z.number().min(0).max(60) }),
+        radius: z.number().min(0).max(1000),
+        shadow: canvasShadow,
+        blur: z.number().min(0).max(60),
+        text: z
+          .object({
+            content: z.string().max(4000),
+            fontFamily: z.string().max(200),
+            size: z.number().min(6).max(800),
+            weight: z.number().min(100).max(900),
+            italic: z.boolean(),
+            underline: z.boolean(),
+            casing: z.enum(['none', 'upper', 'lower', 'title']),
+            color: hexColor,
+            align: z.enum(['left', 'center', 'right', 'justify']),
+            valign: z.enum(['top', 'middle', 'bottom']),
+            lineHeight: z.number().min(0.5).max(4),
+            letterSpacing: z.number().min(-0.2).max(1),
+            padding: z.number().min(0).max(400),
+            fit: z.enum(['none', 'shrink', 'fill']),
+            outlineWidth: z.number().min(0).max(20),
+            outlineColor: hexColor,
+            shadow: canvasShadow,
+            lineFill: z.object({ color: hexColor, opacity: ratio }).nullable(),
+          })
+          .nullable(),
+      }),
+    )
+    .max(MAX_CANVAS_ELEMENTS),
+})
+
 const themeStyleSchema = z.object({
+  canvas: canvasSchema.nullable().optional(),
   fontFamily: z.string(),
   fontSize: z.number(),
   fontWeight: z.number(),

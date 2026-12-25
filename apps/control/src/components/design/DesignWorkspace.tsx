@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { BookOpen, Frame, Music, Redo2, RotateCcw, Save, SaveAll, Trash2, Undo2 } from 'lucide-react'
+import { BookOpen, Frame, Link2, Music, Redo2, RotateCcw, Save, SaveAll, Trash2, Undo2, Unlink } from 'lucide-react'
 import {
+  canvasFromTheme,
   resolveContentTheme,
   suggestUniqueThemeName,
   withContentTheme,
@@ -14,6 +15,7 @@ import { useUndoable } from '../../hooks/useUndoable'
 import { deleteTheme, discardStageTheme, previewStageTheme, saveCustomTheme, setStageTheme, updateCustomTheme } from '../../lib/api'
 import { PreviewStage } from '../PreviewStage'
 import { Switch } from '../regie/Switch'
+import { CanvasEditor } from './CanvasEditor'
 import { SegmentField } from './fields'
 import { SAMPLE_LENGTHS, sampleState, type SampleLength } from './samples'
 import { StylePanel } from './StylePanel'
@@ -45,10 +47,14 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
   const [busy, setBusy] = useState(false)
   const [naming, setNaming] = useState(false)
   const [live, setLive] = useState(initialLive)
+  const [simple, setSimple] = useState(false)
   const dirty = hasDraft || theme !== initialTheme
 
   const style = useMemo(() => resolveContentTheme(theme, kind), [theme, kind])
   const preview = useMemo(() => sampleState(theme, kind, length, alternate), [theme, kind, length, alternate])
+  /** Un thème classique s'ouvre déjà traduit en objets ; il ne change qu'à la première modification. */
+  const design = useMemo(() => style.canvas ?? canvasFromTheme(style), [style])
+  const classic = !style.canvas
   const transparent = stage.output.transparent || Boolean(theme.outputTransparent)
 
   // --- Brouillon : gardé par le serveur, montré sur la sortie seulement en direct. ---
@@ -147,7 +153,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || naming) return
     const key = event.key.toLowerCase()
-    const typing = event.target instanceof HTMLInputElement && event.target.type !== 'range' && event.target.type !== 'color'
+    const typing = event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLInputElement && event.target.type !== 'range' && event.target.type !== 'color')
     const run = key === 's' ? save : typing ? null : key === 'z' ? (event.shiftKey ? draft.redo : draft.undo) : key === 'y' ? draft.redo : null
     if (!run) return
     event.preventDefault()
@@ -164,35 +170,120 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
     </button>
   )
 
+  const setStyle = (next: ThemeConfig, burst?: string) => draft.set(withContentTheme(theme, kind, next), burst && `${kind}:${burst}`)
+
+  const leaveCanvas = () => {
+    if (!classic) {
+      if (!window.confirm('Revenir aux réglages simples ? Le dessin du canevas sera retiré de ce thème (Ctrl+Z pour le rétablir).')) return
+      setStyle({ ...style, canvas: null })
+    }
+    setSimple(true)
+  }
+
+  const header = (
+    <header className="rg-panel-head">
+      <div className="rg-segment" role="group" aria-label="Contenu à mettre en forme">
+        <button type="button" aria-pressed={kind === 'verse'} onClick={() => onKindChange('verse')}>
+          <BookOpen className="rg-icon-sm" aria-hidden="true" />
+          Versets
+        </button>
+        <button type="button" aria-pressed={kind === 'song'} onClick={() => onKindChange('song')}>
+          <Music className="rg-icon-sm" aria-hidden="true" />
+          Chants
+        </button>
+      </div>
+      <div className="rg-segment rg-segment-sm" role="group" aria-label="Façon de modifier">
+        <button type="button" aria-pressed={!simple || !classic} onClick={() => setSimple(false)}>
+          Canevas
+        </button>
+        <button type="button" aria-pressed={simple && classic} title="Réglages guidés, sans objets libres" onClick={leaveCanvas}>
+          Simple
+        </button>
+      </div>
+      <span className="rg-spacer" />
+      {iconButton('Annuler (Ctrl+Z)', Undo2, !draft.canUndo, draft.undo)}
+      {iconButton('Rétablir (Ctrl+Y)', Redo2, !draft.canRedo, draft.redo)}
+      {iconButton('Abandonner les modifications', RotateCcw, !dirty, discard)}
+      {custom ? iconButton('Supprimer ce thème', Trash2, false, remove) : null}
+      <button type="button" className="rg-btn" disabled={busy} onClick={() => setNaming(true)}>
+        <SaveAll className="rg-icon-sm" aria-hidden="true" />
+        Enregistrer sous…
+      </button>
+      <button type="button" className="rg-btn" disabled={busy || !dirty} title="Ctrl+S" onClick={save}>
+        <Save className="rg-icon-sm" aria-hidden="true" />
+        Enregistrer
+      </button>
+    </header>
+  )
+
+  const status = (
+    <>
+      <p className="rg-hint">
+        {preset?.name ?? 'Thème'} sur {stage.name}
+        {!dirty ? ' · enregistré' : live ? ' · modifié, déjà visible sur la sortie' : ' · modifié, invisible sur la sortie avant l’enregistrement'}
+      </p>
+      <span className="rg-spacer" />
+      <span className="rg-design-live">
+        Montrer en direct
+        <Switch tone="program" checked={live} label={`Montrer les réglages en direct sur ${stage.name}`} onChange={setLive} />
+      </span>
+    </>
+  )
+
+  const dialog = naming ? (
+    <NameDialog
+      suggestion={suggestUniqueThemeName(preset?.builtin ? `${preset.name} (copie)` : (preset?.name ?? 'Nouveau thème'), presets)}
+      busy={busy}
+      onCancel={() => setNaming(false)}
+      onConfirm={(name) => {
+        setNaming(false)
+        void saveAs(name)
+      }}
+    />
+  ) : null
+
+  if (!simple || !classic) {
+    return (
+      <>
+        <CanvasEditor
+          key={kind}
+          kind={kind}
+          style={style}
+          design={design}
+          transparent={transparent}
+          alternate={alternate}
+          header={header}
+          status={status}
+          pageSettings={
+            <>
+              {kind === 'song' ? (
+                <div className="rg-design-link">
+                  {theme.song ? <Unlink className="rg-icon" aria-hidden="true" /> : <Link2 className="rg-icon" aria-hidden="true" />}
+                  <p>{theme.song ? 'Les chants ont leur propre dessin.' : 'Les chants reprennent le dessin des versets. La première modification les sépare.'}</p>
+                  {theme.song ? (
+                    <button type="button" className="rg-btn" onClick={() => draft.set({ ...theme, song: null })}>
+                      Suivre les versets
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {classic ? <p className="rg-canvas-note">Ce thème classique est montré en objets libres. Il ne change sur la sortie qu’après une modification enregistrée.</p> : null}
+            </>
+          }
+          onChange={(canvas, burst) => setStyle({ ...style, canvas }, burst)}
+          onStyleChange={(patch, burst) => setStyle({ ...style, ...patch }, burst)}
+          onPlayTransition={() => setAlternate((value) => !value)}
+          notify={notify}
+        />
+        {dialog}
+      </>
+    )
+  }
+
   return (
     <>
       <section className="rg-panel rg-design-stage" aria-label="Aperçu du thème">
-        <header className="rg-panel-head">
-          <div className="rg-segment" role="group" aria-label="Contenu à mettre en forme">
-            <button type="button" aria-pressed={kind === 'verse'} onClick={() => onKindChange('verse')}>
-              <BookOpen className="rg-icon-sm" aria-hidden="true" />
-              Versets
-            </button>
-            <button type="button" aria-pressed={kind === 'song'} onClick={() => onKindChange('song')}>
-              <Music className="rg-icon-sm" aria-hidden="true" />
-              Chants
-            </button>
-          </div>
-          <span className="rg-spacer" />
-          {iconButton('Annuler (Ctrl+Z)', Undo2, !draft.canUndo, draft.undo)}
-          {iconButton('Rétablir (Ctrl+Y)', Redo2, !draft.canRedo, draft.redo)}
-          {iconButton('Abandonner les modifications', RotateCcw, !dirty, discard)}
-          {custom ? iconButton('Supprimer ce thème', Trash2, false, remove) : null}
-          <button type="button" className="rg-btn" disabled={busy} onClick={() => setNaming(true)}>
-            <SaveAll className="rg-icon-sm" aria-hidden="true" />
-            Enregistrer sous…
-          </button>
-          <button type="button" className="rg-btn" disabled={busy || !dirty} title="Ctrl+S" onClick={save}>
-            <Save className="rg-icon-sm" aria-hidden="true" />
-            Enregistrer
-          </button>
-        </header>
-
+        {header}
         <div className="rg-design-canvas">
           <div className="rg-design-screen">
             <PreviewStage state={preview} forceTransparent={transparent} />
@@ -214,15 +305,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
             <Frame className="rg-icon-sm" aria-hidden="true" />
             Marges
           </button>
-          <p className="rg-hint">
-            {preset?.name ?? 'Thème'} sur {stage.name}
-            {!dirty ? ' · enregistré' : live ? ' · modifié, déjà visible sur la sortie' : ' · modifié, invisible sur la sortie avant l’enregistrement'}
-          </p>
-          <span className="rg-spacer" />
-          <span className="rg-design-live">
-            Montrer en direct
-            <Switch tone="program" checked={live} label={`Montrer les réglages en direct sur ${stage.name}`} onChange={setLive} />
-          </span>
+          {status}
         </footer>
       </section>
 
@@ -231,24 +314,14 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
         kind={kind}
         style={style}
         songSeparate={Boolean(theme.song)}
-        onChange={(next, burst) => draft.set(withContentTheme(theme, kind, next), burst && `${kind}:${burst}`)}
+        onChange={setStyle}
         onSeparate={() => draft.set(withContentTheme(theme, 'song', style))}
         onFollowVerses={() => draft.set({ ...theme, song: null })}
         onPlayTransition={() => setAlternate((value) => !value)}
         notify={notify}
       />
 
-      {naming ? (
-        <NameDialog
-          suggestion={suggestUniqueThemeName(preset?.builtin ? `${preset.name} (copie)` : (preset?.name ?? 'Nouveau thème'), presets)}
-          busy={busy}
-          onCancel={() => setNaming(false)}
-          onConfirm={(name) => {
-            setNaming(false)
-            void saveAs(name)
-          }}
-        />
-      ) : null}
+      {dialog}
     </>
   )
 }

@@ -1,0 +1,545 @@
+import { getActiveBackgroundVariant } from './theme-background-variants.js'
+import { getTextShadowParams } from './theme-shadow.js'
+import { DEFAULT_THEME } from './themes.js'
+import { normalizeVerseText } from './verse-text.js'
+import type { DisplayState, ThemeConfig, VersePayload } from './types.js'
+
+export const CANVAS_WIDTH = 1920
+export const CANVAS_HEIGHT = 1080
+export const MAX_CANVAS_ELEMENTS = 80
+
+export type CanvasShape = 'rect' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon' | 'arrow' | 'star' | 'slant'
+
+export type CanvasFill =
+  | { type: 'none' }
+  | { type: 'solid'; color: string; opacity: number }
+  | { type: 'gradient'; from: string; to: string; angle: number; opacity: number }
+  | { type: 'image'; url: string; fit: 'cover' | 'contain' | 'fill'; opacity: number }
+
+export interface CanvasShadow {
+  x: number
+  y: number
+  blur: number
+  color: string
+  opacity: number
+}
+
+export interface CanvasText {
+  /** Texte libre, avec des variables : « {{reference}} ({{traduction}}) ». */
+  content: string
+  fontFamily: string
+  size: number
+  weight: number
+  italic: boolean
+  underline: boolean
+  casing: 'none' | 'upper' | 'lower' | 'title'
+  color: string
+  align: 'left' | 'center' | 'right' | 'justify'
+  valign: 'top' | 'middle' | 'bottom'
+  lineHeight: number
+  letterSpacing: number
+  padding: number
+  /** `shrink` réduit un texte trop long ; `fill` remplit aussi le cadre avec un texte court. */
+  fit: 'none' | 'shrink' | 'fill'
+  outlineWidth: number
+  outlineColor: string
+  shadow: CanvasShadow | null
+  /** Fond posé derrière chaque ligne, et non derrière tout le cadre. */
+  lineFill: { color: string; opacity: number } | null
+}
+
+/** Moment où l'objet se montre. */
+export type CanvasWhen = 'content' | 'always' | 'empty' | 'single' | 'dual' | 'first' | 'last'
+
+export interface CanvasElement {
+  id: string
+  name: string
+  shape: CanvasShape
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation: number
+  opacity: number
+  visible: boolean
+  locked: boolean
+  when: CanvasWhen
+  /** Masque l'objet entier quand toutes ses variables sont vides (deuxième langue absente, par exemple). */
+  hideWhenEmpty: boolean
+  fill: CanvasFill
+  stroke: { color: string; width: number }
+  radius: number
+  shadow: CanvasShadow | null
+  /** Flou de ce qui se trouve derrière. */
+  blur: number
+  text: CanvasText | null
+}
+
+/** Dessin libre d'une diapositive. L'ordre de la liste est celui des calques, du fond vers l'avant. */
+export interface CanvasDesign {
+  background: CanvasFill
+  elements: CanvasElement[]
+}
+
+// --- Variables --------------------------------------------------------------------------------
+
+export type CanvasVariable = (typeof CANVAS_VARIABLES)[number]['name']
+
+export const CANVAS_VARIABLES = [
+  { name: 'texte', label: 'Texte principal', group: 'Contenu', hint: 'Verset ou paroles' },
+  { name: 'texte2', label: 'Deuxième langue', group: 'Contenu', hint: 'Autre traduction du verset ou du chant' },
+  { name: 'reference', label: 'Référence ou titre', group: 'Contenu', hint: 'Jean 3:16, ou le titre du chant' },
+  { name: 'suivant', label: 'Texte suivant', group: 'Contenu', hint: 'Prochaine diapositive du chant' },
+  { name: 'livre', label: 'Livre', group: 'Bible', hint: 'Jean' },
+  { name: 'chapitre', label: 'Chapitre', group: 'Bible', hint: '3' },
+  { name: 'verset', label: 'Verset', group: 'Bible', hint: '16, ou 16-18' },
+  { name: 'traduction', label: 'Traduction', group: 'Bible', hint: 'LSG' },
+  { name: 'traduction2', label: 'Deuxième traduction', group: 'Bible', hint: 'KJV' },
+  { name: 'titre', label: 'Titre du chant', group: 'Chant', hint: 'Vide pour un verset' },
+  { name: 'section', label: 'Partie du chant', group: 'Chant', hint: 'Refrain' },
+  { name: 'auteur', label: 'Auteur', group: 'Chant', hint: 'Auteur des paroles' },
+  { name: 'credits', label: 'Crédits complets', group: 'Chant', hint: 'Titre, auteur, droits et CCLI' },
+  { name: 'ccli', label: 'Numéro CCLI', group: 'Chant', hint: '22025' },
+  { name: 'diapo', label: 'Diapositive', group: 'Chant', hint: '2' },
+  { name: 'diapos', label: 'Nombre de diapositives', group: 'Chant', hint: '6' },
+  { name: 'heure', label: 'Heure', group: 'Direct', hint: '10:30' },
+  { name: 'date', label: 'Date', group: 'Direct', hint: 'dimanche 27 décembre' },
+  { name: 'minuteur', label: 'Minuteur du culte', group: 'Direct', hint: '04:59' },
+  { name: 'minuteur_nom', label: 'Étape du minuteur', group: 'Direct', hint: 'Louange' },
+] as const
+
+export type CanvasValues = Record<CanvasVariable, string>
+
+const VARIABLE = /\{\{\s*([a-z0-9_]+)\s*\}\}/gi
+const LIVE_VARIABLES = new Set<string>(['heure', 'date', 'minuteur', 'minuteur_nom'])
+
+export function variablesIn(content: string): string[] {
+  return [...content.matchAll(VARIABLE)].map((match) => match[1]!.toLowerCase())
+}
+
+export function unknownVariables(content: string): string[] {
+  return variablesIn(content).filter((name) => !CANVAS_VARIABLES.some((variable) => variable.name === name))
+}
+
+const usesVariable = (design: CanvasDesign | null | undefined, test: (name: string) => boolean) =>
+  Boolean(design?.elements.some((element) => element.text && variablesIn(element.text.content).some(test)))
+
+/** Le dessin affiche une donnée qui change toute seule : il doit se redessiner chaque seconde. */
+export const canvasIsTicking = (design: CanvasDesign | null | undefined) => usesVariable(design, (name) => LIVE_VARIABLES.has(name))
+export const themeShowsTimer = (theme: ThemeConfig) =>
+  [theme.canvas, theme.song?.canvas].some((design) => usesVariable(design, (name) => name.startsWith('minuteur')))
+
+const REFERENCE = /^(.*?)\s+(\d+)(?::([\d\s,–-]+))?$/
+
+export function buildCanvasValues(
+  { verses }: Pick<DisplayState, 'verses'>,
+  live: { heure?: string; date?: string; minuteur?: string; minuteur_nom?: string } = {},
+): CanvasValues {
+  const [first, second] = verses
+  const song = first?.song
+  const parts = first && !song ? REFERENCE.exec(first.reference) : null
+  const text = (verse: VersePayload | undefined) => (verse ? (verse.song ? verse.text : normalizeVerseText(verse.text)) : '')
+  const codes = [...new Set(verses.map((verse) => verse.translationCode).filter(Boolean))]
+  // Une plage courte arrive verset par verset : elle se lit d'un seul tenant dans un cadre.
+  const bilingual = Boolean(second) && (Boolean(song) || codes.length > 1)
+  return {
+    texte: bilingual || !second ? text(first) : verses.map(text).join(' '),
+    texte2: bilingual ? text(second) : '',
+    reference: first?.reference ?? '',
+    suivant: song?.next ?? '',
+    livre: parts?.[1] ?? '',
+    chapitre: parts?.[2] ?? '',
+    verset: parts?.[3]?.trim() ?? '',
+    traduction: codes[0] ?? '',
+    traduction2: codes[1] ?? '',
+    titre: song ? first!.reference : '',
+    section: song?.credits?.section ?? '',
+    auteur: song?.credits?.author ?? '',
+    credits: song?.credits?.text ?? '',
+    ccli: song?.credits?.ccli ?? '',
+    diapo: song ? String(song.slide + 1) : '',
+    diapos: song?.credits?.total ? String(song.credits.total) : '',
+    heure: live.heure ?? '',
+    date: live.date ?? '',
+    minuteur: live.minuteur ?? '',
+    minuteur_nom: live.minuteur_nom ?? '',
+  }
+}
+
+const TITLE_WORD = /\p{L}[\p{L}\p{M}\p{N}'’]*/gu
+
+/** Remplace les variables. Une variable inconnue disparaît : le public ne voit jamais d'accolades. */
+export function renderCanvasText(text: CanvasText, values: CanvasValues): string {
+  const result = text.content.replace(VARIABLE, (_match, name: string) => values[name.toLowerCase() as CanvasVariable] ?? '')
+  if (text.casing === 'upper') return result.toLocaleUpperCase('fr')
+  if (text.casing === 'lower') return result.toLocaleLowerCase('fr')
+  if (text.casing === 'title') {
+    return result.replace(TITLE_WORD, (word) => word.charAt(0).toLocaleUpperCase('fr') + word.slice(1))
+  }
+  return result
+}
+
+export function isElementShown(element: CanvasElement, state: Pick<DisplayState, 'mode' | 'verses' | 'layout'>, values: CanvasValues): boolean {
+  if (!element.visible || state.mode === 'black') return false
+  const hasContent = state.mode === 'verse' && state.verses.length > 0
+  const credits = state.verses[0]?.song?.credits
+  const inMoment = {
+    always: true,
+    empty: !hasContent,
+    content: hasContent,
+    single: hasContent && !values.texte2,
+    dual: hasContent && Boolean(values.texte2),
+    // Un verset est à la fois la première et la dernière diapositive.
+    first: hasContent && (credits?.first ?? true),
+    last: hasContent && (credits?.last ?? true),
+  }[element.when]
+  if (!inMoment) return false
+  if (!element.hideWhenEmpty || !element.text) return true
+  const names = variablesIn(element.text.content)
+  return names.length === 0 || names.some((name) => values[name as CanvasVariable])
+}
+
+// --- Création ---------------------------------------------------------------------------------
+
+export const canvasId = () => `obj-${Math.random().toString(36).slice(2, 10)}`
+
+const NO_FILL: CanvasFill = { type: 'none' }
+export const DEFAULT_CANVAS_SHADOW: CanvasShadow = { x: 0, y: 4, blur: 24, color: '#000000', opacity: 0.6 }
+
+export function createCanvasText(patch: Partial<CanvasText> = {}): CanvasText {
+  return {
+    content: 'Texte',
+    fontFamily: "'DM Sans', system-ui, sans-serif",
+    size: 64,
+    weight: 600,
+    italic: false,
+    underline: false,
+    casing: 'none',
+    color: '#ffffff',
+    align: 'center',
+    valign: 'middle',
+    lineHeight: 1.3,
+    letterSpacing: 0,
+    padding: 0,
+    fit: 'shrink',
+    outlineWidth: 0,
+    outlineColor: '#000000',
+    shadow: null,
+    lineFill: null,
+    ...patch,
+  }
+}
+
+export function createCanvasElement(patch: Partial<CanvasElement> = {}): CanvasElement {
+  return {
+    id: canvasId(),
+    name: 'Objet',
+    shape: 'rect',
+    x: 660,
+    y: 390,
+    width: 600,
+    height: 300,
+    rotation: 0,
+    opacity: 1,
+    visible: true,
+    locked: false,
+    when: 'content',
+    hideWhenEmpty: true,
+    fill: NO_FILL,
+    stroke: { color: '#ffffff', width: 0 },
+    radius: 0,
+    shadow: null,
+    blur: 0,
+    text: null,
+    ...patch,
+  }
+}
+
+const label = (name: string, content: string, box: [x: number, y: number, width: number, height: number], text: Partial<CanvasText> = {}, patch: Partial<CanvasElement> = {}) =>
+  createCanvasElement({
+    name,
+    x: box[0],
+    y: box[1],
+    width: box[2],
+    height: box[3],
+    text: createCanvasText({ content, ...text }),
+    ...patch,
+  })
+
+const solid = (color: string, opacity = 1): CanvasFill => ({ type: 'solid', color, opacity })
+const gradient = (from: string, to: string, angle: number, opacity = 1): CanvasFill => ({ type: 'gradient', from, to, angle, opacity })
+
+export interface CanvasTemplate {
+  id: string
+  name: string
+  create: () => CanvasDesign
+}
+
+/** Points de départ. Chacun sert aux versets comme aux chants, dans une ou deux langues. */
+export const CANVAS_TEMPLATES: CanvasTemplate[] = [
+  { id: 'vide', name: 'Page vide', create: () => ({ background: solid('#0f0f14'), elements: [] }) },
+  {
+    id: 'classique',
+    name: 'Classique',
+    create: () => ({
+      background: gradient('#101828', '#1d2b45', 160),
+      elements: [
+        label('Référence', '{{reference}}', [160, 130, 1600, 90], { size: 46, color: '#f2c879' }),
+        label('Texte', '{{texte}}', [160, 250, 1600, 640], { size: 84, shadow: DEFAULT_CANVAS_SHADOW }, { when: 'single' }),
+        label('Texte, langue 1', '{{texte}}', [160, 250, 1600, 330], { size: 68, shadow: DEFAULT_CANVAS_SHADOW }, { when: 'dual' }),
+        label('Texte, langue 2', '{{texte2}}', [160, 610, 1600, 300], { size: 56, weight: 400, color: '#c5d3ea' }, { when: 'dual' }),
+        label('Traduction', '{{traduction}}  {{traduction2}}', [1460, 970, 380, 50], { size: 26, align: 'right', color: '#8fa3c4' }),
+      ],
+    }),
+  },
+  {
+    id: 'bandeau',
+    name: 'Bandeau vidéo',
+    create: () => ({
+      background: solid('#000000'),
+      elements: [
+        createCanvasElement({ name: 'Bandeau', x: 90, y: 770, width: 1740, height: 240, radius: 18, fill: solid('#0b1220', 0.86) }),
+        createCanvasElement({ name: 'Accent', x: 90, y: 770, width: 14, height: 240, radius: 7, fill: solid('#f2a93b') }),
+        label('Référence', '{{reference}}', [140, 785, 1400, 50], { size: 32, align: 'left', color: '#f2a93b' }),
+        label('Texte', '{{texte}}', [140, 838, 1650, 155], { size: 50, align: 'left' }, { when: 'single' }),
+        label('Texte, langue 1', '{{texte}}', [140, 838, 810, 155], { size: 38, align: 'left' }, { when: 'dual' }),
+        label('Texte, langue 2', '{{texte2}}', [980, 838, 810, 155], { size: 38, align: 'left', weight: 400, color: '#c9d4e6' }, { when: 'dual' }),
+      ],
+    }),
+  },
+  {
+    id: 'colonnes',
+    name: 'Deux colonnes',
+    create: () => ({
+      background: solid('#14110f'),
+      elements: [
+        createCanvasElement({ name: 'Colonne droite', x: 960, y: 0, width: 960, height: 1080, fill: solid('#f1e9dc'), when: 'dual' }),
+        label('Référence', '{{reference}}', [110, 90, 740, 80], { size: 42, align: 'left', color: '#e0a458' }),
+        label('Texte', '{{texte}}', [110, 200, 1700, 760], { size: 88, align: 'left' }, { when: 'single' }),
+        label('Texte, langue 1', '{{texte}}', [110, 200, 740, 760], { size: 64, align: 'left' }, { when: 'dual' }),
+        label('Texte, langue 2', '{{texte2}}', [1070, 200, 740, 760], { size: 64, align: 'left', color: '#14110f' }, { when: 'dual' }),
+      ],
+    }),
+  },
+  {
+    id: 'citation',
+    name: 'Grand verset',
+    create: () => ({
+      background: gradient('#2a1036', '#0c1230', 200),
+      elements: [
+        label('Chapitre et verset', '{{chapitre}}:{{verset}}', [1090, 40, 700, 250], { size: 230, weight: 800, align: 'right', color: '#5b3a78' }),
+        label('Livre', '{{livre}}', [130, 110, 900, 110], { size: 72, align: 'left', casing: 'upper', letterSpacing: 0.12, color: '#f0b6ff' }),
+        label('Titre du chant', '{{titre}}', [130, 110, 1600, 110], { size: 60, align: 'left', color: '#f0b6ff' }),
+        createCanvasElement({ name: 'Filet', x: 130, y: 250, width: 220, height: 8, radius: 4, fill: solid('#f0b6ff') }),
+        label('Texte', '{{texte}}', [130, 320, 1660, 600], { size: 92, weight: 700, align: 'left', valign: 'top' }, { when: 'single' }),
+        label('Texte, langue 1', '{{texte}}', [130, 320, 1660, 320], { size: 70, weight: 700, align: 'left', valign: 'top' }, { when: 'dual' }),
+        label('Texte, langue 2', '{{texte2}}', [130, 670, 1660, 300], { size: 52, weight: 400, align: 'left', valign: 'top', color: '#d7c6ee' }, { when: 'dual' }),
+      ],
+    }),
+  },
+  {
+    id: 'surligne',
+    name: 'Lignes surlignées',
+    create: () => ({
+      background: gradient('#0d3b3e', '#0a1f2c', 180),
+      elements: [
+        label('Texte', '{{texte}}', [140, 180, 1640, 680], { size: 92, weight: 700, color: '#0a1f2c', lineHeight: 1.45, lineFill: { color: '#ffffff', opacity: 1 } }, { when: 'single' }),
+        label('Texte, langue 1', '{{texte}}', [140, 140, 1640, 400], { size: 72, weight: 700, color: '#0a1f2c', lineHeight: 1.45, lineFill: { color: '#ffffff', opacity: 1 } }, { when: 'dual' }),
+        label('Texte, langue 2', '{{texte2}}', [140, 560, 1640, 320], { size: 56, lineHeight: 1.45, lineFill: { color: '#12808a', opacity: 1 } }, { when: 'dual' }),
+        label('Référence', '{{reference}}', [140, 920, 1640, 70], { size: 38, color: '#9fe3df' }),
+      ],
+    }),
+  },
+  {
+    id: 'accueil',
+    name: 'Écran d’accueil',
+    create: () => ({
+      background: gradient('#1b2a49', '#0b1120', 160),
+      elements: [
+        label('Bienvenue', 'Bienvenue', [160, 240, 1600, 220], { size: 170, weight: 800 }, { when: 'empty' }),
+        label('Date', '{{date}}', [160, 470, 1600, 80], { size: 48, weight: 400, color: '#b8c7e6' }, { when: 'empty' }),
+        label('Minuteur', '{{minuteur}}', [660, 620, 600, 180], { size: 140, weight: 800, color: '#ffd27a' }, { when: 'empty' }),
+        label('Heure', '{{heure}}', [1580, 50, 280, 70], { size: 44, align: 'right', color: '#b8c7e6' }, { when: 'always' }),
+        label('Référence', '{{reference}}', [160, 130, 1300, 80], { size: 44, align: 'left', color: '#ffd27a' }),
+        label('Texte', '{{texte}}', [160, 240, 1600, 660], { size: 84 }, { when: 'single' }),
+        label('Texte, langue 1', '{{texte}}', [160, 240, 1600, 340], { size: 66 }, { when: 'dual' }),
+        label('Texte, langue 2', '{{texte2}}', [160, 610, 1600, 300], { size: 54, weight: 400, color: '#b8c7e6' }, { when: 'dual' }),
+      ],
+    }),
+  },
+]
+
+// --- Passage d'un thème classique au canevas ----------------------------------------------------
+
+const GRADIENT = /^linear-gradient\(\s*(-?[\d.]+)deg\s*,\s*(#[\da-f]{3,8})(?:\s+[\d.]+%)?\s*,\s*(#[\da-f]{3,8})(?:\s+[\d.]+%)?\s*\)$/i
+
+/** Reprend couleurs, police, position, cadres, textes et logo d'un thème classique en objets libres. */
+export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
+  const style = { ...DEFAULT_THEME, ...theme }
+  const backdrop = getActiveBackgroundVariant(style)
+  const parsed = GRADIENT.exec(backdrop.backgroundGradient ?? '')
+  const elements: CanvasElement[] = []
+  const background: CanvasFill = parsed
+    ? gradient(parsed[2]!, parsed[3]!, Number(parsed[1]))
+    : solid(backdrop.backgroundColor.slice(0, 7) || '#000000')
+
+  if (backdrop.backgroundImage) {
+    const fit = backdrop.backgroundImageFit
+    elements.push(
+      createCanvasElement({
+        name: 'Image de fond',
+        x: 0,
+        y: 0,
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
+        when: 'always',
+        locked: true,
+        fill: { type: 'image', url: backdrop.backgroundImage, fit: fit === 'contain' || fit === 'fill' ? fit : 'cover', opacity: backdrop.backgroundImageOpacity ?? 1 },
+      }),
+    )
+  }
+
+  const placement = style.versePlacement ?? 'center'
+  const sideMargin = style.safePaddingX ?? 80
+  const edge = style.safePaddingY ?? 96
+  const room = CANVAS_WIDTH - sideMargin * 2
+  const width = Math.round((room * (style.contentMaxWidth ?? 88)) / 100)
+  const x = placement.endsWith('left') ? sideMargin : placement.endsWith('right') ? CANVAS_WIDTH - sideMargin - width : Math.round((CANVAS_WIDTH - width) / 2)
+  const low = placement.startsWith('bottom') || placement.startsWith('lower')
+  const high = placement.startsWith('top') || placement.startsWith('upper')
+  const top = low ? 620 : edge
+  const height = low || high ? CANVAS_HEIGHT - 620 - edge : CANVAS_HEIGHT - edge * 2
+
+  if (placement === 'lower-bar' || (placement === 'lower-third' && backdrop.lowerThirdBar)) {
+    elements.push(
+      createCanvasElement({
+        name: 'Bandeau',
+        x: 0,
+        y: 580,
+        width: CANVAS_WIDTH,
+        height: 500,
+        fill: solid(backdrop.lowerThirdBarColor ?? '#000000', backdrop.lowerThirdBarOpacity ?? 0.55),
+      }),
+    )
+  }
+  const frame = style.verseContainer
+  if (frame?.enabled) {
+    elements.push(
+      createCanvasElement({
+        name: 'Cadre',
+        x: x - 20,
+        y: top - 20,
+        width: width + 40,
+        height: height + 40,
+        radius: frame.borderRadius ?? 8,
+        blur: frame.backdropBlur ?? 0,
+        fill: solid((frame.backgroundColor ?? '#000000').slice(0, 7), frame.backgroundOpacity ?? 0.65),
+      }),
+    )
+  }
+
+  const params = getTextShadowParams(style)
+  const shadow: CanvasShadow | null =
+    params.opacity > 0 ? { x: params.offsetX, y: params.offsetY, blur: params.blur, color: params.color, opacity: params.opacity } : null
+  const base: Partial<CanvasText> = {
+    fontFamily: style.fontFamily,
+    weight: style.fontWeight,
+    italic: Boolean(style.italic),
+    casing: style.uppercase ? 'upper' : 'none',
+    color: style.textColor,
+    align: style.textAlign ?? 'center',
+    lineHeight: style.lineHeight,
+    letterSpacing: style.letterSpacing ?? 0,
+    fit: style.autoFit === false ? 'none' : 'shrink',
+    outlineWidth: style.outlineWidth ?? 0,
+    outlineColor: style.outlineColor ?? '#000000',
+    shadow,
+  }
+
+  const showReference = style.showReference !== false
+  const referenceSize = Math.round(style.fontSize * 0.75 * (style.referenceScale ?? 1))
+  const referenceHeight = showReference ? Math.round(referenceSize * 1.7) : 0
+  const bodyTop = top + referenceHeight
+  const bodyHeight = height - referenceHeight
+  if (showReference) {
+    const badge = style.referenceBox
+    elements.push(
+      label('Référence', '{{reference}}', [x, top, width, referenceHeight], {
+        ...base,
+        casing: 'none',
+        color: style.referenceColor,
+        size: referenceSize,
+        weight: Math.min(800, style.fontWeight + 100),
+        lineFill: badge?.enabled
+          ? { color: (badge.backgroundColor ?? '#000000').slice(0, 7), opacity: badge.backgroundOpacity ?? 0.92 }
+          : null,
+      }),
+    )
+  }
+  const half = Math.round(bodyHeight / 2)
+  const dualSize = Math.round(style.fontSize * 0.72)
+  elements.push(
+    label('Texte', '{{texte}}', [x, bodyTop, width, bodyHeight], { ...base, size: style.fontSize }, { when: 'single' }),
+    label('Texte, langue 1', '{{texte}}', [x, bodyTop, width, half - 12], { ...base, size: dualSize }, { when: 'dual' }),
+    label(
+      'Texte, langue 2',
+      '{{texte2}}',
+      [x, bodyTop + half + 12, width, half - 12],
+      { ...base, size: Math.round(dualSize * (style.secondaryScale ?? 1)), color: style.secondaryColor ?? style.textColor },
+      { when: 'dual' },
+    ),
+  )
+
+  if (style.showTranslationBadge !== false) {
+    elements.push(
+      label('Traduction', '{{traduction}}  {{traduction2}}', [1480, 1000, 400, 48], { ...base, align: 'right', casing: 'upper', size: 20, weight: 700, letterSpacing: 0.14 }),
+    )
+  }
+  const credits = style.songCredits
+  if (credits && credits.show !== 'off') {
+    const license = credits.license?.trim()
+    elements.push(
+      label(
+        'Crédits',
+        `{{credits}}${license ? ` · Licence CCLI n° ${license}` : ''}`,
+        [80, 1010, 1760, 46],
+        { ...base, casing: 'none', align: credits.align, size: credits.size, weight: 500 },
+        { opacity: 0.75, when: credits.show === 'first' || credits.show === 'last' ? credits.show : 'content' },
+      ),
+    )
+  }
+  for (const pane of style.contentPanes ?? []) {
+    const box: [number, number, number, number] = [
+      Math.round((pane.layout.left / 100) * CANVAS_WIDTH),
+      Math.round((pane.layout.top / 100) * CANVAS_HEIGHT),
+      Math.round((pane.layout.width / 100) * CANVAS_WIDTH),
+      Math.round((pane.layout.height / 100) * CANVAS_HEIGHT),
+    ]
+    if (pane.type === 'static-text') {
+      elements.push(label(pane.name, pane.staticText ?? '', box, { ...base, size: pane.style?.fontSize ?? style.fontSize }, { visible: pane.visible }))
+    } else if (pane.type === 'watermark' && style.watermarkUrl) {
+      elements.push(
+        createCanvasElement({
+          name: 'Logo',
+          x: box[0],
+          y: box[1],
+          width: box[2],
+          height: box[3],
+          visible: pane.visible,
+          fill: { type: 'image', url: style.watermarkUrl, fit: 'contain', opacity: style.watermarkOpacity ?? 1 },
+        }),
+      )
+    }
+  }
+  return { background, elements }
+}
+
+/** Formes dessinées par un polygone, en pourcentage du cadre. */
+export const CANVAS_POLYGONS: Partial<Record<CanvasShape, Array<[number, number]>>> = {
+  triangle: [[50, 0], [100, 100], [0, 100]],
+  diamond: [[50, 0], [100, 50], [50, 100], [0, 50]],
+  hexagon: [[25, 0], [75, 0], [100, 50], [75, 100], [25, 100], [0, 50]],
+  arrow: [[0, 28], [62, 28], [62, 0], [100, 50], [62, 100], [62, 72], [0, 72]],
+  star: [[50, 0], [61, 35], [98, 35], [68, 57], [79, 91], [50, 70], [21, 91], [32, 57], [2, 35], [39, 35]],
+  slant: [[12, 0], [100, 0], [88, 100], [0, 100]],
+}

@@ -51,6 +51,7 @@ export const DEFAULT_THEME: ThemeConfig = {
   secondaryScale: 1,
   showReference: true,
   autoFit: true,
+  canvas: null,
   song: null,
 }
 

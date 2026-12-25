@@ -1,5 +1,5 @@
 import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig } from '@verse-cast/shared'
-import { createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses } from '@verse-cast/shared'
+import { createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, themeShowsTimer } from '@verse-cast/shared'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
 import { resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
@@ -48,7 +48,8 @@ export class StageManager {
     const state = this.composeContent(stageId, program)
     const live = Boolean(getStageById(stageId)?.enabled) && getLiveStageIds().includes(stageId)
     const timer = live && state.mode !== 'black' ? this.timer.overlayFor(stageId, state.mode === 'verse') : undefined
-    return timer ? { ...state, timer } : state
+    const clock = live && state.mode !== 'black' && themeShowsTimer(state.theme) ? this.timer.clock() : undefined
+    return { ...state, ...(timer ? { timer } : {}), ...(clock ? { clock } : {}) }
   }
 
   private composeContent(stageId: string, program: ProgramState): StageDisplayState {

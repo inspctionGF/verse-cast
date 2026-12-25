@@ -308,13 +308,13 @@ export function previewStageTheme(
   themeId: string,
   live: boolean,
 ): Promise<{ ok: boolean }> {
-  const normalized = normalizeThemeConfig(theme)
+  const body = JSON.stringify({ theme: normalizeThemeConfig(theme), themeId, live })
   return requestJson(`/api/stages/${stageId}/theme/preview`, {
     method: 'POST',
-    // Le dernier réglage part même si l'on quitte la page.
-    keepalive: true,
+    // Le dernier réglage part même si l'on quitte la page ; le navigateur limite ce mode à 64 Ko.
+    keepalive: body.length < 50_000,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ theme: normalized, themeId, live }),
+    body,
   })
 }
 

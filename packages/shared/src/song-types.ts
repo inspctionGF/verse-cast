@@ -56,6 +56,11 @@ export interface SongCredits {
   text: string
   first: boolean
   last: boolean
+  author?: string
+  ccli?: string
+  /** Partie du chant : « Refrain ». */
+  section?: string
+  total?: number
 }
 
 export interface SongProgram {
