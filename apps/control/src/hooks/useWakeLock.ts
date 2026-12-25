@@ -1,122 +1,75 @@
 import { useEffect } from 'react'
 
-const KEEP_AWAKE_SOURCES = [
-  { src: '/keep-awake.webm', type: 'video/webm' },
-  { src: '/keep-awake.mp4', type: 'video/mp4' },
-] as const
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+/** Safari ne garde l'écran allumé que pour une vidéo avec piste son, ni muette ni en boucle (la piste est silencieuse). */
+function createSilentVideo(): HTMLVideoElement {
+  const video = document.createElement('video')
+  video.playsInline = true
+  video.src = '/keep-awake.mp4'
+  video.addEventListener('timeupdate', () => {
+    if (video.currentTime > 0.5) video.currentTime = 0
+  })
+  return video
+}
+
+/** Chrome ignore une vidéo muette hors de la page, sauf si elle lit un flux : ici, un canevas de 2 pixels. */
+function createStreamVideo(): HTMLVideoElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 2
+  canvas.getContext('2d')?.fillRect(0, 0, 2, 2)
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  video.srcObject = canvas.captureStream()
+  return video
+}
 
 /**
- * Maintient l'écran allumé pendant une session active : Wake Lock si le contexte le permet
- * (HTTPS ou localhost), sinon une vidéo muette en boucle, faute de contexte sécurisé sur le réseau local.
+ * Maintient l'écran allumé pendant une session active. Wake Lock n'existe qu'en HTTPS ou sur localhost :
+ * sur le réseau local en HTTP, une vidéo invisible prend le relais.
  */
 export function useWakeLock(active: boolean): void {
   useEffect(() => {
     if (!active) return
 
     let disposed = false
-    let sentinel: WakeLockSentinel | null = null
-    let nativeFailed = false
     let pending = false
+    let sentinel: WakeLockSentinel | null = null
     let video: HTMLVideoElement | null = null
 
-    function releaseVideo(): void {
-      if (!video) return
-      video.pause()
-      video.replaceChildren()
-      video.load()
-      video = null
-    }
-
-    function createVideo(): HTMLVideoElement {
-      const element = document.createElement('video')
-      element.muted = true
-      element.playsInline = true
-      element.loop = true
-      element.preload = 'auto'
-      element.setAttribute('muted', '')
-      element.setAttribute('playsinline', '')
-      element.setAttribute('aria-hidden', 'true')
-      for (const source of KEEP_AWAKE_SOURCES) {
-        const node = document.createElement('source')
-        node.src = source.src
-        node.type = source.type
-        element.appendChild(node)
-      }
-      element.addEventListener('loadedmetadata', () => {
-        if (element.duration > 1) {
-          element.addEventListener('timeupdate', () => {
-            if (element.currentTime > 0.5) element.currentTime = 0
-          })
-        }
-      })
-      return element
-    }
-
-    async function keepAwakeWithVideo(): Promise<void> {
-      if (disposed) return
-      video ??= createVideo()
-      if (!video.paused) return
-      try {
-        await video.play()
-      } catch {
-        /* Lecture refusée avant un geste : nouvelle tentative au prochain toucher. */
-      }
-    }
-
     async function acquire(): Promise<void> {
-      if (disposed || pending || sentinel || document.visibilityState !== 'visible') return
-      if (video && !video.paused) return
+      if (disposed || pending || document.visibilityState !== 'visible') return
+      if ((sentinel && !sentinel.released) || (video && !video.paused)) return
       pending = true
       try {
-        if (!nativeFailed && 'wakeLock' in navigator) {
-          try {
-            const lock = await navigator.wakeLock.request('screen')
-            if (disposed) {
-              void lock.release()
-              return
-            }
-            sentinel = lock
-            releaseVideo()
-            lock.addEventListener('release', () => {
-              if (sentinel === lock) sentinel = null
-              if (disposed || document.visibilityState !== 'visible') return
-              nativeFailed = false
-              void acquire()
-            })
-            return
-          } catch {
-            nativeFailed = true
-          }
+        if ('wakeLock' in navigator) {
+          sentinel = await navigator.wakeLock.request('screen')
+          if (disposed) void sentinel.release()
+          return
         }
-        await keepAwakeWithVideo()
+        video ??= isIOS() ? createSilentVideo() : createStreamVideo()
+        await video.play()
+        if (disposed) video.pause()
+      } catch {
+        /* Refusé avant un geste ou en économie d'énergie : nouvelle tentative au prochain toucher. */
       } finally {
         pending = false
       }
     }
 
-    const retry = () => {
-      if (!disposed && !sentinel) void acquire()
-    }
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void acquire()
-    }
-
+    const retry = () => void acquire()
     void acquire()
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    window.addEventListener('pointerdown', retry, { passive: true })
-    window.addEventListener('keydown', retry)
-    window.addEventListener('touchstart', retry, { passive: true })
+    document.addEventListener('visibilitychange', retry)
+    window.addEventListener('click', retry, true)
 
     return () => {
       disposed = true
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-      window.removeEventListener('pointerdown', retry)
-      window.removeEventListener('keydown', retry)
-      window.removeEventListener('touchstart', retry)
-      const current = sentinel
-      sentinel = null
-      releaseVideo()
-      void current?.release()
+      document.removeEventListener('visibilitychange', retry)
+      window.removeEventListener('click', retry, true)
+      void sentinel?.release()
+      video?.pause()
+      if (video?.srcObject instanceof MediaStream) video.srcObject.getTracks().forEach((track) => track.stop())
     }
   }, [active])
 }
