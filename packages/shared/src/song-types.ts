@@ -1,3 +1,5 @@
+import type { LineTiming } from './song-timing.js'
+
 /** Désigne une diapositive d'un chant de la bibliothèque. */
 export interface SongCue {
   id: string
@@ -15,6 +17,8 @@ export interface SongInput {
   arrangement: string[]
   /** Découpe les blocs trop longs ; 0 = jamais. */
   linesPerSlide: number
+  /** Minutage venu d'un fichier LRC, pour le défilement automatique. */
+  timings?: LineTiming[]
 }
 
 export interface Song extends SongInput {

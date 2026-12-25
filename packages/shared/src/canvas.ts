@@ -1,6 +1,6 @@
 import { getActiveBackgroundVariant } from './theme-background-variants.js'
 import { getTextShadowParams } from './theme-shadow.js'
-import { normalizeVerseText } from './verse-text.js'
+import { displayVerseText } from './verse-text.js'
 import type { DisplayState, ThemeConfig, VersePayload } from './types.js'
 
 export const CANVAS_WIDTH = 1920
@@ -137,8 +137,8 @@ export function buildCanvasValues(
 ): CanvasValues {
   const [first, second] = verses
   const song = first?.song
-  const parts = first && !song ? REFERENCE.exec(first.reference) : null
-  const text = (verse: VersePayload | undefined) => (verse ? (verse.song ? verse.text : normalizeVerseText(verse.text)) : '')
+  const parts = first && !song && !first.card ? REFERENCE.exec(first.reference) : null
+  const text = (verse: VersePayload | undefined) => (verse ? displayVerseText(verse) : '')
   const codes = [...new Set(verses.map((verse) => verse.translationCode).filter(Boolean))]
   // Une plage courte arrive verset par verset : elle se lit d'un seul tenant dans un cadre.
   const bilingual = Boolean(second) && (Boolean(song) || codes.length > 1)

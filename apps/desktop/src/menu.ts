@@ -25,6 +25,7 @@ export interface ApplicationMenuOptions {
   reloadPastorMonitor: () => void
   reloadControl: () => void
   reloadOutput: () => void
+  openServiceFile: () => void
   openPreferences: () => void
   openAbout: () => void
   checkForUpdates: () => void
@@ -108,6 +109,7 @@ function openObsGuide(resourcesRoot: string): void {
 
 function buildActionHandlers(options: ApplicationMenuOptions): Record<string, () => void> {
   return {
+    'file.open-service': () => options.openServiceFile(),
     'file.preferences': () => options.openPreferences(),
     'file.quit': () => options.requestQuit(),
     'file.close-window': () => focusedWindow()?.close(),
@@ -162,13 +164,18 @@ function buildActionHandlers(options: ApplicationMenuOptions): Record<string, ()
 function buildMenuSections(options: ApplicationMenuOptions): MenuSectionDef[] {
   const isMac = process.platform === 'darwin'
 
+  const openService: MenuItemDef = { id: 'file.open-service', label: 'Ouvrir un service…', accelerator: 'CmdOrCtrl+O' }
   const fileItems: MenuSectionDef['items'] = isMac
     ? [
+        openService,
+        'separator',
         { id: 'file.preferences', label: 'Préférences…', accelerator: 'CmdOrCtrl+,' },
         'separator',
         { id: 'file.close-window', label: 'Fermer la fenêtre' },
       ]
     : [
+        openService,
+        'separator',
         { id: 'file.preferences', label: 'Préférences…', accelerator: 'CmdOrCtrl+,' },
         'separator',
         { id: 'file.quit', label: 'Quitter', accelerator: 'Alt+F4' },

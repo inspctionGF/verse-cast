@@ -24,7 +24,10 @@ import {
 import { broadcastStageRegistry, broadcastLiveStages } from './stage/broadcast.js'
 import { getStageRegistry } from './settings/stages.js'
 import { assetsDirectoryReady } from './assets.js'
+import { registerControlRoutes } from './routes/control.js'
+import { listProposals } from './songs/proposals.js'
 import { registerMediaRoutes } from './routes/media.js'
+import { registerServiceRoutes } from './routes/services.js'
 import { registerTimerRoutes } from './routes/timer.js'
 import { TimerManager } from './timer/manager.js'
 
@@ -84,7 +87,10 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   await app.register(fastifyWebsocket)
   await registerApiRoutes(app, programManager, stageManager, sessionManager, wsHub, port)
   registerMediaRoutes(app)
-  registerTimerRoutes(app, timerManager, { programManager, stageManager, sessionManager, wsHub })
+  registerServiceRoutes(app)
+  const context = { programManager, stageManager, sessionManager, wsHub }
+  registerTimerRoutes(app, timerManager, context)
+  const controller = registerControlRoutes(app, context, timerManager)
 
   if (existsSync(ASSETS_DIR)) {
     await app.register(fastifyStatic, {
@@ -116,14 +122,13 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
     socket.send(
       JSON.stringify({
         type: 'session:sync',
-        payload: {
-          queue: sessionManager.getQueue(),
-          history: sessionManager.getHistory(),
-        },
+        payload: sessionManager.getState(),
       }),
     )
 
     socket.send(JSON.stringify({ type: 'timer:sync', payload: timerManager.getState() }))
+    socket.send(JSON.stringify({ type: 'autoplay:sync', payload: controller.autoplay.getState() }))
+    socket.send(JSON.stringify({ type: 'proposals:sync', payload: listProposals() }))
 
     socket.on('message', (raw) => {
       const message = parseWsMessage(String(raw))
@@ -151,10 +156,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
         socket.send(
           JSON.stringify({
             type: 'session:sync',
-            payload: {
-              queue: sessionManager.getQueue(),
-              history: sessionManager.getHistory(),
-            },
+            payload: sessionManager.getState(),
           }),
         )
       }

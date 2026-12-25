@@ -21,6 +21,7 @@ export const songBody = z.object({
   lyrics: z.string().max(100_000),
   arrangement: z.array(z.string().min(1)).max(100).default([]),
   linesPerSlide: z.number().int().min(0).max(MAX_LINES_PER_SLIDE).default(DEFAULT_LINES_PER_SLIDE),
+  timings: z.array(z.object({ at: z.number().min(0), text: z.string().max(500) })).max(2000).optional(),
 })
 
 const importBody = z.object({

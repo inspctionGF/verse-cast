@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { LayoutGrid, Eraser, Eye, Frame, MonitorUp, Radio, Settings2, TriangleAlert, WifiOff } from 'lucide-react'
+import { LayoutGrid, ShieldCheck, Eraser, Eye, Frame, MonitorUp, Radio, Settings2, TriangleAlert, WifiOff, X } from 'lucide-react'
 import type {
   BookTreeItem,
   DisplayState,
@@ -16,14 +16,24 @@ import type {
 } from '@verse-cast/shared'
 import {
   activeOverlay,
+  findSectionSlide,
+  SONG_SECTIONS,
+  type SongSectionId,
   getBookByOrder,
+  cardLabel,
+  cardVerses,
   isVerseInQueue,
+  planService,
+  SERVICE_TEMPLATES,
+  serviceToTimerSteps,
+  suggestUniqueAgendaName,
+  type AgendaVerseItem,
+  type ServiceAgendaSummary,
   normalizeThemeConfig,
   resolveStageContentOverride,
   resolveSongContent,
   selectSongVerses,
 } from '@verse-cast/shared'
-import { AgendaPanel } from '../components/AgendaPanel'
 import { BroadcastLinksPanel } from '../components/BroadcastLinksPanel'
 import { Combobox } from '../components/Combobox'
 import { DesktopTitleBar } from '../components/DesktopTitleBar'
@@ -41,6 +51,8 @@ import { ServiceClock } from '../components/regie/ServiceClock'
 import { ServiceTimer } from '../components/regie/ServiceTimer'
 import { ShortcutsDialog } from '../components/regie/ShortcutsDialog'
 import { SlideGrid, type Slide } from '../components/regie/SlideGrid'
+import { AutoplayControl, type AutoplaySettings } from '../components/regie/AutoplayControl'
+import { ReadinessDialog } from '../components/regie/ReadinessDialog'
 import { TargetBar, targetableStages, toggleTarget } from '../components/regie/TargetBar'
 import { TakeBlock } from '../components/regie/TakeBlock'
 import { TransportBar } from '../components/regie/TransportBar'
@@ -67,10 +79,21 @@ import { usePendingVerse } from '../hooks/usePendingVerse'
 import { useSessionState } from '../hooks/useSessionState'
 import { useSongs } from '../hooks/useSongs'
 import { useStableCallback } from '../hooks/useStableCallback'
+import { useDialogs } from '../components/dialogs/DialogsProvider'
+import { useServiceEditor } from '../hooks/useServiceEditor'
+import { ServiceEditor } from '../components/service/ServiceEditor'
+import { ServiceItemPanel } from '../components/service/ServiceItemPanel'
+import { ServiceList, type ServiceSource } from '../components/service/ServiceList'
 import { useStageActions } from '../hooks/useStages'
 import { useIntegratedTitleBar, useVerseCastDesktop } from '../hooks/useVerseCastDesktop'
 import {
   addAllToQueue,
+  fetchAgenda,
+  fetchMedia,
+  reportToService,
+  updateTimer,
+  saveAgenda,
+  updateAgenda,
   addToQueue,
   clearHistory,
   clearQueue,
@@ -88,6 +111,10 @@ import {
   resetDisplay,
   searchVerses,
   searchVersesAll,
+  removeProposal,
+  runCommand,
+  startAutoplay,
+  stopAutoplay,
   toggleBlackMode,
 } from '../lib/api'
 import {
@@ -113,6 +140,8 @@ interface Selection {
   /** Sorties prévues pour cet élément ; sinon celles choisies par l'opérateur. */
   stageIds?: string[]
   origin: 'chapter' | 'results' | 'song' | 'rundown' | 'history'
+  /** Élément du service en préparation que montre l'aperçu. */
+  serviceItemId?: string
 }
 
 interface Passage {
@@ -152,6 +181,12 @@ const fromQueue = (item: QueuedVerse): Selection => ({
   origin: 'rundown',
 })
 
+const fromService = (item: AgendaVerseItem): Selection => ({
+  ...fromQueue({ ...item, id: '', addedAt: 0 }),
+  queueId: null,
+  serviceItemId: item.id,
+})
+
 const isTypingTarget = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLElement &&
   (target.isContentEditable || target.matches('input:not([type="checkbox"]), textarea, select'))
@@ -170,18 +205,20 @@ export function ControlPage() {
 
 function ControlDeck() {
   const navigate = useNavigate()
+  const { confirm, pickImage } = useDialogs()
   const { workspace, mode: layoutMode } = useStudioLayout()
   const { showView, toggleNavigator, toggleSide } = useStudioLayoutActions()
   const { theme: appTheme, toggleTheme } = useAppTheme()
   const integratedTitleBar = useIntegratedTitleBar()
   const desktop = useVerseCastDesktop()
-  const { state, connected, queue, history, timer, receivers, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
+  const { state, connected, queue, played, service, history, timer, autoplay, proposals, receivers, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
     useDisplayState('control')
   const { updateStageConfig, addStage, removeStage, setPreview } = useStageActions(refreshStages)
   const deck = useDeckSettings()
   const { translation } = deck
   const { liveOutputEnabled, setLiveOutputEnabled } = useLiveOutputGate(false)
   const directMode = liveOutputEnabled && workspace === 'direct'
+  const preparing = workspace === 'preparation'
 
   const stages = useMemo(() => registry?.stages ?? [], [registry])
   const liveStageIds = useMemo(
@@ -223,6 +260,7 @@ function ControlDeck() {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [projectionStageId, setProjectionStageId] = useState<string | null>(null)
   const [previewingOutputs, setPreviewingOutputs] = useState(false)
+  const [checkingReadiness, setCheckingReadiness] = useState(false)
   const [offline, setOffline] = useState(false)
   /** Augmente à chaque connexion : une coupure garde les données affichées, un retour les recharge. */
   const [connection, setConnection] = useState(0)
@@ -259,6 +297,145 @@ function ControlDeck() {
     [setQueue, setSelection],
   )
   const agendas = useAgendas({ run, notify, onQueueLoaded: handleQueueLoaded })
+
+  // --- Service en préparation --------------------------------------------------------------
+
+  const { reload: reloadServices } = agendas
+  const editor = useServiceEditor(useCallback(() => void reloadServices().catch(console.error), [reloadServices]))
+  /** Service affiché en Préparation ; il se rouvre quand on y revient. */
+  const [serviceId, setServiceId] = useSessionState<string | null>('open-service', null)
+  const serviceItem = preparing ? editor.content?.items.find((item) => item.id === editor.selectedId) : undefined
+  const editingItem = serviceItem && (!selection || selection.serviceItemId === serviceItem.id) ? serviceItem : undefined
+
+  const syncService = useStableCallback((id: string) => {
+    if (editor.id === id) return
+    editor.open(id).catch((error: unknown) => {
+      setServiceId(editor.id)
+      notify(error instanceof Error ? error.message : 'Ce service ne s’ouvre pas.', 'error')
+    })
+  })
+  useEffect(() => {
+    if (preparing && serviceId) syncService(serviceId)
+  }, [preparing, serviceId, syncService])
+
+  const previewServiceItem = useStableCallback((item: AgendaVerseItem) => setSelection(item.kind ? null : fromService(item)))
+  useEffect(() => {
+    if (serviceItem) previewServiceItem(serviceItem)
+  }, [serviceItem, previewServiceItem])
+
+  const openService = (id: string) => {
+    setServiceId(id)
+    if (!preparing) navigate('/?espace=preparation')
+    if (layoutMode !== 'wide') showView('grid')
+  }
+  const closeService = () =>
+    void run(async () => {
+      await editor.save()
+      setServiceId(null)
+      await editor.close()
+    })
+  const createService = (source: ServiceSource, name: string) =>
+    void run(async () => {
+      if (source.type === 'agenda' && source.id === editor.id) await editor.save()
+      const base =
+        source.type === 'agenda'
+          ? (await fetchAgenda(source.id)).agenda
+          : { items: source.type === 'builtin' ? (SERVICE_TEMPLATES.find((item) => item.id === source.id)?.items ?? []) : [] }
+      const { description, startsAt } = { description: undefined, startsAt: undefined, ...base }
+      const { agenda } = await saveAgenda(suggestUniqueAgendaName(name, agendas.agendas), base.items, description, { startsAt })
+      await reloadServices()
+      openService(agenda.id)
+    })
+  const deleteService = async (id: string) => {
+    await agendas.remove(id)
+    if (id !== serviceId) return
+    editor.forget()
+    setServiceId(null)
+  }
+  const toggleTemplate = ({ id, template }: ServiceAgendaSummary) =>
+    void run(async () => {
+      await updateAgenda(id, { template: !template })
+      await reloadServices()
+    })
+
+  /** Charge un service dans le déroulé du Direct ; `false` si l'opérateur renonce. */
+  const loadService = async (id: string, name: string): Promise<boolean> => {
+    const accepted =
+      queue.length === 0 ||
+      (await confirm({
+        title: `Charger « ${name} » ?`,
+        message: `Il remplacera le déroulé actuel (${queue.length} élément${queue.length > 1 ? 's' : ''}).`,
+        confirmLabel: 'Remplacer',
+        danger: true,
+      }))
+    if (accepted) await agendas.load(id)
+    return accepted
+  }
+  const afterSave = async (action: (id: string) => Promise<void>) => {
+    const { id } = editor
+    let saved = false
+    await run(async () => {
+      await editor.save()
+      saved = true
+    })
+    if (id && saved) await action(id)
+  }
+  const playService = () =>
+    void afterSave(async (id) => {
+      if (await loadService(id, editor.content!.name)) navigate('/')
+    })
+  const sendToTimer = async () => {
+    const steps = serviceToTimerSteps(editor.content!)
+    const { endsAt } = planService(editor.content!)
+    const accepted =
+      !timer?.steps.length ||
+      (await confirm({
+        title: 'Remplacer le programme du Minuteur ?',
+        message: `Ses ${timer.steps.length} étape${timer.steps.length > 1 ? 's' : ''} laisseront la place à celles de ce service. Rien ne démarre.`,
+        confirmLabel: 'Remplacer',
+      }))
+    if (!accepted) return
+    void run(async () => {
+      await updateTimer({ steps, ...(endsAt ? { idealEnd: endsAt } : {}) })
+      notify(`${steps.length} étape${steps.length > 1 ? 's' : ''} dans le Minuteur.`, 'success')
+    })
+  }
+  const reportLive = async () => {
+    const accepted = await confirm({
+      title: `Reporter dans « ${service!.name} » ?`,
+      message: 'L’ordre, les ajouts et les retraits faits au Direct remplaceront ceux du service.',
+      confirmLabel: 'Reporter',
+    })
+    if (!accepted) return
+    void run(async () => {
+      const { agenda } = await reportToService()
+      if (editor.id === agenda.id) await editor.open(agenda.id)
+      await reloadServices()
+      notify(`« ${agenda.name} » est à jour.`, 'success')
+    })
+  }
+  const addMedia = async () => {
+    const url = await pickImage()
+    if (!url) return
+    const name = (await fetchMedia().catch(() => ({ media: [] }))).media.find((item) => item.url === url)?.name ?? ''
+    const card = { title: name, text: '', media: { url, fit: 'contain' as const } }
+    editor.insert([{ reference: cardLabel(card), translation: '', dual: false, card }])
+  }
+
+  // Un fichier de service vient d'être ouvert : il s'affiche.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openedAgenda = searchParams.get('agenda')
+  const showOpenedAgenda = useStableCallback((id: string) => {
+    setSearchParams({ espace: 'preparation' }, { replace: true })
+    setNavigatorTab('agendas')
+    showView('navigator')
+    reloadServices().catch(console.error)
+    if (editor.id === id) void run(() => editor.open(id))
+    else setServiceId(id)
+  })
+  useEffect(() => {
+    if (openedAgenda) showOpenedAgenda(openedAgenda)
+  }, [openedAgenda, showOpenedAgenda])
   // La liste indique quand chaque chant a été projeté : un nouveau chant à l'antenne la rafraîchit.
   const lastSongId = history.find((entry) => entry.song)?.song?.id ?? ''
   const songs = useSongs({ run, notify, version: `${connection}:${lastSongId}` })
@@ -469,9 +646,10 @@ function ControlDeck() {
 
   const toRequest = (item: Selection) => {
     const { translation: code, dual, secondaryTranslation } = resolveContent(item)
-    const { song } = item.verse
+    const { song, card } = item.verse
     const stageIds = targetsOf(item) ?? undefined
-    if (song) return { reference: item.verse.reference, translation: '', dual, secondaryTranslation: undefined, song, stageIds }
+    if (card) return { reference: item.verse.reference, translation: '', dual: false, secondaryTranslation: undefined, song: undefined, card, stageIds }
+    if (song) return { reference: item.verse.reference, translation: '', dual, secondaryTranslation: undefined, song, card: undefined, stageIds }
     const bilingual = dual && Boolean(secondaryTranslation) && secondaryTranslation !== code
     return {
       reference: item.verse.reference,
@@ -479,6 +657,7 @@ function ControlDeck() {
       dual: bilingual,
       secondaryTranslation: bilingual ? secondaryTranslation : undefined,
       song: undefined,
+      card: undefined,
       stageIds,
     }
   }
@@ -505,7 +684,8 @@ function ControlDeck() {
   const stageContent = previewStage?.contentOverride
   const songContent = request?.song ? resolveSongContent(request.dual, stageContent) : null
   const hiddenOnStage = songContent === 'hide' || (Boolean(request && !request.song) && stageContent?.verses === 'hide')
-  const previewRequest = request
+  const card = request?.card
+  const previewRequest = request && !card
     ? {
         ...resolveStageContentOverride({ mode: 'verse', ...request, song: undefined }, stageContent),
         ...(songContent ? { dual: true } : {}),
@@ -514,7 +694,8 @@ function ControlDeck() {
         revision: request.song?.id === openSong?.id ? openSong?.updatedAt : undefined,
       }
     : null
-  const { pendingPreview, loading: previewLoading, error: previewError } = usePendingVerse(previewRequest)
+  const { pendingPreview: fetchedPreview, loading: previewLoading, error: previewError } = usePendingVerse(previewRequest)
+  const pendingPreview = useMemo(() => (card ? { verses: cardVerses(card), layout: 'single' as const } : fetchedPreview), [card, fetchedPreview])
 
   const previewState = useMemo((): DisplayState | null => {
     if (!selection || !pendingPreview) return null
@@ -591,7 +772,7 @@ function ControlDeck() {
       await displayReference(reference, code, { ...options, transition })
       let remaining = queue
       if (item.queueId) {
-        remaining = (await removeFromQueue(item.queueId)).queue
+        remaining = (await removeFromQueue(item.queueId, true)).queue
         setQueue(remaining)
       }
       if (cue) await cueAfter(item, remaining)
@@ -659,8 +840,22 @@ function ControlDeck() {
     void send(item, true)
   })
 
+  const toServiceItem = (item: Selection): AgendaVerseItem => {
+    const { stageIds: _targets, ...content } = toRequest(item)
+    return content
+  }
+  const addToService = (items: AgendaVerseItem[]) => {
+    if (editor.content) editor.insert(items)
+    else notify('Ouvrez d’abord un service, ou créez-en un avec « Nouveau ».')
+  }
+  const toDragData = useStableCallback((slide: Slide) => JSON.stringify(toServiceItem(toSlideSelection(slide))))
+
   const queueSelection = useStableCallback((item: Selection) => {
     const { pages } = paginate(item, deck.versesPerScreen)
+    if (preparing) {
+      addToService(pages.map((verse) => toServiceItem({ ...item, verse })))
+      return
+    }
     if (pages.length > 1) {
       const fresh = pages
         .map((verse) => toRequest({ ...item, verse }))
@@ -675,13 +870,22 @@ function ControlDeck() {
       })
       return
     }
-    const { reference, translation: code, dual, secondaryTranslation, song, stageIds } = toRequest(item)
-    if (isVerseInQueue(reference, queue, song)) {
-      notify(`${reference} est déjà dans le déroulé.`)
+    const { reference, translation: code, dual, secondaryTranslation, song, card, stageIds } = toRequest(item)
+    const repeated = isVerseInQueue(reference, queue, song)
+    if (repeated && !song && !card) {
+      void confirm({
+        title: `${reference} est déjà dans le déroulé`,
+        message: 'Vous pouvez le prévoir une seconde fois, par exemple pour la conclusion.',
+        confirmLabel: 'Ajouter encore',
+      }).then((accepted) => {
+        if (!accepted) return
+        void run(async () => setQueue((await addToQueue(reference, code, dual, secondaryTranslation, song, stageIds, true)).queue))
+      })
       return
     }
     void run(async () => {
-      setQueue((await addToQueue(reference, code, dual, secondaryTranslation, song, stageIds)).queue)
+      setQueue((await addToQueue(reference, code, dual, secondaryTranslation, song, stageIds, undefined, card)).queue)
+      if (repeated && song) notify('Ce chant est maintenant plusieurs fois dans le déroulé.')
     })
   })
 
@@ -766,14 +970,42 @@ function ControlDeck() {
 
   const handleQueueSong = (id: string) => {
     const cue = { id, slide: 0 }
-    if (isVerseInQueue('', queue, cue)) {
-      notify('Ce chant est déjà dans le déroulé.')
+    if (preparing) {
+      addToService([{ reference: songs.songs?.find((song) => song.id === id)?.title ?? 'Chant', translation: '', dual: songDual, song: cue }])
       return
     }
+    const repeated = isVerseInQueue('', queue, cue)
     void run(async () => {
       setQueue((await addToQueue('', '', songDual, undefined, cue, chosenTargets ?? undefined)).queue)
+      if (repeated) notify('Ce chant est maintenant plusieurs fois dans le déroulé.')
     })
   }
+
+  const startSong = (settings: AutoplaySettings) => {
+    if (!openSong) return
+    const cue = selection?.verse.song
+    void run(async () => {
+      await startAutoplay({ ...settings, songId: openSong.id, slide: cue?.id === openSong.id ? cue.slide : 0, dual: songDual, stageIds: chosenTargets ?? undefined })
+    })
+  }
+
+  // Le chant avance parfois sans la régie (défilement, MIDI, OSC, téléphone) : l'aperçu suit,
+  // sauf si l'opérateur a déjà préparé une autre diapositive.
+  const liveSong = state.mode === 'verse' ? state.verses[0]?.song : undefined
+  const liveCue = liveSong ? `${liveSong.id}:${liveSong.slide}` : ''
+  const previousLiveRef = useRef<SongCue | undefined>(undefined)
+  const followLive = useStableCallback((previous: SongCue | undefined) => {
+    const cue = selection?.verse.song
+    if (!liveSong || !cue || !selection || selection.queueId || cue.id !== liveSong.id || openSong?.id !== cue.id) return
+    if (previous?.id !== cue.id || (cue.slide !== previous.slide && cue.slide !== previous.slide + 1)) return
+    const verse = songSlides[directMode ? liveSong.slide : liveSong.slide + 1]
+    if (verse && verse.song?.slide !== cue.slide) setSelection({ ...selection, verse })
+  })
+  useEffect(() => {
+    followLive(previousLiveRef.current)
+    const [id, slide] = liveCue.split(':')
+    previousLiveRef.current = id ? { id, slide: Number(slide) } : undefined
+  }, [liveCue, followLive])
 
   const handleSaveSong = async (id: string | null, input: SongInput) => {
     const song = await songs.save(id, input)
@@ -825,6 +1057,21 @@ function ControlDeck() {
     if (slide) setSelection(toSlideSelection(slide))
   }
 
+  /** Prépare le prochain refrain, couplet… du chant ouvert, ou l'envoie en mode direct. */
+  const jumpToSection = (section: SongSectionId) => {
+    const cue = selection?.verse.song
+    const from = cue && cue.id === openSong?.id ? cue.slide : -1
+    const slide = songSlides[findSectionSlide(songSlides.map((item) => item.label ?? ''), section, from)]
+    if (slide) choose(toSlideSelection(slide))
+    else notify(`Ce chant n’a pas de partie « ${SONG_SECTIONS.find((item) => item.id === section)!.label} ».`)
+  }
+
+  /** Télécommande de présentation : elle envoie l'aperçu, qui prépare ensuite la suite. */
+  const stepWithClicker = (direction: 'next' | 'previous') => {
+    if (direction === 'next' && !directMode) return selection ? take() : next()
+    runCommand({ type: direction }).catch((error: unknown) => notify(error instanceof Error ? error.message : 'Action impossible.'))
+  }
+
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
     if (event.defaultPrevented) return
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
@@ -836,6 +1083,8 @@ function ControlDeck() {
         b: toggleNavigator,
         i: toggleSide,
         ',': () => openPreferences('general'),
+        // Dans un champ, Ctrl+Z annule la frappe ; ailleurs, le dernier changement du service.
+        ...(preparing && editor.content && !isTypingTarget(event.target) ? { z: editor.undo, y: editor.redo } : {}),
       }[key]
       if (!action) return
       event.preventDefault()
@@ -850,7 +1099,16 @@ function ControlDeck() {
       if (control && !(control.dataset.hot !== undefined && (key === ' ' || control.dataset.current))) return
     }
 
+    const section = event.shiftKey && openSong ? SONG_SECTIONS.find((item) => item.key === key) : undefined
+    if (section && workspace !== 'sorties') {
+      event.preventDefault()
+      if (!event.repeat) jumpToSection(section.id)
+      return
+    }
+
     const actions: Record<string, () => void> = {
+      ...(workspace === 'direct' ? { PageDown: () => void stepWithClicker('next'), PageUp: () => void stepWithClicker('previous') } : {}),
+      '.': toggleBlack,
       Enter: () => void take(),
       ' ': () => void next(),
       n: () => void next(),
@@ -907,6 +1165,8 @@ function ControlDeck() {
         run: () => handleToggleLive(stage.id, !live),
       }
     }),
+    { id: 'readiness', label: 'Vérification avant le culte', run: () => setCheckingReadiness(true) },
+    { id: 'control', label: 'Clicker, MIDI et OSC', run: () => openPreferences('control') },
     { id: 'previews', label: 'Aperçu des sorties', run: () => setPreviewingOutputs(true) },
     ...(desktop ? [{ id: 'project', label: 'Projeter sur un écran', run: () => setProjectionStageId(previewStageId) }] : []),
     { id: 'theme', label: appTheme === 'dark' ? 'Interface claire' : 'Interface sombre', run: toggleTheme },
@@ -926,7 +1186,6 @@ function ControlDeck() {
       ? 'Coupe'
       : `${programTheme.transitionType === 'slide' ? 'Glissé' : 'Fondu'} ${programTheme.transitionMs} ms`
   const previewReference = selection?.verse.reference ?? null
-  const preparing = workspace === 'preparation'
   const canTake = Boolean(selection) && connected && !busy && !previewError
 
   const previewMonitor = (
@@ -968,6 +1227,103 @@ function ControlDeck() {
         </div>
       }
     />
+  )
+
+  const slideGrid = (
+    <SlideGrid
+      slides={slides}
+      title={gridTitle}
+      source={source}
+      resultCount={results.length}
+      hasChapter={openSongId ? songSlides.length > 0 : chapterVerses.length > 0}
+      isSong={openSongId !== null}
+      emptyState={
+        source === 'results' ? (
+          <p>Aucun verset ne contient « {query.trim()} » en {searchAll ? 'aucune traduction' : translation}.</p>
+        ) : openSongId ? (
+          <p>Chargement du chant…</p>
+        ) : (
+          <>
+            <p>Ouvrez un chapitre ou un chant dans le navigateur, ou tapez « Jean 3 ».</p>
+            <button type="button" className="rg-btn" onClick={() => searchInputRef.current?.focus()}>
+              Rechercher
+              <kbd>Ctrl+K</kbd>
+            </button>
+          </>
+        )
+      }
+      theme={state.theme}
+      columns={gridColumns}
+      preview={selection?.verse ?? null}
+      previewTranslation={content.translation}
+      range={range}
+      versesPerScreen={deck.versesPerScreen}
+      onVersesPerScreenChange={handleVersesPerScreenChange}
+      program={programTarget}
+      programTranslation={state.verses[0]?.translationCode ?? null}
+      queue={queue}
+      canSend={workspace === 'direct' && connected}
+      onSourceChange={setSource}
+      onColumnsChange={setColumns}
+      onSelect={handleSlideSelect}
+      onQueue={handleSlideQueue}
+      onSend={handleSlideSend}
+      toDragData={preparing ? toDragData : undefined}
+      addLabel={preparing ? 'Ajouter au service' : undefined}
+      tools={
+        workspace === 'direct' && (autoplay || (source === 'chapter' && openSong)) ? (
+          <AutoplayControl autoplay={autoplay} timed={Boolean(openSong?.timings?.length)} disabled={busy || !connected} onStart={startSong} onStop={() => void run(async () => void (await stopAutoplay()))} />
+        ) : preparing ? (
+          <button
+            type="button"
+            className="rg-btn rg-btn-icon rg-btn-quiet"
+            title="Fermer la grille"
+            aria-label="Fermer la grille"
+            onClick={() => {
+              handleQueryChange('')
+              setOpenSongId(null)
+              setPassage(null)
+            }}
+          >
+            <X className="rg-icon-sm" />
+          </button>
+        ) : null
+      }
+    />
+  )
+
+  const center = !preparing ? slideGrid : (
+    <div className="rg-prep-center">
+      {editor.content ? (
+        <ServiceEditor
+          editor={editor}
+          stages={stages}
+          busy={busy || !connected}
+          onSelect={previewServiceItem}
+          onAddMedia={() => void addMedia()}
+          onSaveFile={() => void afterSave(agendas.saveFile)}
+          onPlay={playService}
+          onSendToTimer={() => void sendToTimer()}
+          onClose={closeService}
+        />
+      ) : (
+        <div className="rg-panel rg-prep-start">
+          <h2>Préparez votre service</h2>
+          <p>Partez d’un modèle, ou ouvrez un service depuis l’onglet Services.</p>
+          <div>
+            {SERVICE_TEMPLATES.map(({ id, name }) => (
+              <button key={id} type="button" className="rg-btn" disabled={busy || !connected} onClick={() => createService({ type: 'builtin', id }, name)}>
+                {name}
+              </button>
+            ))}
+            <button type="button" className="rg-btn" disabled={busy || !connected} onClick={() => createService({ type: 'blank' }, 'Nouveau service')}>
+              Service vide
+            </button>
+          </div>
+        </div>
+      )}
+      {slides.length > 0 || openSongId ? slideGrid : null}
+    </div>
   )
 
   const monitors = preparing ? (
@@ -1024,11 +1380,11 @@ function ControlDeck() {
           loading={searching}
           inputRef={searchInputRef}
           commands={commands}
-          agendas={agendas.agendas}
+          agendas={agendas.agendas.filter((service) => !service.template)}
           onChange={handleQueryChange}
           onSubmit={handleSubmit}
           onQueue={() => selection && queueSelection(selection)}
-          onLoadAgenda={(id) => void agendas.load(id)}
+          onLoadAgenda={(id) => (preparing ? openService(id) : void loadService(id, agendas.agendas.find((service) => service.id === id)?.name ?? 'ce service'))}
           onOpenSong={handleOpenSong}
         />
         <div className="rg-segment rg-mode" role="group" aria-label="Mode d'envoi">
@@ -1068,6 +1424,11 @@ function ControlDeck() {
               </button>
             </Tooltip>
           ) : null}
+          <Tooltip label="Vérification avant le culte">
+            <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Vérification avant le culte" onClick={() => setCheckingReadiness(true)}>
+              <ShieldCheck className="rg-icon" />
+            </button>
+          </Tooltip>
           <Tooltip label="Aperçu des sorties">
             <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Aperçu des sorties" onClick={() => setPreviewingOutputs(true)}>
               <LayoutGrid className="rg-icon" />
@@ -1142,47 +1503,7 @@ function ControlDeck() {
           queueCount={queue.length}
           onAir={state.mode === 'verse'}
           monitors={monitors}
-          grid={
-            <SlideGrid
-              slides={slides}
-              title={gridTitle}
-              source={source}
-              resultCount={results.length}
-              hasChapter={openSongId ? songSlides.length > 0 : chapterVerses.length > 0}
-              isSong={openSongId !== null}
-              emptyState={
-                source === 'results' ? (
-                  <p>Aucun verset ne contient « {query.trim()} » en {searchAll ? 'aucune traduction' : translation}.</p>
-                ) : openSongId ? (
-                  <p>Chargement du chant…</p>
-                ) : (
-                  <>
-                    <p>Ouvrez un chapitre ou un chant dans le navigateur, ou tapez « Jean 3 ».</p>
-                    <button type="button" className="rg-btn" onClick={() => searchInputRef.current?.focus()}>
-                      Rechercher
-                      <kbd>Ctrl+K</kbd>
-                    </button>
-                  </>
-                )
-              }
-              theme={state.theme}
-              columns={gridColumns}
-              preview={selection?.verse ?? null}
-              previewTranslation={content.translation}
-              range={range}
-              versesPerScreen={deck.versesPerScreen}
-              onVersesPerScreenChange={handleVersesPerScreenChange}
-              program={programTarget}
-              programTranslation={state.verses[0]?.translationCode ?? null}
-              queue={queue}
-              canSend={workspace === 'direct' && connected}
-              onSourceChange={setSource}
-              onColumnsChange={setColumns}
-              onSelect={handleSlideSelect}
-              onQueue={handleSlideQueue}
-              onSend={handleSlideSend}
-            />
-          }
+          grid={center}
           navigator={
             <Navigator
               tab={navigatorTab}
@@ -1213,43 +1534,56 @@ function ControlDeck() {
                   onQueryChange={songs.setQuery}
                   onOpen={handleOpenSong}
                   onQueue={handleQueueSong}
+                  toService={preparing}
                   onLoadSong={loadSong}
                   onSave={handleSaveSong}
                   onDelete={handleDeleteSong}
                   onImport={(files) => void songs.importFiles(files)}
+                  onImportEasyWorship={songs.importInstalledEasyWorship}
+                  proposals={proposals}
+                  onRefuseProposal={(id) => run(async () => void (await removeProposal(id)))}
                 />
               }
               agendas={
-                <AgendaPanel
-                  agendas={agendas.agendas}
-                  selectedAgenda={agendas.selectedAgenda}
-                  missingSongs={agendas.missingSongs}
-                  candidates={screenRequests}
-                  onPreviewItem={(item) => choose({ ...fromQueue({ ...item, id: '', addedAt: 0 }), queueId: null })}
-                  queue={queue}
-                  busy={busy}
-                  onRefresh={() => void agendas.refresh()}
-                  onSelect={(id) => void agendas.select(id)}
-                  onSaveNew={agendas.saveNew}
-                  onUpdate={agendas.update}
-                  onDelete={agendas.remove}
-                  onLoad={agendas.load}
-                  onImport={agendas.importFile}
-                  onExport={agendas.exportFile}
+                <ServiceList
+                  services={agendas.agendas}
+                  openId={preparing ? serviceId : null}
+                  busy={busy || !connected}
+                  onOpen={openService}
+                  onLoad={preparing ? undefined : (service) => void loadService(service.id, service.name)}
+                  onCreate={createService}
+                  onToggleTemplate={toggleTemplate}
+                  onDelete={(id) => void deleteService(id)}
                 />
               }
             />
           }
           side={
             <div className="rg-side">
+              {editingItem ? (
+                <ServiceItemPanel
+                  key={editingItem.id}
+                  item={editingItem}
+                  problem={editor.problems[editingItem.id!]}
+                  stages={stages}
+                  translations={translations}
+                  onChange={(patch) => editor.updateItem(editingItem.id!, patch)}
+                  onPickMedia={pickImage}
+                  onDuplicate={() => editor.duplicateItem(editingItem.id!)}
+                  onRemove={() => editor.removeItem(editingItem.id!)}
+                />
+              ) : (
               <Inspector
                 reference={previewReference}
                 isSong={Boolean(selection?.verse.song)}
+                isCard={Boolean(selection?.verse.card)}
+                destination={preparing ? 'service' : 'déroulé'}
                 verses={previewState?.verses ?? []}
                 loading={previewLoading}
                 error={previewError}
                 content={content}
                 inQueue={
+                  !preparing &&
                   screenRequests.length > 0 &&
                   screenRequests.every(({ reference, song }) => isVerseInQueue(reference, queue, song))
                 }
@@ -1268,6 +1602,7 @@ function ControlDeck() {
                 onUpdateStage={handleUpdateStage}
                 onCustomizeStage={openDesign}
               />
+              )}
               {preparing ? null : (
                 <Multiview
                   stages={stages}
@@ -1284,11 +1619,15 @@ function ControlDeck() {
           rundown={
             <RundownStrip
               queue={queue}
+              played={played}
+              serviceName={service?.name ?? null}
+              onReport={() => void reportLive()}
               agendas={agendas.agendas}
               selectedId={selection?.queueId ?? null}
               stages={stages}
               busy={busy}
               onSelect={(item) => choose(fromQueue(item))}
+              onSelectPlayed={(item) => choose({ ...fromQueue(item), queueId: null })}
               onRemove={handleRemoveFromQueue}
               onClear={() => void run(async () => setQueue((await clearQueue()).queue))}
               onReorder={(ids) => void run(async () => setQueue((await reorderQueue(ids)).queue))}
@@ -1312,6 +1651,21 @@ function ControlDeck() {
       />
 
       {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
+      {checkingReadiness ? (
+        <ReadinessDialog
+          stages={stages}
+          liveStageIds={liveStageIds}
+          receivers={receivers}
+          connected={connected}
+          black={state.mode === 'black' || Boolean(state.publicBlack)}
+          queue={queue}
+          timer={timer}
+          onOpenOutputs={() => navigate('/?espace=sorties')}
+          onOpenProjection={setProjectionStageId}
+          onToggleBlack={toggleBlack}
+          onClose={() => setCheckingReadiness(false)}
+        />
+      ) : null}
       {previewingOutputs ? (
         <OutputsPreview
           stages={stages}

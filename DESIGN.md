@@ -343,7 +343,8 @@ Inspirée de ProPresenter : chaque verset est une carte au ratio 16:9.
 - **États :** passé (opacité 45 %), au Programme (bordure rouge), **SUIVANT** (bordure ambre, libellé), à venir (neutre).
 - Glisser-déposer pour réordonner (logique actuelle de `QueuePanel`).
 - Menu d'en-tête : charger un agenda, enregistrer comme agenda, vider.
-- Limite affichée : « 7 / 20 ».
+- Limite affichée : « 7 / 200 ».
+- Une note d'opérateur, saisie dans l'agenda, remplace l'extrait sur la carte. Elle n'est jamais projetée.
 
 ### 6.6 Tuile Multiview
 
@@ -532,3 +533,11 @@ Reste à faire : dispositions nommées, mode Confort, panneaux détachables, lat
 - [ ] Les deux thèmes (nuit, jour) passent les contrôles de contraste AA.
 - [ ] Redimensionner un panneau ne fait jamais descendre l'affichage sous 60 images par seconde.
 - [ ] Les dispositions survivent à un redémarrage de l'application.
+
+## Préparation d'un service
+
+- Le service occupe le centre, la grille s'ouvre dessous, l'aperçu et les réglages de l'élément choisi sont à droite. Le déroulé du Direct n'y est pas affiché.
+- Une partie est un titre souligné avec sa durée totale ; ses éléments suivent sans retrait. L'heure de passage n'apparaît que si le service a une heure de début.
+- Tout s'enregistre seul. L'état s'affiche en toutes lettres ; une erreur reste visible avec « Réessayer ».
+- Rien ne part à l'antenne depuis cet espace sans confirmation. « Passer au Direct » charge une copie, sans rien projeter.
+- Au Direct, un élément passé reste à gauche du déroulé, sans fond et avec une coche.

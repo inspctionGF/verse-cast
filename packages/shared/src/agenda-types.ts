@@ -1,10 +1,21 @@
 import type { QueuedVerse } from './session-types.js'
 import type { Song, SongCue } from './song-types.js'
+import { cardLabel, normalizeSlideCard, type SlideCard } from './slide-card.js'
 
 export const AGENDA_FORMAT = 'versecast-agenda' as const
 export const AGENDA_VERSION = 1
 
+export const MAX_ITEM_MINUTES = 600
+
 export interface AgendaVerseItem {
+  /** Stable d'un enregistrement à l'autre. */
+  id?: string
+  /** Absent : l'élément se projette. `section` : titre de partie. `step` : un temps sans projection. */
+  kind?: 'section' | 'step'
+  /** Annonce, image ou vidéo. */
+  card?: SlideCard
+  /** Durée prévue. */
+  minutes?: number
   reference: string
   translation: string
   dual: boolean
@@ -21,6 +32,10 @@ export interface ServiceAgenda {
   id: string
   name: string
   description?: string
+  /** Heure de début, « 10:00 ». */
+  startsAt?: string
+  /** Modèle : on en part, on ne le joue pas. */
+  template?: boolean
   items: AgendaVerseItem[]
   createdAt: string
   updatedAt: string
@@ -35,6 +50,8 @@ export interface ServiceAgendaSummary {
   id: string
   name: string
   description?: string
+  startsAt?: string
+  template?: boolean
   itemCount: number
   createdAt: string
   updatedAt: string
@@ -48,6 +65,9 @@ export function agendaNameKey(name: string): string {
   return normalizeAgendaName(name).toLowerCase()
 }
 
+/** L'identifiant sert de nom de fichier : rien d'autre que des lettres, des chiffres et des tirets. */
+export const isAgendaId = (id: unknown): id is string => typeof id === 'string' && /^[\w-]{1,100}$/.test(id)
+
 export function createAgendaId(): string {
   return `agenda-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
@@ -59,7 +79,9 @@ export function queuedVerseToAgendaItem(item: QueuedVerse): AgendaVerseItem {
     dual: item.dual,
     secondaryTranslation: item.secondaryTranslation,
     song: item.song,
+    ...(item.card ? { card: item.card } : {}),
     stageIds: item.stageIds,
+    note: item.note,
   }
 }
 
@@ -90,7 +112,9 @@ export function agendaToSummary(agenda: ServiceAgenda): ServiceAgendaSummary {
     id: agenda.id,
     name: agenda.name,
     description: agenda.description,
-    itemCount: agenda.items.length,
+    ...(agenda.startsAt ? { startsAt: agenda.startsAt } : {}),
+    ...(agenda.template ? { template: true } : {}),
+    itemCount: agenda.items.filter((item) => item.kind !== 'section').length,
     createdAt: agenda.createdAt,
     updatedAt: agenda.updatedAt,
   }
@@ -105,18 +129,27 @@ function normalizeSongCue(raw: unknown): SongCue | undefined {
 export function normalizeAgendaVerseItem(raw: unknown): AgendaVerseItem | null {
   if (!raw || typeof raw !== 'object') return null
   const item = raw as Partial<AgendaVerseItem>
-  if (!item.reference || typeof item.reference !== 'string') return null
+  const kind = item.kind === 'section' || item.kind === 'step' ? item.kind : undefined
+  const card = kind ? undefined : normalizeSlideCard(item.card)
+  const reference = card ? cardLabel(card) : typeof item.reference === 'string' ? item.reference.trim() : ''
+  if (!reference) return null
   return {
-    reference: item.reference.trim(),
+    ...(isAgendaId(item.id) ? { id: item.id } : {}),
+    ...(kind ? { kind } : {}),
+    ...(card ? { card } : {}),
+    ...(kind !== 'section' && typeof item.minutes === 'number' && item.minutes > 0 ? { minutes: Math.min(MAX_ITEM_MINUTES, Math.round(item.minutes)) } : {}),
+    reference,
     translation: typeof item.translation === 'string' ? item.translation : 'LSG',
     dual: Boolean(item.dual),
     secondaryTranslation:
       typeof item.secondaryTranslation === 'string' ? item.secondaryTranslation : undefined,
-    song: normalizeSongCue(item.song),
+    song: kind || card ? undefined : normalizeSongCue(item.song),
     stageIds: Array.isArray(item.stageIds) && item.stageIds.length > 0 ? item.stageIds.filter((id) => typeof id === 'string').slice(0, 20) : undefined,
     note: typeof item.note === 'string' ? item.note.trim() || undefined : undefined,
   }
 }
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export function normalizeAgendaFile(raw: unknown): ServiceAgenda | null {
   if (!raw || typeof raw !== 'object') return null
@@ -128,8 +161,7 @@ export function normalizeAgendaFile(raw: unknown): ServiceAgenda | null {
     : []
 
   const now = new Date().toISOString()
-  const id =
-    typeof data.id === 'string' && data.id.trim().length > 0 ? data.id.trim() : createAgendaId()
+  const id = isAgendaId(data.id) ? data.id : createAgendaId()
 
   return {
     format: AGENDA_FORMAT,
@@ -137,6 +169,8 @@ export function normalizeAgendaFile(raw: unknown): ServiceAgenda | null {
     id,
     name: normalizeAgendaName(data.name),
     description: typeof data.description === 'string' ? data.description.trim() || undefined : undefined,
+    ...(typeof data.startsAt === 'string' && CLOCK.test(data.startsAt) ? { startsAt: data.startsAt } : {}),
+    ...(data.template === true ? { template: true } : {}),
     items,
     createdAt: typeof data.createdAt === 'string' ? data.createdAt : now,
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : now,

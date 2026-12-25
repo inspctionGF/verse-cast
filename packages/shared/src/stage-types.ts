@@ -90,6 +90,7 @@ export interface ProgramState {
   dual: boolean
   secondaryTranslation?: string
   song?: SongProgram
+  card?: import('./slide-card.js').SlideCard
   transition?: DisplayTransition
 }
 

@@ -1,9 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChartColumn, ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
-import type { Song, SongInput, SongSummary, ThemeConfig } from '@verse-cast/shared'
+import { SERVICE_DRAG_TYPE } from '../../lib/service-items'
+import { DEFAULT_LINES_PER_SLIDE, tidyLyrics, type Song, type SongInput, type SongProposal, type SongSummary, type ThemeConfig } from '@verse-cast/shared'
+import { detectEasyWorship } from '../../lib/api'
 import { formatRelativeTime } from '../../lib/companion-verse-utils'
+import { useDialogs } from '../dialogs/DialogsProvider'
 import { SongEditor } from './SongEditor'
 import { SongUsageDialog } from './SongUsageDialog'
+
+/** L'import EasyWorship n'est proposé qu'une fois. */
+const EASYWORSHIP_KEY = 'verse-cast:easyworship-vu'
 
 interface SongsPanelProps {
   songs: SongSummary[] | null
@@ -14,10 +20,15 @@ interface SongsPanelProps {
   onQueryChange: (query: string) => void
   onOpen: (id: string) => void
   onQueue: (id: string) => void
+  /** Le bouton d'ajout et le glisser visent le service en préparation. */
+  toService: boolean
   onLoadSong: (id: string) => Promise<Song | null>
   onSave: (id: string | null, input: SongInput) => Promise<void>
   onDelete: (id: string) => Promise<void>
   onImport: (files: File[]) => void
+  onImportEasyWorship: () => Promise<boolean>
+  proposals: SongProposal[]
+  onRefuseProposal: (id: string) => Promise<void>
 }
 
 export function SongsPanel({
@@ -29,14 +40,38 @@ export function SongsPanel({
   onQueryChange,
   onOpen,
   onQueue,
+  toService,
   onLoadSong,
   onSave,
   onDelete,
   onImport,
+  onImportEasyWorship,
+  proposals,
+  onRefuseProposal,
 }: SongsPanelProps) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState<Song | 'new' | null>(null)
   const [reporting, setReporting] = useState(false)
+  const [reviewing, setReviewing] = useState<SongProposal | null>(null)
+  const [easyWorship, setEasyWorship] = useState(false)
+  const { confirm } = useDialogs()
+
+  useEffect(() => {
+    if (localStorage.getItem(EASYWORSHIP_KEY)) return
+    detectEasyWorship()
+      .then(({ found }) => setEasyWorship(found))
+      .catch(() => undefined)
+  }, [])
+
+  const closeEasyWorship = () => {
+    localStorage.setItem(EASYWORSHIP_KEY, '1')
+    setEasyWorship(false)
+  }
+
+  const refuse = async (proposal: SongProposal) => {
+    const accepted = await confirm({ title: `Refuser « ${proposal.title} » ?`, message: 'La proposition sera effacée.', confirmLabel: 'Refuser', danger: true })
+    if (accepted) await onRefuseProposal(proposal.id)
+  }
 
   return (
     <>
@@ -60,7 +95,7 @@ export function SongsPanel({
             type="button"
             className="rg-btn"
             disabled={busy}
-            title="Importer des fichiers Word, RTF, texte, LRC ou .ldsong"
+            title="Importer des fichiers Word, PowerPoint, RTF, texte, LRC ou .ldsong, ou Songs.db et SongWords.db d’EasyWorship"
             onClick={() => fileRef.current?.click()}
           >
             <Upload className="rg-icon-sm" aria-hidden="true" />
@@ -78,7 +113,7 @@ export function SongsPanel({
           <input
             ref={fileRef}
             type="file"
-            accept=".docx,.rtf,.txt,.lrc,.ldsong"
+            accept=".docx,.pptx,.rtf,.txt,.lrc,.ldsong,.db"
             multiple
             hidden
             onChange={(event) => {
@@ -90,6 +125,34 @@ export function SongsPanel({
         </div>
       </div>
 
+      {easyWorship ? (
+        <div className="rg-song-notice">
+          <p>EasyWorship est sur cet ordinateur. Voulez-vous reprendre ses chants ?</p>
+          <button type="button" className="rg-btn" disabled={busy} onClick={() => void onImportEasyWorship().then((done) => done && closeEasyWorship())}>
+            Importer
+          </button>
+          <button type="button" className="rg-btn rg-btn-quiet" onClick={closeEasyWorship}>
+            Non merci
+          </button>
+        </div>
+      ) : null}
+      {proposals.length > 0 ? (
+        <ul className="rg-song-notice" aria-label="Chants proposés depuis un téléphone">
+          {proposals.map((proposal) => (
+            <li key={proposal.id}>
+              <p>
+                <strong>{proposal.title}</strong> proposé{proposal.from ? ` par ${proposal.from}` : ' depuis un téléphone'}
+              </p>
+              <button type="button" className="rg-btn" onClick={() => setReviewing(proposal)}>
+                Relire
+              </button>
+              <button type="button" className="rg-btn rg-btn-quiet" onClick={() => void refuse(proposal)}>
+                Refuser
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {songs === null ? null : songs.length === 0 ? (
         <p className="rg-empty">
           {query.trim()
@@ -99,7 +162,15 @@ export function SongsPanel({
       ) : (
         <ul className="rg-books vc-scroll">
           {songs.map((song) => (
-            <li key={song.id} className="rg-song">
+            <li
+              key={song.id}
+              className="rg-song"
+              draggable={toService}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'copyMove'
+                event.dataTransfer.setData(SERVICE_DRAG_TYPE, JSON.stringify({ reference: song.title, translation: '', dual: true, song: { id: song.id, slide: 0 } }))
+              }}
+            >
               <button
                 type="button"
                 className="rg-row rg-row-tall"
@@ -115,8 +186,8 @@ export function SongsPanel({
               <button
                 type="button"
                 className="rg-btn rg-btn-icon rg-btn-quiet"
-                title="Ajouter au déroulé"
-                aria-label={`Ajouter ${song.title} au déroulé`}
+                title={toService ? 'Ajouter au service' : 'Ajouter au déroulé'}
+                aria-label={`Ajouter ${song.title} au ${toService ? 'service' : 'déroulé'}`}
                 disabled={busy}
                 onClick={() => onQueue(song.id)}
               >
@@ -138,6 +209,19 @@ export function SongsPanel({
       )}
 
       {reporting ? <SongUsageDialog onClose={() => setReporting(false)} /> : null}
+      {reviewing ? (
+        <SongEditor
+          song={null}
+          initial={{ title: reviewing.title, ...tidyLyrics(reviewing.lyrics).details, lyrics: tidyLyrics(reviewing.lyrics).lyrics, arrangement: [], linesPerSlide: DEFAULT_LINES_PER_SLIDE }}
+          theme={theme}
+          onSave={async (id, input) => {
+            await onSave(id, input)
+            await onRefuseProposal(reviewing.id)
+          }}
+          onDelete={onDelete}
+          onClose={() => setReviewing(null)}
+        />
+      ) : null}
       {editing ? (
         <SongEditor
           song={editing === 'new' ? null : editing}

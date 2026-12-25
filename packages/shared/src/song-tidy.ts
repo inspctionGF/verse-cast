@@ -1,4 +1,5 @@
 import { parseSectionHeading } from './song-lyrics.js'
+import type { LineTiming } from './song-timing.js'
 import type { SongInput } from './song-types.js'
 
 type Details = Partial<Pick<SongInput, 'title' | 'author' | 'copyright' | 'ccli'>>
@@ -129,8 +130,8 @@ export function tidyLyrics(source: string): TidyResult {
   }
 }
 
-/** Paroles d'un .lrc (karaoké), dans l'ordre chanté et sans les temps. */
-export function readLrc(source: string): { text: string; details: Details } {
+/** Paroles d'un .lrc (karaoké) dans l'ordre chanté, et leur minutage à part. */
+export function readLrc(source: string): { text: string; details: Details; timings: LineTiming[] } {
   const details: Details = {}
   const cues = source.split(/\r?\n/).flatMap((line) => {
     const info = /^\[(ti|ar|au):(.*)\]$/i.exec(line.trim())
@@ -139,7 +140,8 @@ export function readLrc(source: string): { text: string; details: Details } {
     const text = line.replace(/\[[^\]]*\]|<[\d:.]+>/g, '').trim()
     return stamps.map(([, minutes, seconds]) => ({ at: Number(minutes) * 60 + Number(seconds), text }))
   })
-  return { text: cues.sort((a, b) => a.at - b.at).map((cue) => cue.text).join('\n'), details }
+  cues.sort((a, b) => a.at - b.at)
+  return { text: cues.map((cue) => cue.text).join('\n'), details, timings: cues }
 }
 
 const RTF_TOKEN = /\\'([\da-f]{2})|\\([a-z]+)(-?\d+)? ?|\\([^a-z])|([{}])|([^\\{}\r\n]+)|[\r\n]+/gi

@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
-import { CalendarDays, ListOrdered, Save, Trash2, X } from 'lucide-react'
+import { Check, FileCheck, CalendarDays, ListOrdered, Save, Trash2, X } from 'lucide-react'
 import {
   queueToAgendaItems,
   suggestUniqueAgendaName,
@@ -16,11 +16,17 @@ import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface RundownStripProps {
   queue: QueuedVerse[]
+  /** Éléments déjà envoyés, gardés à gauche pour s'y retrouver et y revenir. */
+  played: QueuedVerse[]
+  /** Service joué, dont le déroulé est une copie. */
+  serviceName: string | null
+  onReport: () => void
   agendas: ServiceAgendaSummary[]
   selectedId: string | null
   stages: StageConfig[]
   busy: boolean
   onSelect: (item: QueuedVerse) => void
+  onSelectPlayed: (item: QueuedVerse) => void
   onRemove: (id: string) => void
   onClear: () => void
   onReorder: (ids: string[]) => void
@@ -31,11 +37,15 @@ interface RundownStripProps {
 
 export function RundownStrip({
   queue,
+  played,
+  serviceName,
+  onReport,
   agendas,
   selectedId,
   stages,
   busy,
   onSelect,
+  onSelectPlayed,
   onRemove,
   onClear,
   onReorder,
@@ -75,15 +85,22 @@ export function RundownStrip({
         <span className="rg-count">
           {queue.length} / {MAX_QUEUE_ITEMS}
         </span>
+        {serviceName ? <span className="rg-hint rg-hint-optional rg-rundown-service">{serviceName}</span> : null}
         <span className="rg-spacer" />
+        {serviceName ? (
+          <button type="button" className="rg-btn rg-btn-quiet" title="Enregistrer dans le service l’ordre, les ajouts et les retraits faits ici" disabled={busy} onClick={onReport}>
+            <FileCheck className="rg-icon-sm" aria-hidden="true" />
+            <span className="rg-optional">Reporter dans le service</span>
+          </button>
+        ) : null}
         <button type="button" className="rg-btn rg-btn-quiet" onClick={onOpenAgendas}>
           <CalendarDays className="rg-icon-sm" aria-hidden="true" />
-          <span className="rg-optional">Charger un agenda</span>
+          <span className="rg-optional">Charger un service</span>
         </button>
         <button
           type="button"
           className="rg-btn rg-btn-quiet"
-          disabled={busy || queue.length === 0}
+          disabled={busy || (queue.length === 0 && played.length === 0)}
           onClick={() => setSaving(true)}
         >
           <Save className="rg-icon-sm" aria-hidden="true" />
@@ -92,10 +109,10 @@ export function RundownStrip({
         <button
           type="button"
           className="rg-btn rg-btn-quiet"
-          disabled={busy || queue.length === 0}
+          disabled={busy || (queue.length === 0 && played.length === 0)}
           onClick={() => {
             const count = `${queue.length} élément${queue.length > 1 ? 's' : ''}`
-            void confirm({ title: 'Vider le déroulé ?', message: `${count} à retirer. Les agendas enregistrés ne changent pas.`, confirmLabel: 'Vider', danger: true }).then((accepted) => accepted && onClear())
+            void confirm({ title: 'Vider le déroulé ?', message: `${count} à retirer. Les services enregistrés ne changent pas.`, confirmLabel: 'Vider', danger: true }).then((accepted) => accepted && onClear())
           }}
         >
           <Trash2 className="rg-icon-sm" aria-hidden="true" />
@@ -103,12 +120,23 @@ export function RundownStrip({
         </button>
       </header>
 
-      {queue.length === 0 ? (
+      {queue.length === 0 && played.length === 0 ? (
         <p className="rg-empty rg-rundown-empty">
-          Le déroulé est vide. Ajoutez des versets ou des chants avec Q, ou chargez un agenda.
+          Le déroulé est vide. Ajoutez des versets ou des chants avec Q, ou chargez un service.
         </p>
       ) : (
         <ol className="rg-rundown vc-scroll">
+          {played.map((item) => (
+            <li key={item.id} className="rg-cue-card" data-played>
+              <button type="button" className="rg-cue-main" title="Déjà projeté. Cliquez pour le remettre en aperçu." onClick={() => onSelectPlayed(item)}>
+                <span className="rg-cue-top">
+                  <Check className="rg-icon-sm" role="img" aria-label="Déjà projeté" />
+                  <span className="rg-ref">{item.reference}</span>
+                </span>
+                {item.section ? <span className="rg-cue-meta">{item.section}</span> : null}
+              </button>
+            </li>
+          ))}
           {queue.map((item, index) => (
             <li
               key={item.id}
@@ -148,13 +176,18 @@ export function RundownStrip({
               >
                 <span className="rg-cue-top">
                   <span className="rg-badge">{index + 1}</span>
-                  <ContentIcon song={Boolean(item.song)} />
+                  <ContentIcon song={Boolean(item.song)} card={item.card} />
                   <span className="rg-ref">{item.reference}</span>
                   {index === 0 ? <span className="rg-cue-next">Suivant</span> : null}
                 </span>
-                <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>
+                {item.note ? (
+                  <span className="rg-cue-note" title={item.note}>{item.note}</span>
+                ) : (
+                  <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>
+                )}
                 <span className="rg-cue-meta">
-                  {item.song ? (item.dual ? 'Avec traduction' : 'Paroles') : item.translation}
+                  {item.section ? `${item.section} · ` : ''}
+                  {item.card ? (item.card.media ? 'Média' : 'Annonce') : item.song ? (item.dual ? 'Avec traduction' : 'Paroles') : item.translation}
                   {item.dual && item.secondaryTranslation ? ` + ${item.secondaryTranslation}` : ''}
                   {item.stageIds ? ` → ${stages.filter((stage) => item.stageIds!.includes(stage.id)).map((stage) => stage.name).join(', ') || 'toutes'}` : ''}
                 </span>
@@ -176,13 +209,13 @@ export function RundownStrip({
 
       <AgendaSaveDialog
         open={saving}
-        title="Enregistrer l'agenda"
-        description="Le déroulé actuel devient un agenda réutilisable."
-        initialName={suggestUniqueAgendaName('Agenda du culte', agendas)}
+        title="Enregistrer comme service"
+        description="Le déroulé actuel devient un service réutilisable."
+        initialName={suggestUniqueAgendaName('Service du culte', agendas)}
         confirmLabel="Enregistrer"
         busy={busy}
         onConfirm={(name, note) =>
-          void onSaveAgenda(name, queueToAgendaItems(queue), note).then(() => setSaving(false))
+          void onSaveAgenda(name, queueToAgendaItems([...played, ...queue]), note).then(() => setSaving(false))
         }
         onCancel={() => setSaving(false)}
       />

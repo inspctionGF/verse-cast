@@ -18,7 +18,8 @@ import {
   validateCompanionToken,
   verifyCompanionPin,
 } from '../companion/manager.js'
-import { songCueSchema, stageIdsBody } from './schemas.js'
+import { addProposal, listProposals, proposalBody } from '../songs/proposals.js'
+import { slideCardSchema, songCueSchema, stageIdsBody } from './schemas.js'
 
 const loginBody = z.object({
   pin: z.string().min(4).max(8),
@@ -35,6 +36,7 @@ const displayBody = stageIdsBody.extend({
   translation: z.string().default('LSG'),
   ref: z.string().min(1),
   song: songCueSchema.optional(),
+  card: slideCardSchema.optional(),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
 })
@@ -49,6 +51,7 @@ const previewBody = z.object({
   translation: z.string().default('LSG'),
   ref: z.string().min(1),
   song: songCueSchema.optional(),
+  card: slideCardSchema.optional(),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
 })
@@ -60,13 +63,11 @@ function readCompanionToken(request: FastifyRequest): string | undefined {
 }
 
 function requireCompanionAuth(request: FastifyRequest, reply: FastifyReply): boolean {
-  const status = getCompanionStatus()
-  if (!status.enabled) {
-    reply.status(403).send({ error: 'Le compagnon téléphone n\'est pas activé.' })
-    return false
-  }
-  const token = readCompanionToken(request)
-  if (!validateCompanionToken(token)) {
+  if (!validateCompanionToken(readCompanionToken(request))) {
+    if (!getCompanionStatus().enabled) {
+      reply.status(403).send({ error: 'Le compagnon téléphone n\'est pas activé.' })
+      return false
+    }
     reply.status(401).send({ error: 'Session compagnon invalide ou expirée.' })
     return false
   }
@@ -100,6 +101,22 @@ export async function registerCompanionRoutes(
       return reply.status(403).send({ error: 'Le compagnon téléphone n\'est pas activé.' })
     }
     return { ok: true, ...session }
+  })
+
+  // Le panneau OBS tourne sur l'ordinateur de la régie, où rien n'est protégé par un code.
+  app.post('/api/companion/local', async (request, reply) => {
+    if (!/^(127\.|::1$|::ffff:127\.)/.test(request.ip)) {
+      return reply.status(403).send({ error: 'Ce panneau s’ouvre seulement sur l’ordinateur de la régie.' })
+    }
+    return { ok: true, ...createCompanionSession(true)! }
+  })
+
+  app.post('/api/companion/proposals', async (request, reply) => {
+    if (!requireCompanionAuth(request, reply)) return
+    const proposal = addProposal(proposalBody.parse(request.body ?? {}))
+    if (!proposal) return reply.status(409).send({ error: 'Trop de chants attendent déjà la régie.' })
+    wsHub.broadcast({ type: 'proposals:sync', payload: listProposals() })
+    return { ok: true }
   })
 
   app.post('/api/companion/logout', async (request) => {
@@ -171,7 +188,7 @@ export async function registerCompanionRoutes(
     if (!states) {
       return reply.status(404).send({ error: missingTargetMessage(next) })
     }
-    const queue = sessionManager.removeFromQueue(next.id)
+    const queue = sessionManager.removeFromQueue(next.id, true)
     broadcastSession(context)
     return { ok: true, states, state: states[0], queue }
   })

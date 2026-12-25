@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_CANVAS_ELEMENTS } from '@verse-cast/shared'
+import { MAX_CANVAS_ELEMENTS, normalizeSlideCard } from '@verse-cast/shared'
 
 const contentPaneLayoutSchema = z.object({
   top: z.number().min(0).max(100),
@@ -230,6 +230,13 @@ export const themeConfigSchema = themeStyleSchema.extend({
 })
 
 export const transitionSchema = z.enum(['cut', 'fade'])
+
+export const slideCardSchema = z.unknown().transform((value, context) => {
+  const card = normalizeSlideCard(value)
+  if (card) return card
+  context.addIssue({ code: z.ZodIssueCode.custom, message: 'Annonce ou média vide.' })
+  return z.NEVER
+})
 
 export const songCueSchema = z.object({
   id: z.string().min(1),

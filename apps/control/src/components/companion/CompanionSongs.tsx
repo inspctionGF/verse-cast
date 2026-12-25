@@ -3,6 +3,7 @@ import { ArrowLeft, Search } from 'lucide-react'
 import type { SongCue, SongSlide, SongSummary } from '@verse-cast/shared'
 import { fetchCompanionSong, searchCompanionSongs } from '../../lib/companion-api'
 import { Switch } from '../regie/Switch'
+import { CompanionProposal } from './CompanionProposal'
 import { CompanionRow } from './CompanionRow'
 
 const SEARCH_DELAY_MS = 220
@@ -93,6 +94,8 @@ export function CompanionSongs(props: SongActions & { onQueue: (song: SongCue, t
   const [songs, setSongs] = useState<SongSummary[] | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  const [proposing, setProposing] = useState(false)
+  const [sent, setSent] = useState(false)
 
   // Relue à chaque retour à la liste : la régie a pu ajouter un chant entre-temps.
   useEffect(() => {
@@ -115,6 +118,17 @@ export function CompanionSongs(props: SongActions & { onQueue: (song: SongCue, t
     }
   }, [token, query, openId])
 
+  if (proposing) {
+    return (
+      <CompanionProposal
+        token={token}
+        onClose={(done) => {
+          setProposing(false)
+          setSent(done)
+        }}
+      />
+    )
+  }
   if (openId) return <CompanionSongSlides {...props} songId={openId} onBack={() => setOpenId(null)} />
 
   return (
@@ -124,6 +138,10 @@ export function CompanionSongs(props: SongActions & { onQueue: (song: SongCue, t
           <Search className="rg-icon" aria-hidden="true" />
           <input type="search" value={query} placeholder="Titre, auteur ou paroles" aria-label="Chercher un chant" onChange={(event) => setQuery(event.target.value)} />
         </label>
+        <button type="button" className="cp-chip" onClick={() => setProposing(true)}>
+          Proposer un chant
+        </button>
+        {sent ? <p role="status">Chant envoyé. La régie va le relire.</p> : null}
       </div>
       <section>
         {failed ? (

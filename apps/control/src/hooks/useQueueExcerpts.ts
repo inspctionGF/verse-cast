@@ -11,6 +11,11 @@ export function useQueueExcerpts(queue: QueuedVerse[]): Record<string, string> {
     for (const item of queue) {
       if (requested.current.has(item.id)) continue
       requested.current.add(item.id)
+      if (item.card) {
+        const { card } = item
+        setExcerpts((current) => ({ ...current, [item.id]: card.text }))
+        continue
+      }
       fetchVersePreview(item.reference, item.translation, { song: item.song })
         .then((data) => {
           const text = data.verses.map((verse) => verse.text).join(' ')

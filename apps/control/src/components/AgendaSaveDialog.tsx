@@ -55,7 +55,7 @@ export function AgendaSaveDialog({
     event.preventDefault()
     const trimmed = normalizeAgendaName(name)
     if (!trimmed) {
-      setNameError('Indiquez un nom pour l\'agenda.')
+      setNameError('Indiquez un nom pour le service.')
       return
     }
     onConfirm(trimmed, note.trim() || undefined)

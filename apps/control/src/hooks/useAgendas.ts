@@ -2,14 +2,18 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AgendaVerseItem, QueuedVerse, ServiceAgenda, ServiceAgendaSummary } from '@verse-cast/shared'
 import {
   deleteAgenda,
-  downloadAgendaFile,
+  downloadServiceFile,
   fetchAgenda,
   fetchAgendas,
-  importAgendaFile,
+  fetchServiceFileInfo,
   loadAgendaIntoQueue,
   saveAgenda,
   updateAgenda,
 } from '../lib/api'
+import { formatBytes } from '../lib/format-bytes'
+import { useDialogs } from '../components/dialogs/DialogsProvider'
+
+const LARGE_FILE_BYTES = 25 * 1024 ** 2
 
 interface UseAgendasOptions {
   /** Exécute une action serveur, verrouille l'interface et affiche l'erreur éventuelle. */
@@ -19,6 +23,7 @@ interface UseAgendasOptions {
 }
 
 export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
+  const { confirm } = useDialogs()
   const [agendas, setAgendas] = useState<ServiceAgendaSummary[]>([])
   const [selectedAgenda, setSelectedAgenda] = useState<ServiceAgenda | null>(null)
   const [missingSongs, setMissingSongs] = useState<string[]>([])
@@ -49,7 +54,7 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
         const { agenda } = await saveAgenda(name, items, description)
         await reload()
         setSelectedAgenda(agenda)
-        notify(`Agenda « ${agenda.name} » enregistré.`, 'success')
+        notify(`Service « ${agenda.name} » enregistré.`, 'success')
       }),
     [run, reload, notify],
   )
@@ -60,7 +65,7 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
         const { agenda } = await updateAgenda(id, patch)
         await reload()
         setSelectedAgenda(agenda)
-        notify(`Agenda « ${agenda.name} » mis à jour.`, 'success')
+        notify(`Service « ${agenda.name} » mis à jour.`, 'success')
       }),
     [run, reload, notify],
   )
@@ -71,7 +76,7 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
         await deleteAgenda(id)
         await reload()
         setSelectedAgenda((current) => (current?.id === id ? null : current))
-        notify('Agenda supprimé.', 'success')
+        notify('Service supprimé.', 'success')
       }),
     [run, reload, notify],
   )
@@ -81,31 +86,27 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
       run(async () => {
         const data = await loadAgendaIntoQueue(id)
         onQueueLoaded(data.queue)
-        notify(data.message ?? 'Agenda chargé dans le déroulé.', data.message ? 'info' : 'success')
+        notify(data.message ?? 'Service chargé dans le déroulé.', data.message ? 'info' : 'success')
       }),
     [run, notify, onQueueLoaded],
   )
 
-  const importFile = useCallback(
-    (payload: unknown) =>
-      run(async () => {
-        const { agenda } = await importAgendaFile(payload)
-        await reload()
-        setMissingSongs([])
-        setSelectedAgenda(agenda)
-        notify(`Agenda « ${agenda.name} » importé.`, 'success')
-      }),
-    [run, reload, notify],
-  )
+  const saveFile = useCallback(async (id: string) => {
+    let mediaBytes: number | null = null
+    await run(async () => {
+      mediaBytes = (await fetchServiceFileInfo(id)).mediaBytes
+    })
+    if (mediaBytes === null) return
+    if (mediaBytes > LARGE_FILE_BYTES) {
+      const accepted = await confirm({
+        title: 'Fichier volumineux',
+        message: `Les images et vidéos des thèmes pèsent ${formatBytes(mediaBytes)}. Trop lourd pour un e-mail : prévoyez une clé USB.`,
+        confirmLabel: 'Enregistrer',
+      })
+      if (!accepted) return
+    }
+    downloadServiceFile(id)
+  }, [run, confirm])
 
-  const exportFile = useCallback(
-    (agenda: ServiceAgenda) =>
-      void run(async () => {
-        await downloadAgendaFile(agenda.id)
-        notify(`Agenda « ${agenda.name} » exporté.`, 'success')
-      }),
-    [run, notify],
-  )
-
-  return { agendas, selectedAgenda, missingSongs, refresh, select, saveNew, update, remove, load, importFile, exportFile }
+  return { agendas, selectedAgenda, missingSongs, reload, refresh, select, saveNew, update, remove, load, saveFile }
 }

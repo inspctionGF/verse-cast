@@ -285,3 +285,13 @@
     gap: 0.5rem;
   }
 }
+
+.pf-port {
+  width: 6rem;
+  height: 1.875rem;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-field);
+  padding: 0 0.5rem;
+  color: var(--rg-ink);
+}

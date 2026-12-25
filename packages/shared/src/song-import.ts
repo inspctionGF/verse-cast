@@ -37,6 +37,7 @@ export function parseSongFile(filename: string, content: string): SongInput {
       lyrics: tidy.lyrics,
       arrangement: [],
       linesPerSlide: DEFAULT_LINES_PER_SLIDE,
+      ...(timed && timed.timings.length > 0 ? { timings: timed.timings } : {}),
     }
   }
   if (signature && Number(signature[1]) > SUPPORTED_VERSION) {

@@ -29,6 +29,15 @@
       "preload.cjs",
       "package.json"
     ],
+    "fileAssociations": [
+      {
+        "ext": "vsct",
+        "name": "VerseCast.Service",
+        "description": "Service VerseCast",
+        "mimeType": "application/vnd.versecast.service",
+        "role": "Editor"
+      }
+    ],
     "asarUnpack": [
       "**/node_modules/better-sqlite3/**",
       "**/node_modules/@stagetimerio/grandiose/dist/**"

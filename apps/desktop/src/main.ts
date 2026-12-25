@@ -15,6 +15,7 @@ import { hasExternalDisplay, listDesktopDisplays } from './displays.js'
 import { applyNdiAutoStart, getDesktopNdiInfo, reportNdiInfoToServer } from './ndi/desktop-api.js'
 import { installApplicationMenu, getDesktopMenuSections, runDesktopMenuAction } from './menu.js'
 import { resolveAppIconPath } from './app-icon.js'
+import { findServiceFile, ServiceFiles } from './service-files.js'
 import {
   initDesktopUpdater,
   registerDesktopUpdaterIpc,
@@ -70,6 +71,37 @@ let stageOutputs: StageOutputController | null = null
 let pastorMonitor: PastorMonitorController | null = null
 let serverProcess: ChildProcess | null = null
 let isQuitting = false
+
+const serviceFiles = new ServiceFiles({
+  apiBase: `http://localhost:${PORT}`,
+  getControlWindow: () => controlWindow,
+})
+
+// Une seule régie à la fois : un second lancement lui transmet son fichier. La sortie seule n'est pas concernée.
+const isPrimaryInstance = process.env.VERSE_CAST_OUTPUT_ONLY === '1' || app.requestSingleInstanceLock()
+if (!isPrimaryInstance) app.exit(0)
+
+const launchFile = findServiceFile(process.argv, process.cwd())
+if (launchFile) serviceFiles.open(launchFile)
+
+app.on('second-instance', (_event, argv, cwd) => {
+  const file = findServiceFile(argv, cwd)
+  if (file) {
+    serviceFiles.open(file)
+    return
+  }
+  if (!controlWindow || controlWindow.isDestroyed() || !controlWindow.isVisible()) return
+  if (controlWindow.isMinimized()) controlWindow.restore()
+  controlWindow.focus()
+})
+
+// macOS transmet un double-clic par cet événement, parfois avant que l'application soit prête.
+app.on('open-file', (event, path) => {
+  event.preventDefault()
+  serviceFiles.open(path)
+})
+
+ipcMain.handle('desktop:service-file-take', () => serviceFiles.take())
 let pendingQuitResolver: ((confirmed: boolean) => void) | null = null
 
 const nativeQuitDialogOptions = {
@@ -782,6 +814,7 @@ async function createWindows(): Promise<void> {
 }
 
 app.whenReady().then(async () => {
+  if (!isPrimaryInstance) return
   try {
     if (process.env.VERSE_CAST_OUTPUT_ONLY !== '1') {
       createSplashWindow()
@@ -802,6 +835,9 @@ app.whenReady().then(async () => {
       reloadPastorMonitor,
       reloadControl: reloadControlWindow,
       reloadOutput: reloadOutputWindows,
+      openServiceFile: () => {
+        void serviceFiles.choose()
+      },
       openPreferences: () => openPreferencesModal('general'),
       openAbout: () => openPreferencesModal('about'),
       checkForUpdates: () => {
@@ -848,6 +884,7 @@ app.whenReady().then(async () => {
     if (process.env.VERSE_CAST_OUTPUT_ONLY !== '1') {
       controlWindow?.show()
       controlWindow?.focus()
+      serviceFiles.start()
     }
 
     initDesktopUpdater(() => controlWindow)

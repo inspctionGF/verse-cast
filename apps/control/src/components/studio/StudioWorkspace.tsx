@@ -83,16 +83,18 @@ export function StudioWorkspace({ queueCount, onAir, ...panels }: StudioWorkspac
 
   const rundownMax = ceilingFor('rundown', box.height * 0.4)
   const rundownHeight = clampSize('rundown', sizes.rundown, rundownMax)
-  const centerHeight = box.height - rundownHeight - STUDIO_HANDLE_SIZE
+  // En Préparation, le service prend toute la hauteur : le déroulé est celui du Direct.
+  const centerHeight = preparing ? box.height : box.height - rundownHeight - STUDIO_HANDLE_SIZE
   const monitorsMax = ceilingFor('monitors', centerHeight - STUDIO_HANDLE_SIZE - GRID_MIN_HEIGHT)
   const monitorsHeight = clampSize('monitors', sizes.monitors || centerHeight * 0.44, monitorsMax)
   const preparationMonitorHeight = Math.min((sideWidth * 9) / 16 + MONITOR_CHROME, centerHeight * 0.5)
 
   const dockMax = ceilingFor('dock', box.width - STUDIO_HANDLE_SIZE - SPLIT_MONITOR_MIN_WIDTH)
   const dockWidth = clampSize('dock', sizes.dock || box.width * 0.52, dockMax)
-  const activeView = mode === 'split' && view === 'monitors' ? 'grid' : view
+  const activeView = (mode === 'split' && view === 'monitors') || (preparing && view === 'rundown') ? 'grid' : view
 
   const isVisible = (panel: StudioView): boolean => {
+    if (preparing && panel === 'rundown') return false
     if (mode === 'compact') return activeView === panel
     if (mode === 'split') return panel === 'monitors' || activeView === panel
     if (panel === 'navigator') return navigatorOpen
@@ -131,8 +133,8 @@ export function StudioWorkspace({ queueCount, onAir, ...panels }: StudioWorkspac
       ]
         .filter(Boolean)
         .join(' '),
-      gridTemplateRows: `${preparing ? preparationMonitorHeight : monitorsHeight}px ${gap} minmax(0, 1fr) ${gap} ${rundownHeight}px`,
-      gridTemplateAreas: [...upper, span('h-rundown'), span('rundown')].join(' '),
+      gridTemplateRows: `${preparing ? preparationMonitorHeight : monitorsHeight}px ${gap} minmax(0, 1fr)${preparing ? '' : ` ${gap} ${rundownHeight}px`}`,
+      gridTemplateAreas: [...upper, ...(preparing ? [] : [span('h-rundown'), span('rundown')])].join(' '),
     }
   })()
 
@@ -200,7 +202,7 @@ export function StudioWorkspace({ queueCount, onAir, ...panels }: StudioWorkspac
         />
       ) : null}
 
-      {isWide ? (
+      {isWide ? preparing ? null : (
         <ResizeHandle
           orientation="horizontal"
           style={{ gridArea: 'h-rundown' }}
@@ -215,7 +217,7 @@ export function StudioWorkspace({ queueCount, onAir, ...panels }: StudioWorkspac
         />
       ) : (
         <div className="rg-dock-tabs" role="tablist" aria-label="Vues de la régie">
-          {TABS.filter((tab) => mode === 'compact' || tab.view !== 'monitors').map(({ view: tab, label, icon: Icon }) => (
+          {TABS.filter((tab) => (mode === 'compact' || tab.view !== 'monitors') && !(preparing && tab.view === 'rundown')).map(({ view: tab, label, icon: Icon }) => (
             <button
               key={tab}
               type="button"
@@ -226,7 +228,7 @@ export function StudioWorkspace({ queueCount, onAir, ...panels }: StudioWorkspac
               onClick={() => showView(tab)}
             >
               <Icon className="rg-icon" aria-hidden="true" />
-              <span>{label}</span>
+              <span>{preparing && tab === 'grid' ? 'Service' : preparing && tab === 'side' ? 'Réglages' : label}</span>
               {tab === 'rundown' && queueCount > 0 ? <span className="rg-count">{queueCount}</span> : null}
               {tab === 'monitors' && onAir ? <span className="rg-air-dot" aria-label="À l'antenne" /> : null}
             </button>

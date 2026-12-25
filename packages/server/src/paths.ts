@@ -69,6 +69,10 @@ export function getSessionPath(): string {
   return process.env.SESSION_PATH ?? join(dirname(getSettingsPath()), 'session.json')
 }
 
+export function getProposalsPath(): string {
+  return process.env.PROPOSALS_PATH ?? join(dirname(getSettingsPath()), 'chants-proposes.json')
+}
+
 export function getTimerPath(): string {
   return process.env.TIMER_PATH ?? join(dirname(getSettingsPath()), 'timer.json')
 }

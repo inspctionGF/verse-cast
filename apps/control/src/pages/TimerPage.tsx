@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, ClipboardPaste, Italic, Pause, Play, Plus, SkipForward, Square, Trash2, Underline, Zap } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, ClipboardPaste, Download, FolderOpen, Italic, Pause, Play, Plus, SkipForward, Square, Trash2, Underline, Zap } from 'lucide-react'
 import {
   createTimerSettings,
   DEFAULT_THEME,
@@ -10,8 +10,10 @@ import {
   MAX_TIMER_STEPS,
   parseTimerProgram,
   readTimer,
+  readTimerProgram,
   stageRole,
   timerRemaining,
+  writeTimerProgram,
   type DisplayState,
   type StageConfig,
   type TimerAction,
@@ -296,6 +298,7 @@ function Program({ settings, timer, now, stepIndex, onChange, act, notify }: Pro
   const { confirm } = useDialogs()
   const { steps, autoNext, idealEnd } = settings
   const [pasted, setPasted] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
   const end = estimateTimerEnd({ run: timer.run, steps }, now)
   const setStep = (id: string, patch: Partial<TimerStep>) => onChange({ steps: steps.map((step) => (step.id === id ? { ...step, ...patch } : step)) })
   const move = (index: number, offset: 1 | -1) => {
@@ -320,16 +323,35 @@ function Program({ settings, timer, now, stepIndex, onChange, act, notify }: Pro
     return Math.round((end - ideal) / MINUTE)
   })()
 
-  const importProgram = async () => {
-    const parsed = parseTimerProgram(pasted).slice(0, MAX_TIMER_STEPS)
-    if (parsed.length === 0) {
-      notify('Aucune étape reconnue dans ce texte.', 'error')
-      return
-    }
-    if (steps.length > 0 && !(await confirm({ title: 'Remplacer le programme ?', message: `Les ${steps.length} étapes actuelles laisseront place à ${parsed.length} étape${parsed.length > 1 ? 's' : ''}.`, confirmLabel: 'Remplacer', danger: true }))) return
-    onChange({ steps: parsed.map(newStep) })
-    setPasted('')
+  const replaceSteps = async (found: Array<Omit<TimerStep, 'id'>>, rest: Partial<TimerSettings> = {}) => {
+    const parsed = found.slice(0, MAX_TIMER_STEPS)
+    if (steps.length > 0 && !(await confirm({ title: 'Remplacer le programme ?', message: `Les ${steps.length} étapes actuelles laisseront place à ${parsed.length} étape${parsed.length > 1 ? 's' : ''}.`, confirmLabel: 'Remplacer', danger: true }))) return false
+    onChange({ steps: parsed.map(newStep), ...rest })
     notify(`${parsed.length} étape${parsed.length > 1 ? 's' : ''} ajoutée${parsed.length > 1 ? 's' : ''}.`, 'success')
+    return true
+  }
+
+  const importProgram = async () => {
+    const parsed = parseTimerProgram(pasted)
+    if (parsed.length === 0) notify('Aucune étape reconnue dans ce texte.', 'error')
+    else if (await replaceSteps(parsed)) setPasted('')
+  }
+
+  const openFile = async (file: File) => {
+    try {
+      const { steps: found, ...rest } = readTimerProgram(await file.text())
+      await replaceSteps(found, rest)
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Fichier illisible.', 'error')
+    }
+  }
+
+  const exportFile = () => {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([writeTimerProgram({ steps, idealEnd, autoNext })], { type: 'application/json' }))
+    link.download = 'programme-du-culte.json'
+    link.click()
+    URL.revokeObjectURL(link.href)
   }
 
   return (
@@ -377,6 +399,29 @@ function Program({ settings, timer, now, stepIndex, onChange, act, notify }: Pro
           </p>
         ) : null}
         <SwitchField label="Enchaîner les étapes seul" checked={autoNext} onChange={(value) => onChange({ autoNext: value })} />
+      </Section>
+      <Section title="Fichier" open>
+        <div className="rg-design-row">
+          <button type="button" className="rg-btn" disabled={steps.length === 0} onClick={exportFile}>
+            <Download className="rg-icon-sm" aria-hidden="true" />
+            Enregistrer
+          </button>
+          <button type="button" className="rg-btn" onClick={() => fileRef.current?.click()}>
+            <FolderOpen className="rg-icon-sm" aria-hidden="true" />
+            Ouvrir
+          </button>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,.ldsch"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void openFile(file)
+          }}
+        />
       </Section>
       <Section title="Coller l’ordre du culte" open={steps.length === 0}>
         <textarea value={pasted} placeholder={'10:00 Accueil\n10:15 Louange\nPrédication – 35 min\nAnnonces : 5'} aria-label="Ordre du culte" onChange={(event) => setPasted(event.target.value)} />

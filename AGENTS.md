@@ -21,3 +21,12 @@
 - Minuteur : aspect et alertes dans `timer.look` (`timer-look.ts`), page `/minuteur`. Lire la valeur affichée avec `readTimer`, qui gère aussi le chronomètre.
 - Médias : image ou vidéo (`isVideoUrl`), toujours copiés dans `data/assets` pour marcher hors ligne. Recherche en ligne dans `library.ts` (Wikimedia, Pexels, Pixabay). Unsplash est exclu : ses règles interdisent de garder une copie locale. Les clés restent sur le serveur (`settings.mediaKeys`).
 - `timer.onAir` : sorties que le minuteur occupe ; tout envoi vers une sortie l'en retire (`releaseTimer`).
+- Clicker, MIDI, OSC et défilement automatique passent par `Controller.run` (`packages/server/src/control/`) et `POST /api/command`. Le MIDI est lu par le navigateur (`lib/midi.ts`), l'OSC par le serveur.
+- Un chant peut figurer plusieurs fois dans le déroulé ; un verset en double est refusé.
+- `/dock` : compagnon sans code pour OBS, accordé seulement aux connexions locales.
+- EasyWorship 6/7 : toujours lire une copie de `Songs.db` et `SongWords.db`, jamais les originaux.
+- Fichier de service `.vsct` (archive ZIP, `services/service-file.ts`, types dans `packages/shared/src/service-file.ts`) : `service.json` plus `medias/`. Ouverture en deux temps, résumé puis choix copie ou remplacement ; rien n'est écrit avant. Un thème reçu perd `customHtml` et `customCss`. Ne jamais utiliser un nom ou un identifiant venu d'un fichier comme chemin (`isAgendaId`).
+- Ouverture depuis le système : `apps/desktop/src/service-files.ts`. Icônes `build/vsct.ico` et `vsct.icns` générées par `npm run icons:generate`, trouvées par electron-builder grâce à leur nom.
+- Service (ex-« agenda », nom gardé dans le code et l'API) : `AgendaVerseItem` peut être un verset, un chant, une carte (`card` : annonce ou média, `slide-card.ts`), une partie (`kind: 'section'`) ou un temps (`kind: 'step'`), ces deux derniers jamais projetés. Horaires, modèles, report et étapes du Minuteur : `service-plan.ts`. Toute fonction qui traite versets et chants doit aussi traiter les cartes.
+- Un média est appliqué par `applyCardTheme` dans `VerseOverlay`, pas par le serveur : il a sa propre scène (`contentKindOf`).
+- Préparation : `useServiceEditor` (enregistrement automatique, annulation) et `components/service/`. Le déroulé du Direct est une copie : `session.json` garde `service`, `played` et le `sourceId` de chaque élément.

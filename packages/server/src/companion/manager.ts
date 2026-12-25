@@ -7,6 +7,8 @@ interface CompanionSession {
   token: string
   createdAt: number
   expiresAt: number
+  /** Ouverte sur l'ordinateur de la régie : ni PIN, ni compagnon activé. */
+  local: boolean
 }
 
 const sessions = new Map<string, CompanionSession>()
@@ -51,7 +53,7 @@ export function setupCompanion(options: {
   if (!options.enabled) {
     settings.companionEnabled = false
     writeSettingsFile(settings)
-    sessions.clear()
+    for (const [token, session] of sessions) if (!session.local) sessions.delete(token)
     return { enabled: false }
   }
 
@@ -75,21 +77,21 @@ export function verifyCompanionPin(pin: string): boolean {
   return settings.companionPinHash === hashPin(pin.trim(), settings.companionPinSalt)
 }
 
-export function createCompanionSession(): { token: string; expiresAt: string } | null {
-  if (!getCompanionEnabled()) return null
+export function createCompanionSession(local = false): { token: string; expiresAt: string } | null {
+  if (!local && !getCompanionEnabled()) return null
   purgeExpiredSessions()
   const token = randomUUID()
   const createdAt = Date.now()
   const expiresAt = createdAt + SESSION_TTL_MS
-  sessions.set(token, { token, createdAt, expiresAt })
+  sessions.set(token, { token, createdAt, expiresAt, local })
   return { token, expiresAt: new Date(expiresAt).toISOString() }
 }
 
 export function validateCompanionToken(token: string | undefined): boolean {
-  if (!token || !getCompanionEnabled()) return false
+  if (!token) return false
   purgeExpiredSessions()
   const session = sessions.get(token)
-  if (!session) return false
+  if (!session || (!session.local && !getCompanionEnabled())) return false
   if (session.expiresAt <= Date.now()) {
     sessions.delete(token)
     return false

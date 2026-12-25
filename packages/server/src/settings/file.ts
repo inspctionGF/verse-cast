@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { MediaSourceId, ThemeDraft, ThemePreset } from '@verse-cast/shared'
+import type { MediaSourceId, ObsConnection, OscSettings, ThemeDraft, ThemePreset } from '@verse-cast/shared'
 import {
   DEFAULT_APP_PREFERENCES,
   createDefaultStageRegistry,
@@ -25,6 +25,8 @@ export interface SettingsFile {
   stageThemeDrafts?: StageThemeDraft[]
   /** Clés des sites de médias, propres à l'église. */
   mediaKeys?: Partial<Record<MediaSourceId, string>>
+  osc?: OscSettings
+  obs?: ObsConnection
 }
 
 export function readSettingsFile(): SettingsFile {
@@ -57,6 +59,8 @@ export function readSettingsFile(): SettingsFile {
       liveStageIds: registry.liveStageIds,
       stageThemeDrafts: parsed.stageThemeDrafts ?? [],
       mediaKeys: parsed.mediaKeys,
+      osc: parsed.osc,
+      obs: parsed.obs,
     }
   } catch {
     return {

@@ -58,7 +58,7 @@ export function HistoryList({ history, onSelect, onClear }: HistoryListProps) {
           {shown.map((entry) => (
             <li key={entry.id}>
               <button type="button" className="rg-row rg-row-tall rg-row-icon" title={entry.text} onClick={() => onSelect(entry)}>
-                <ContentIcon song={Boolean(entry.song)} />
+                <ContentIcon song={Boolean(entry.song)} card={entry.card} />
                 <span className="rg-row-title rg-ref">{entry.reference}</span>
                 <span className="rg-row-meta">{entry.song ? '' : entry.translation}</span>
                 <span className="rg-row-sub">{formatRelativeTime(entry.displayedAt)}</span>

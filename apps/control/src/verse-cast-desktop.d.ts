@@ -1,3 +1,5 @@
+import type { ServiceFilePreview } from '@verse-cast/shared'
+
 export type PreferencesSection =
   | 'general'
   | 'appearance'
@@ -72,6 +74,9 @@ export interface VerseCastDesktopBridge {
   stopStageProjection: (stageId: string) => Promise<{ ok: boolean }>
   onDisplaysChanged: (callback: (payload: DesktopDisplaysPayload) => void) => () => void
   onOpenPreferences: (callback: (section: PreferencesSection) => void) => () => void
+  /** Fichier de service ouvert depuis le système ; `null` s'il n'y en a pas. */
+  takeServiceFile: () => Promise<{ preview?: ServiceFilePreview; error?: string } | null>
+  onServiceFile: (callback: () => void) => () => void
   getUpdateStatus: () => Promise<DesktopUpdateStatus>
   checkForUpdates: () => Promise<DesktopUpdateStatus>
   installUpdate: () => Promise<{ ok: boolean }>

@@ -1,10 +1,10 @@
 import { z } from 'zod'
-import { normalizeAgendaFile, type AgendaExport, type ServiceAgenda, type Song } from '@verse-cast/shared'
+import { normalizeAgendaFile, type AgendaExport, type ServiceAgenda, type ServiceOpenMode, type Song } from '@verse-cast/shared'
 import { songBody } from '../routes/songs.js'
 import { importAgenda } from '../settings/agendas.js'
 import { adoptSong, getSong } from './store.js'
 
-const bundledSongs = z.array(songBody.extend({ id: z.string().min(1).max(100) })).max(500)
+export const bundledSongs = z.array(songBody.extend({ id: z.string().min(1).max(100) })).max(500)
 
 /** Agenda accompagné des chants qu'il cite, pour un autre ordinateur. */
 export function bundleAgenda(agenda: ServiceAgenda): AgendaExport {
@@ -13,16 +13,14 @@ export function bundleAgenda(agenda: ServiceAgenda): AgendaExport {
   return songs.length > 0 ? { ...agenda, songs } : agenda
 }
 
-export function importAgendaBundle(raw: unknown): ServiceAgenda {
+export function importAgendaBundle(raw: unknown, mode?: ServiceOpenMode): ServiceAgenda {
   const agenda = normalizeAgendaFile(raw)
   const songs = bundledSongs.safeParse((raw as Partial<AgendaExport> | null)?.songs ?? [])
-  if (!agenda || !songs.success) return importAgenda(songs.success ? raw : null)
+  if (!agenda || !songs.success) return importAgenda(songs.success ? raw : null, mode)
 
   const localIds = new Map(songs.data.map(({ id, ...song }) => [id, adoptSong(id, song)]))
-  return importAgenda({
-    ...agenda,
-    items: agenda.items.map((item) =>
-      item.song ? { ...item, song: { ...item.song, id: localIds.get(item.song.id) ?? item.song.id } } : item,
-    ),
-  })
+  const items = agenda.items.map((item) =>
+    item.song ? { ...item, song: { ...item.song, id: localIds.get(item.song.id) ?? item.song.id } } : item,
+  )
+  return importAgenda({ ...agenda, items }, mode)
 }

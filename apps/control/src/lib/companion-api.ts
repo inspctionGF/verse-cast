@@ -5,7 +5,7 @@ import type {
   CompanionSetupResult,
   CompanionStatus,
   SearchResult,
-  SongCue, SongSlide, SongSummary,
+  SlideCard, SongCue, SongSlide, SongSummary,
   StagesRuntimeResponse,
 } from '@verse-cast/shared'
 import { COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
@@ -91,6 +91,7 @@ export async function companionPreview(
   dual = false,
   secondaryTranslation?: string,
   song?: SongCue,
+  card?: SlideCard,
 ): Promise<CompanionPreviewResult | null> {
   const headers = new Headers({ 'Content-Type': 'application/json' })
   headers.set(COMPANION_TOKEN_HEADER, token)
@@ -100,7 +101,7 @@ export async function companionPreview(
     response = await fetch('/api/companion/preview', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song }),
+      body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song, card }),
     })
   } catch {
     throw new Error('Connexion au serveur impossible. Vérifiez le réseau local.')
@@ -117,10 +118,10 @@ export async function companionPreview(
 }
 
 export function companionDisplay(token: string, { reference, ...item }: CompanionPreviewItem & { stageIds?: string[] }): Promise<{ ok: boolean }> {
-  const { translation, dual, secondaryTranslation, song, stageIds } = item
+  const { translation, dual, secondaryTranslation, song, card, stageIds } = item
   return companionRequest('/api/companion/display', token, {
     method: 'POST',
-    body: JSON.stringify({ ref: reference, translation, dual, secondaryTranslation, song, stageIds }),
+    body: JSON.stringify({ ref: reference, translation, dual, secondaryTranslation, song, card, stageIds }),
   })
 }
 
@@ -135,4 +136,13 @@ export function companionToggleBlack(token: string): Promise<{ ok: boolean }> {
 
 export function companionReset(token: string): Promise<{ ok: boolean }> {
   return companionRequest('/api/companion/reset', token, { method: 'POST', body: '{}' })
+}
+
+/** Session sans code, accordée seulement sur l'ordinateur de la régie. */
+export function openLocalCompanion(): Promise<CompanionLoginResult> {
+  return companionRequest('/api/companion/local', null, { method: 'POST', body: '{}' })
+}
+
+export function proposeCompanionSong(token: string, song: { title: string; lyrics: string; from: string }): Promise<{ ok: boolean }> {
+  return companionRequest('/api/companion/proposals', token, { method: 'POST', body: JSON.stringify(song) })
 }

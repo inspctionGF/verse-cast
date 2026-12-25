@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Cable, Info, MonitorSmartphone, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, Cable, Gamepad2, Info, MonitorSmartphone, SlidersHorizontal } from 'lucide-react'
 import type { ThemePreset } from '@verse-cast/shared'
 import { DesktopTitleBar } from '../components/DesktopTitleBar'
 import { AboutSection } from '../components/preferences/AboutSection'
+import { ControlSection } from '../components/preferences/ControlSection'
 import { DevicesSection } from '../components/preferences/DevicesSection'
 import { GeneralSection } from '../components/preferences/GeneralSection'
 import { NdiSection } from '../components/preferences/NdiSection'
@@ -16,6 +17,7 @@ import { fetchThemes, fetchTranslations, setActiveTheme } from '../lib/api'
 const ICONS: Record<PreferencesSection, typeof Info> = {
   general: SlidersHorizontal,
   broadcast: MonitorSmartphone,
+  control: Gamepad2,
   ndi: Cable,
   about: Info,
 }
@@ -80,6 +82,8 @@ export function PreferencesPage() {
             <GeneralSection deck={deck} translations={translations} themes={themes.presets} activeThemeId={themes.activeThemeId} onThemeChange={(themeId) => void changeTheme(themeId)} />
           ) : section === 'broadcast' ? (
             <DevicesSection />
+          ) : section === 'control' ? (
+            <ControlSection />
           ) : section === 'ndi' ? (
             <NdiSection />
           ) : (

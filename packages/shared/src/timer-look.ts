@@ -1,4 +1,4 @@
-import { formatTimer, timerRemaining, type TimerRun, type TimerStep } from './timer.js'
+import { formatTimer, MAX_TIMER_MINUTES, timerRemaining, type TimerRun, type TimerStep } from './timer.js'
 
 /** `auto` : 05:00 puis 1:05:00. `short` : 5:00. `hours` : 00:05:00. */
 export type TimerFormat = 'auto' | 'short' | 'hours'
@@ -151,4 +151,42 @@ export function parseTimerProgram(text: string): Array<Omit<TimerStep, 'id'>> {
     const gap = start !== null && following != null ? (following - start + 1440) % 1440 : 0
     return { label, minutes: Math.max(1, minutes ?? (gap || DEFAULT_STEP_MINUTES)) }
   })
+}
+
+// --- Programme en fichier ------------------------------------------------------------------------
+
+export interface TimerProgram {
+  steps: Array<Omit<TimerStep, 'id'>>
+  idealEnd: string | null
+  autoNext?: boolean
+}
+
+const PROGRAM_FORMAT = 'versecast-minuteur'
+const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export const writeTimerProgram = (program: TimerProgram): string =>
+  JSON.stringify({ format: PROGRAM_FORMAT, version: 1, ...program, steps: program.steps.map(({ label, minutes }) => ({ label, minutes })) }, null, 2)
+
+/** Lit un programme VerseCast, ou un programme LyricDisplay (.ldsch). Une étape sans durée reçoit 10 minutes. */
+export function readTimerProgram(text: string): TimerProgram {
+  const unreadable = () => new Error('Ce fichier n’est pas un programme de minuteur.')
+  let data: Record<string, unknown>
+  try {
+    data = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    throw unreadable()
+  }
+  const isOurs = data?.format === PROGRAM_FORMAT
+  const items = isOurs ? data.steps : data?.items
+  if (!Array.isArray(items) || (!isOurs && data.format !== undefined && data.format !== 'lyricdisplay-schedule')) throw unreadable()
+  const steps = (items as Array<Record<string, unknown>>).flatMap((item) => {
+    const label = String(item?.label ?? item?.title ?? '').trim().slice(0, 80)
+    const minutes = Number(item?.minutes ?? item?.durationMinutes ?? Number(item?.durationMs) / 60_000)
+    if (!label && !(minutes > 0)) return []
+    return [{ label, minutes: minutes > 0 && item.timed !== false ? Math.min(MAX_TIMER_MINUTES, Math.max(1, Math.round(minutes))) : DEFAULT_STEP_MINUTES }]
+  })
+  if (steps.length === 0) throw unreadable()
+  const end = isOurs ? data.idealEnd : data.idealEndTime
+  const auto = isOurs ? data.autoNext : data.autoStartNext
+  return { steps, idealEnd: typeof end === 'string' && TIME_OF_DAY.test(end) ? end : null, ...(typeof auto === 'boolean' ? { autoNext: auto } : {}) }
 }

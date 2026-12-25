@@ -20,12 +20,14 @@ const timerAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stop') }),
 ])
 
+export function publishTimer(context: DisplayContext, state: TimerState) {
+  context.wsHub.broadcast({ type: 'timer:sync', payload: state })
+  broadcastLiveStages(context.programManager, context.stageManager, context.wsHub)
+  return { ok: true, timer: state }
+}
+
 export function registerTimerRoutes(app: FastifyInstance, timer: TimerManager, context: DisplayContext): void {
-  const publish = (state: TimerState) => {
-    context.wsHub.broadcast({ type: 'timer:sync', payload: state })
-    broadcastLiveStages(context.programManager, context.stageManager, context.wsHub)
-    return { ok: true, timer: state }
-  }
+  const publish = (state: TimerState) => publishTimer(context, state)
 
   timer.onAutoAdvance = publish
   app.addHook('onClose', async () => timer.dispose())

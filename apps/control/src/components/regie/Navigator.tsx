@@ -19,7 +19,7 @@ interface NavigatorProps {
 const TABS = [
   { id: 'library', label: 'Bible', icon: BookOpen },
   { id: 'songs', label: 'Chants', icon: Music },
-  { id: 'agendas', label: 'Agendas', icon: CalendarDays },
+  { id: 'agendas', label: 'Services', icon: CalendarDays },
   { id: 'history', label: 'Historique', icon: History },
 ] as const
 

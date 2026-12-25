@@ -8,13 +8,18 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { AgendaVerseItem, ServiceAgenda, ServiceAgendaSummary } from '@verse-cast/shared'
+import type { AgendaVerseItem, ServiceAgenda, ServiceAgendaSummary, ServiceOpenMode } from '@verse-cast/shared'
 import {
   agendaNameKey,
   agendaToSummary,
+  createAgendaId,
   createServiceAgenda,
+  createServiceItemId,
+  isAgendaId,
   normalizeAgendaFile,
   normalizeAgendaName,
+  normalizeAgendaVerseItem,
+  suggestUniqueAgendaName,
 } from '@verse-cast/shared'
 import { getAgendasPath } from '../paths.js'
 
@@ -26,6 +31,19 @@ function ensureAgendasDir(): string {
 
 function agendaFilePath(id: string): string {
   return join(getAgendasPath(), `${id}.json`)
+}
+
+/** Les réglages facultatifs qu'un formulaire peut changer ou vider. */
+type AgendaOptions = Pick<Partial<ServiceAgenda>, 'startsAt' | 'template'>
+
+/** Chaque élément garde un identifiant, même venu d'un ancien fichier. */
+const withItemIds = (items: AgendaVerseItem[]): AgendaVerseItem[] => {
+  const seen = new Set<string>()
+  return items.flatMap((raw) => normalizeAgendaVerseItem(raw) ?? []).map((item) => {
+    const id = item.id && !seen.has(item.id) ? item.id : createServiceItemId()
+    seen.add(id)
+    return item.id === id ? item : { ...item, id }
+  })
 }
 
 function writeAgendaFile(agenda: ServiceAgenda): void {
@@ -42,13 +60,14 @@ function writeAgendaFile(agenda: ServiceAgenda): void {
 }
 
 function readAgendaFile(id: string): ServiceAgenda | null {
+  if (!isAgendaId(id)) return null
   const path = agendaFilePath(id)
   if (!existsSync(path)) return null
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8')) as unknown
     const agenda = normalizeAgendaFile(raw)
     if (!agenda) return null
-    return { ...agenda, id }
+    return { ...agenda, id, items: withItemIds(agenda.items) }
   } catch {
     return null
   }
@@ -88,6 +107,7 @@ export function saveAgenda(
   name: string,
   items: AgendaVerseItem[],
   description?: string,
+  { startsAt, template }: AgendaOptions = {},
 ): ServiceAgenda {
   const normalizedName = normalizeAgendaName(name)
   if (!normalizedName) {
@@ -103,14 +123,18 @@ export function saveAgenda(
     throw error
   }
 
-  const agenda = createServiceAgenda(normalizedName, items, description)
+  const agenda: ServiceAgenda = {
+    ...createServiceAgenda(normalizedName, withItemIds(items), description),
+    ...(startsAt ? { startsAt } : {}),
+    ...(template ? { template } : {}),
+  }
   writeAgendaFile(agenda)
   return agenda
 }
 
 export function updateAgenda(
   id: string,
-  patch: { name?: string; description?: string; items?: AgendaVerseItem[] },
+  patch: { name?: string; description?: string; items?: AgendaVerseItem[] } & AgendaOptions,
 ): ServiceAgenda | null {
   const current = readAgendaFile(id)
   if (!current) return null
@@ -134,7 +158,9 @@ export function updateAgenda(
     name: nextName,
     description:
       patch.description !== undefined ? patch.description.trim() || undefined : current.description,
-    items: patch.items ?? current.items,
+    startsAt: patch.startsAt !== undefined ? patch.startsAt || undefined : current.startsAt,
+    template: patch.template !== undefined ? patch.template || undefined : current.template,
+    items: patch.items ? withItemIds(patch.items) : current.items,
     updatedAt: new Date().toISOString(),
   }
 
@@ -143,13 +169,20 @@ export function updateAgenda(
 }
 
 export function deleteAgenda(id: string): boolean {
+  if (!isAgendaId(id)) return false
   const path = agendaFilePath(id)
   if (!existsSync(path)) return false
   unlinkSync(path)
   return true
 }
 
-export function importAgenda(raw: unknown, replaceId = true): ServiceAgenda {
+/** Agenda local qui correspond à un fichier : le même, ou un autre du même nom. */
+export function findAgendaTwin({ id, name }: Pick<ServiceAgenda, 'id' | 'name'>): ServiceAgenda | null {
+  return readAgendaFile(id) ?? findAgendaByName(name)
+}
+
+/** Une copie reçoit un nom libre : seul « replace » peut écraser un agenda existant. */
+export function importAgenda(raw: unknown, mode: ServiceOpenMode = 'copy'): ServiceAgenda {
   const agenda = normalizeAgendaFile(raw)
   if (!agenda) {
     const error = new Error('Fichier d\'agenda invalide.')
@@ -157,21 +190,15 @@ export function importAgenda(raw: unknown, replaceId = true): ServiceAgenda {
     throw error
   }
 
-  if (!replaceId) {
-    const existing = readAgendaFile(agenda.id)
-    if (existing) {
-      const error = new Error('Un agenda avec cet identifiant existe déjà.')
-      error.name = 'AgendaIdExistsError'
-      throw error
-    }
-  } else {
-    const conflict = findAgendaByName(agenda.name)
-    if (conflict) {
-      agenda.id = conflict.id
-    }
+  const twin = findAgendaTwin(agenda)
+  const others = listAgendas().filter((item) => mode === 'copy' || item.id !== twin?.id)
+  const imported: ServiceAgenda = {
+    ...agenda,
+    id: !twin ? agenda.id : mode === 'replace' ? twin.id : createAgendaId(),
+    name: suggestUniqueAgendaName(agenda.name, others),
+    items: withItemIds(agenda.items),
+    updatedAt: new Date().toISOString(),
   }
-
-  agenda.updatedAt = new Date().toISOString()
-  writeAgendaFile(agenda)
-  return agenda
+  writeAgendaFile(imported)
+  return imported
 }

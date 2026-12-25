@@ -31,7 +31,7 @@ export function useCompanionRemote({ token, direct, onError, onSent }: Companion
 
   const load = useCallback(
     async (item: CompanionItem): Promise<Prepared | null> => {
-      const found = await companionPreview(token, item.reference, item.translation, item.dual, item.secondaryTranslation, item.song)
+      const found = await companionPreview(token, item.reference, item.translation, item.dual, item.secondaryTranslation, item.song, item.card)
       return found && { item: { ...item, reference: item.song ? found.reference : item.reference }, verses: found.verses }
     },
     [token],
@@ -39,7 +39,8 @@ export function useCompanionRemote({ token, direct, onError, onSent }: Companion
 
   /** Diapositive ou verset voisin ; `null` au bout du chant ou du livre. */
   const neighbour = useCallback(
-    async ({ reference, translation, dual, secondaryTranslation, song, rest = [] }: CompanionItem, direction: 'prev' | 'next') => {
+    async ({ reference, translation, dual, secondaryTranslation, song, card, rest = [] }: CompanionItem, direction: 'prev' | 'next') => {
+      if (card) return null
       const base = { translation, dual, secondaryTranslation }
       if (song) {
         const slide = song.slide + (direction === 'next' ? 1 : -1)
@@ -85,7 +86,7 @@ export function useCompanionRemote({ token, direct, onError, onSent }: Companion
   const prepare = (item: CompanionItem) =>
     run(async () => {
       const found = await load(item)
-      if (!found) throw new Error(item.song ? 'Ce chant n’est plus dans la bibliothèque.' : `${item.reference} n’existe pas en ${item.translation}.`)
+      if (!found) throw new Error(item.card ? 'Ce média n’est plus dans la médiathèque.' : item.song ? 'Ce chant n’est plus dans la bibliothèque.' : `${item.reference} n’existe pas en ${item.translation}.`)
       setPrepared(found)
       companionHaptic(8)
     })

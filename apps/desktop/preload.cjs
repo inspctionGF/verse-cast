@@ -56,6 +56,14 @@ contextBridge.exposeInMainWorld('verseCastDesktop', {
     ipcRenderer.on('desktop:open-preferences', handler)
     return () => ipcRenderer.removeListener('desktop:open-preferences', handler)
   },
+  takeServiceFile() {
+    return ipcRenderer.invoke('desktop:service-file-take')
+  },
+  onServiceFile(callback) {
+    const handler = () => callback()
+    ipcRenderer.on('desktop:service-file', handler)
+    return () => ipcRenderer.removeListener('desktop:service-file', handler)
+  },
   getUpdateStatus() {
     return ipcRenderer.invoke('desktop:update-get-status')
   },

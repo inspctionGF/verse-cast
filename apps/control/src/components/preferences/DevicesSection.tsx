@@ -28,6 +28,7 @@ export function DevicesSection() {
         {network.stages.map((stage) => (
           <LinkRow key={stage.id} label={stage.name} url={stage.outputTransparentUrl} />
         ))}
+        <LinkRow label="Panneau de commande dans OBS" url={`${window.location.protocol}//127.0.0.1:${window.location.port}/dock`} />
       </SettingGroup>
       {others.length > 0 ? (
         <SettingGroup title="Si un appareil ne se connecte pas" hint={`Remplacez ${network.lanHost} par une autre adresse de cet ordinateur.`}>

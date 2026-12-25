@@ -1,7 +1,9 @@
 export const SHORTCUTS: ReadonlyArray<{ keys: string; label: string }> = [
   { keys: 'Entrée', label: "Envoyer l'aperçu au programme" },
   { keys: 'N ou Espace', label: "Envoyer l'élément suivant du déroulé" },
-  { keys: 'B ou Échap', label: 'Écran noir, puis retour' },
+  { keys: 'Page suiv. ou préc.', label: 'Télécommande de présentation : avancer ou revenir' },
+  { keys: 'Maj+R, C, P, A, I, F', label: 'Aller au refrain, couplet, pont, pré-refrain, intro ou final' },
+  { keys: 'B, Échap ou point', label: 'Écran noir, puis retour' },
   { keys: '← ↑ ↓ →', label: 'Parcourir la grille en aperçu' },
   { keys: '1 à 6, 0', label: 'Choisir les écrans du prochain envoi, ou tous' },
   { keys: 'Q', label: "Ajouter l'aperçu au déroulé" },

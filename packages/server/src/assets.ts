@@ -3,8 +3,9 @@ import { pipeline } from 'node:stream/promises'
 import { basename, extname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { isVideoUrl, type MediaCredit, type MediaItem } from '@verse-cast/shared'
-import { getAssetsPath, getBundledMediaPath } from './paths.js'
+import { getAssetsPath, getBundledMediaPath, getSessionPath } from './paths.js'
 import { readSettingsFile } from './settings/file.js'
+import { getAgenda, listAgendas } from './settings/agendas.js'
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'])
 const MAX_BYTES = 5 * 1024 * 1024
@@ -113,6 +114,22 @@ export function saveAsset(filename: string, base64Data: string): { url: string; 
   return { url: `/uploads/${safeName}`, filename: safeName }
 }
 
+/** Fichier importé derrière une adresse « /uploads/… », avec son nom d'origine. */
+export function findUpload(url: string): { path: string; name: string; credit?: MediaCredit; size: number } | null {
+  const file = basename(url)
+  const path = join(getAssetsPath(), file)
+  if (url !== `/uploads/${file}` || !isMedia(file) || !existsSync(path)) return null
+  const note = readNames()[file]
+  return { path, name: note?.name ?? 'Image', credit: note?.credit, size: statSync(path).size }
+}
+
+/** Média importé ou fourni, toujours sur le disque. */
+export const mediaExists = (url: string): boolean =>
+  findUpload(url) !== null || (url === `/fonds/${basename(url)}` && existsSync(join(getBundledMediaPath(), basename(url))))
+
+export const listUploads = (): string[] =>
+  existsSync(getAssetsPath()) ? readdirSync(getAssetsPath()).filter(isMedia).map((file) => `/uploads/${file}`) : []
+
 /** Thèmes et sorties qui se servent d'une image. */
 function mediaUsers(): Array<{ label: string; content: string }> {
   const { customThemes, stages = [], stageThemeDrafts = [], themeDraft } = readSettingsFile()
@@ -121,6 +138,8 @@ function mediaUsers(): Array<{ label: string; content: string }> {
     ...customThemes.map((preset) => ({ label: `thème « ${preset.name} »`, content: JSON.stringify(preset.theme) })),
     ...stages.map((stage) => ({ label: `sortie « ${stage.name} »`, content: JSON.stringify(stage) })),
     ...stageThemeDrafts.map((draft) => ({ label: `brouillon de « ${stageName(draft.stageId)} »`, content: JSON.stringify(draft.theme) })),
+    ...listAgendas().map(({ id, name }) => ({ label: `service « ${name} »`, content: JSON.stringify(getAgenda(id)?.items ?? []) })),
+    ...(existsSync(getSessionPath()) ? [{ label: 'déroulé en cours', content: readFileSync(getSessionPath(), 'utf8') }] : []),
     ...(themeDraft ? [{ label: 'brouillon de thème', content: JSON.stringify(themeDraft.theme) }] : []),
   ]
 }

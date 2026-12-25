@@ -53,6 +53,7 @@ function itemFromLive({ mode, layout, verses }: DisplayState): CompanionItem | n
   const [first, second] = verses
   if (mode !== 'verse' || !first) return null
   const dual = layout === 'dual'
+  if (first.card) return { reference: first.reference, translation: '', dual: false, card: first.card }
   if (first.song) return { reference: first.reference, translation: '', dual, song: { id: first.song.id, slide: first.song.slide } }
   return { reference: first.reference, translation: first.translationCode, dual, secondaryTranslation: dual ? second?.translationCode : undefined }
 }
@@ -82,7 +83,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
   const showError = useCallback((text: string | null) => (text ? notify(text, true) : setNotice(null)), [notify])
 
   const onSent = useCallback(async ({ queueId }: CompanionItem) => {
-    if (queueId) await removeFromQueue(queueId)
+    if (queueId) await removeFromQueue(queueId, true)
   }, [])
   const remote = useCompanionRemote({ token, direct, onError: showError, onSent })
   const { prepared } = remote
@@ -121,7 +122,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
 
   const enqueue = (items: CompanionItem[]) =>
     void act(async () => {
-      await addAllToQueue(items.map(({ reference, translation, dual, secondaryTranslation, song }) => ({ reference, translation, dual, secondaryTranslation, song })))
+      await addAllToQueue(items.map(({ reference, translation, dual, secondaryTranslation, song, card }) => ({ reference, translation, dual, secondaryTranslation, song, card })))
       return items.length > 1 ? `${items.length} écrans ajoutés au déroulé` : `${items[0]!.reference} est dans le déroulé`
     })
 
@@ -131,7 +132,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
     deck.setDualMode(next.dual)
     deck.setSecondaryTranslation(next.secondary)
     const current = prepared?.item ?? (tab === 'live' ? liveItem : null)
-    if (current && !current.song) void remote.choose({ ...current, ...toItem(current.reference, next) })
+    if (current && !current.song && !current.card) void remote.choose({ ...current, ...toItem(current.reference, next) })
   }
 
   function changeSongDual(dual: boolean) {
@@ -243,7 +244,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
           preparedId={prepared?.item.queueId}
           onPick={(item) => void remote.choose(item)}
           onRemove={(id) => void act(async () => void (await removeFromQueue(id)))}
-          onLoadAgenda={(id) => void act(async () => (await loadAgendaIntoQueue(id)).message ?? 'Agenda chargé dans le déroulé')}
+          onLoadAgenda={(id) => void act(async () => (await loadAgendaIntoQueue(id)).message ?? 'Service chargé dans le déroulé')}
         />
       </div>
 

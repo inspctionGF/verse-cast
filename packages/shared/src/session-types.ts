@@ -1,8 +1,9 @@
 import type { VersePayload } from './types.js'
 import type { StageNetworkEndpoints } from './stage-types.js'
 import { songCuesMatch, type SongCue } from './song-types.js'
+import type { SlideCard } from './slide-card.js'
 
-export const MAX_QUEUE_ITEMS = 40
+export const MAX_QUEUE_ITEMS = 200
 
 export interface QueuedVerse {
   id: string
@@ -11,8 +12,15 @@ export interface QueuedVerse {
   secondaryTranslation?: string
   dual: boolean
   song?: SongCue
+  card?: SlideCard
+  /** Élément du service d'où il vient. */
+  sourceId?: string
+  /** Partie du service d'où vient l'élément. */
+  section?: string
   /** Sorties prévues pour cet élément ; absent : celles choisies au moment de l'envoi. */
   stageIds?: string[]
+  /** Consigne pour l'opérateur, jamais projetée. */
+  note?: string
   addedAt: number
 }
 
@@ -24,12 +32,24 @@ export interface HistoryEntry {
   dual?: boolean
   secondaryTranslation?: string
   song?: SongCue
+  card?: SlideCard
   displayedAt: number
+}
+
+/** Service joué au Direct. Le déroulé en est une copie : le changer ne touche pas au service. */
+export interface SessionService {
+  id: string
+  name: string
+  /** Éléments du service présents au chargement : un élément absent ensuite a donc été retiré. */
+  itemIds: string[]
 }
 
 export interface SessionState {
   queue: QueuedVerse[]
   history: HistoryEntry[]
+  /** Éléments du déroulé déjà envoyés, dans l'ordre. */
+  played: QueuedVerse[]
+  service: SessionService | null
 }
 
 export interface NetworkAddressInfo {
@@ -84,7 +104,7 @@ export function verseToQueueItem(
 
 export function versesToHistory(
   verses: VersePayload[],
-  source: Pick<HistoryEntry, 'reference' | 'translation' | 'dual' | 'secondaryTranslation' | 'song'>,
+  source: Pick<HistoryEntry, 'reference' | 'translation' | 'dual' | 'secondaryTranslation' | 'song' | 'card'>,
 ): HistoryEntry {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,

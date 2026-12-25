@@ -35,6 +35,8 @@ import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface SongEditorProps {
   song: Song | null
+  /** Contenu de départ d'un nouveau chant. */
+  initial?: SongInput
   /** Thème de la sortie suivie : l'aperçu montre l'image réelle. */
   theme: ThemeConfig
   onSave: (id: string | null, input: SongInput) => Promise<void>
@@ -54,25 +56,25 @@ const DETAILS = [
   { key: 'ccli', label: 'Numéro CCLI', maxLength: 40 },
 ] as const
 /** Raccourcis de la régie qui masqueraient l'éditeur ou changeraient d'espace en pleine saisie. */
-const REGIE_KEYS = 'kbi,1234'
+const REGIE_KEYS = 'kbi,12345'
 
 const isEmpty = (sections: DraftSection[]) =>
   sections.every((section) => section.slides.every((slide) => !slide.lyrics.trim() && !slide.translation.trim()))
 
-const openDraft = (song: Song | null): Draft =>
+const openDraft = (song: SongInput | null): Draft =>
   song
     ? { sections: readDraft(song), order: song.arrangement }
     : { sections: [blankSection('Couplet 1')], order: [] }
 
-export function SongEditor({ song, theme, onSave, onDelete, onClose }: SongEditorProps) {
+export function SongEditor({ song, initial, theme, onSave, onDelete, onClose }: SongEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const draft = useUndoable<Draft>(() => openDraft(song))
+  const draft = useUndoable<Draft>(() => openDraft(song ?? initial ?? null))
   const { sections, order } = draft.value
   const [details, setDetails] = useState(() => ({
-    title: song?.title ?? '',
-    author: song?.author ?? '',
-    copyright: song?.copyright ?? '',
-    ccli: song?.ccli ?? '',
+    title: (song ?? initial)?.title ?? '',
+    author: (song ?? initial)?.author ?? '',
+    copyright: (song ?? initial)?.copyright ?? '',
+    ccli: (song ?? initial)?.ccli ?? '',
   }))
   const [showTranslation, setShowTranslation] = useState(() =>
     sections.some((section) => section.slides.some((slide) => slide.translation)),

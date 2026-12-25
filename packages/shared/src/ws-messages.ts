@@ -2,6 +2,7 @@ import type { DisplayState } from './types.js'
 import type { SessionState } from './session-types.js'
 import type { AppPreferences } from './preferences.js'
 import type { StageDisplayState, StageRegistry } from './stage-types.js'
+import type { AutoplayState, SongProposal } from './control.js'
 import type { TimerState } from './timer.js'
 
 export type ClientRole = 'control' | 'renderer' | 'preview' | 'monitor' | 'companion'
@@ -22,6 +23,8 @@ export type WsMessage =
   | { type: 'stage:state'; stageId: string; payload: StageDisplayState }
   | { type: 'session:sync'; payload: SessionState }
   | { type: 'timer:sync'; payload: TimerState }
+  | { type: 'autoplay:sync'; payload: AutoplayState | null }
+  | { type: 'proposals:sync'; payload: SongProposal[] }
   /** Nombre d'écrans, sources OBS ou fenêtres qui reçoivent chaque sortie. */
   | { type: 'outputs:sync'; payload: Record<string, number> }
   | { type: 'ndi:state'; payload: NdiRuntimeState }

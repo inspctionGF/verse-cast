@@ -1,7 +1,8 @@
-import type { QueuedVerse, HistoryEntry, SongCue } from '@verse-cast/shared'
+import type { QueuedVerse, HistoryEntry, ServiceAgenda, SessionService, SessionState, SlideCard, SongCue } from '@verse-cast/shared'
 import { readSession, writeSession } from './store.js'
 import {
   isVerseInQueue,
+  serviceToQueueItems,
   MAX_QUEUE_ITEMS,
   referencesMatch,
   verseToQueueItem,
@@ -15,15 +16,23 @@ const MAX_HISTORY = 50
 export class SessionManager {
   private queue: QueuedVerse[]
   private history: HistoryEntry[]
+  private played: QueuedVerse[]
+  private service: SessionService | null
 
   constructor() {
-    const { queue, history } = readSession()
+    const { queue, history, played, service } = readSession()
     this.queue = queue
     this.history = history
+    this.played = played
+    this.service = service
   }
 
   private persist(): void {
-    writeSession({ queue: this.queue, history: this.history })
+    writeSession(this.getState())
+  }
+
+  getState(): SessionState {
+    return structuredClone({ queue: this.queue, history: this.history, played: this.played, service: this.service })
   }
 
   getQueue(): QueuedVerse[] {
@@ -41,11 +50,14 @@ export class SessionManager {
     secondaryTranslation?: string,
     song?: SongCue,
     stageIds?: string[],
+    repeat = false,
+    card?: SlideCard,
   ): QueuedVerse[] | null {
-    if (isVerseInQueue(reference, this.queue, song)) {
+    // Un chant peut être repris plus tard dans le culte ; un verset en double doit être voulu.
+    if (!song && !card && !repeat && isVerseInQueue(reference, this.queue)) {
       return null
     }
-    this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation, song, stageIds))
+    this.queue.push({ ...verseToQueueItem(reference, translation, dual, secondaryTranslation, song, stageIds), ...(card ? { card } : {}) })
     this.persist()
     return this.getQueue()
   }
@@ -54,8 +66,8 @@ export class SessionManager {
   addAllToQueue(items: AgendaVerseItem[]): QueuedVerse[] {
     const next = [...this.queue]
     for (const item of items) {
-      if (isVerseInQueue(item.reference, next, item.song)) continue
-      next.push(verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song, item.stageIds))
+      if (!item.song && !item.card && isVerseInQueue(item.reference, next)) continue
+      next.push({ ...verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song, item.stageIds), ...(item.card ? { card: item.card } : {}) })
     }
     this.queue = next
     this.persist()
@@ -66,7 +78,10 @@ export class SessionManager {
     return this.queue.length >= MAX_QUEUE_ITEMS
   }
 
-  removeFromQueue(id: string): QueuedVerse[] {
+  /** `played` : l'élément vient d'être envoyé, il reste visible parmi ceux déjà passés. */
+  removeFromQueue(id: string, played = false): QueuedVerse[] {
+    const item = this.queue.find((entry) => entry.id === id)
+    if (item && played) this.played = [...this.played, item].slice(-MAX_QUEUE_ITEMS)
     this.queue = this.queue.filter((item) => item.id !== id)
     this.persist()
     return this.getQueue()
@@ -74,6 +89,8 @@ export class SessionManager {
 
   clearQueue(): QueuedVerse[] {
     this.queue = []
+    this.played = []
+    this.service = null
     this.persist()
     return this.getQueue()
   }
@@ -92,26 +109,29 @@ export class SessionManager {
     return this.queue[0] ? structuredClone(this.queue[0]) : null
   }
 
-  replaceQueueFromAgenda(items: AgendaVerseItem[]): { queue: QueuedVerse[]; truncated: number } {
+  replaceQueueFromAgenda({ id, name, items }: Pick<ServiceAgenda, 'id' | 'name' | 'items'>): { queue: QueuedVerse[]; truncated: number } {
     this.queue = []
+    this.played = []
     const limit = MAX_QUEUE_ITEMS
-    const accepted = items.slice(0, limit)
+    const playable = serviceToQueueItems(items)
+    const accepted = playable.slice(0, limit)
     for (const item of accepted) {
       this.queue.push(
-        verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song, item.stageIds),
+        { ...verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song, item.stageIds), note: item.note, card: item.card, section: item.section, sourceId: item.id },
       )
     }
+    this.service = { id, name, itemIds: accepted.flatMap((item) => item.id ?? []) }
     this.persist()
     return {
       queue: this.getQueue(),
-      truncated: Math.max(0, items.length - limit),
+      truncated: Math.max(0, playable.length - limit),
     }
   }
 
   /** Un chant occupe une seule entrée, qui suit la dernière diapositive envoyée. */
   recordHistory(
     verses: VersePayload[],
-    source: Pick<HistoryEntry, 'reference' | 'translation' | 'dual' | 'secondaryTranslation' | 'song'>,
+    source: Pick<HistoryEntry, 'reference' | 'translation' | 'dual' | 'secondaryTranslation' | 'song' | 'card'>,
   ): void {
     if (verses.length === 0) return
     const { song, reference } = source

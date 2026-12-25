@@ -3,7 +3,7 @@ import { activeOverlay, applyScreenBackground, createDefaultProgramState, create
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
-import { resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
+import { resolveCardVerses, resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
 import {
   getLiveStageIds,
   getStageById,
@@ -37,6 +37,12 @@ export class StageManager {
     for (const stageId of stageIds) {
       this.stageModeOverrides.delete(stageId)
     }
+  }
+
+  /** Sorties que le contenu à l'antenne occupe ; `undefined` : toutes. */
+  activeTargets(): string[] | undefined {
+    if (this.heldPrograms.size === 0) return undefined
+    return getStageRegistry().stages.map((stage) => stage.id).filter((id) => !this.heldPrograms.has(id))
   }
 
   releaseTimer(stageIds?: string[]): TimerState | null {
@@ -149,6 +155,8 @@ export class StageManager {
         )
       : own?.verses === 'hide'
         ? null
+        : program.card
+        ? resolveCardVerses(program.card)
         : resolveDisplayVerses(
             program.reference,
             content.translation,

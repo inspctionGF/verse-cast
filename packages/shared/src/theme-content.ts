@@ -4,13 +4,17 @@ import type { DisplayState, SongStyle, ThemeConfig, VersePayload } from './types
 
 /** Ce que la sortie affiche : chaque nature de contenu a son propre style dans le thème. */
 export type ContentKind = 'verse' | 'song'
+/** Un média remplace toute l'image : chacun a sa propre scène, pour fondre de l'un à l'autre. */
+export type SceneKind = ContentKind | `media:${string}`
 
-export function contentKindOf(verses: VersePayload[]): ContentKind | null {
+export function contentKindOf(verses: VersePayload[]): SceneKind | null {
+  const media = verses[0]?.card?.media
+  if (media) return `media:${media.url}`
   return verses[0] ? (verses[0].song ? 'song' : 'verse') : null
 }
 
 /** Style à appliquer pour ce contenu. La transparence reste un réglage de la sortie entière. */
-export function resolveContentTheme(theme: ThemeConfig, kind: ContentKind): ThemeConfig {
+export function resolveContentTheme(theme: ThemeConfig, kind: SceneKind): ThemeConfig {
   const { song, ...base } = theme
   // Le style des chants est autonome : rien ne doit lui venir des versets.
   return kind === 'song' && song ? { ...DEFAULT_THEME, ...song, outputTransparent: base.outputTransparent } : base

@@ -55,6 +55,7 @@ export function queueItemToSearchResult(item: QueuedVerse): SearchResult {
     translationCode: item.translation,
     bookName: '',
     song: item.song,
+    card: item.card,
     snippet: item.reference,
   }
 }

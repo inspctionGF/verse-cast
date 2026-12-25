@@ -70,7 +70,9 @@ test('après un chant, un verset revient avec sa traduction', async () => {
 
 test('versets et chants se suivent dans un même agenda', async () => {
   await server.call('POST', '/api/queue', { song: { id, slide: 0 } })
-  assert.equal((await server.call('POST', '/api/queue', { song: { id, slide: 0 } })).status, 409)
+  // Une reprise en fin de culte est permise : chaque passage a sa place dans le déroulé.
+  assert.equal((await server.call('POST', '/api/queue', { song: { id, slide: 0 } })).body.queue.length, 2)
+  await server.call('POST', '/api/queue/next', {})
   const { queue } = (await server.call('POST', '/api/queue', { ref: 'Jean 3:16', translation: 'LSG' })).body
   assert.equal(queue[0].reference, 'Grand Dieu')
 

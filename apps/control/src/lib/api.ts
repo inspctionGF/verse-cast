@@ -1,5 +1,4 @@
 import type {
-  AgendaExport,
   DisplayState,
   DisplayTransition,
   HistoryEntry,
@@ -8,6 +7,7 @@ import type {
   AppPreferences,
   QueuedVerse,
   SearchResult,
+  SlideCard,
   Song,
   SongCue,
   SongInput,
@@ -15,10 +15,20 @@ import type {
   SongUsage,
   ServiceAgenda,
   ServiceAgendaSummary,
+  ServiceFilePreview,
+  ServiceOpenMode,
   AgendaVerseItem,
   StageConfig,
   StageDisplayState,
+  AutoplayState,
+  ControlCommand,
   MediaItem,
+  ObsConnection,
+  ObsScenes,
+  OscSettings,
+  OscStatus,
+  ReadinessReport,
+  SongProposal,
   MediaKind,
   MediaSourceId,
   OnlineMedia,
@@ -173,6 +183,7 @@ export function fetchVersePreview(
     params.set('song', options.song.id)
     params.set('slide', String(options.song.slide))
   }
+  if (options.card) params.set('card', JSON.stringify(options.card))
   if (options.secondaryTranslation) {
     params.set('secondaryTranslation', options.secondaryTranslation)
   }
@@ -190,11 +201,13 @@ export function addToQueue(
   secondaryTranslation?: string,
   song?: SongCue,
   stageIds?: string[],
+  repeat?: boolean,
+  card?: SlideCard,
 ): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
   return requestJson('/api/queue', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song, stageIds }),
+    body: JSON.stringify({ ref, translation, dual, secondaryTranslation, song, stageIds, repeat, card }),
   })
 }
 
@@ -204,6 +217,7 @@ export interface QueueRequest {
   dual: boolean
   secondaryTranslation?: string
   song?: SongCue
+  card?: SlideCard
   stageIds?: string[]
 }
 
@@ -216,8 +230,9 @@ export function addAllToQueue(items: QueueRequest[]): Promise<{ ok: boolean; que
   })
 }
 
-export function removeFromQueue(id: string): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
-  return requestJson(`/api/queue/${id}`, { method: 'DELETE' })
+/** `played` : l'élément vient d'être envoyé et reste visible parmi ceux déjà passés. */
+export function removeFromQueue(id: string, played = false): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
+  return requestJson(`/api/queue/${id}${played ? '?played=1' : ''}`, { method: 'DELETE' })
 }
 
 export function clearQueue(): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
@@ -313,6 +328,7 @@ export interface DisplayOptions {
   dual?: boolean
   secondaryTranslation?: string
   song?: SongCue
+  card?: SlideCard
   stageIds?: string[]
   transition?: DisplayTransition
 }
@@ -499,7 +515,7 @@ export function fetchAgendas(): Promise<{ agendas: ServiceAgendaSummary[] }> {
   return requestJson('/api/agendas')
 }
 
-export function fetchAgenda(id: string): Promise<{ agenda: ServiceAgenda; missingSongs: string[] }> {
+export function fetchAgenda(id: string): Promise<{ agenda: ServiceAgenda; missingSongs: string[]; problems: Record<string, string> }> {
   return requestJson(`/api/agendas/${encodeURIComponent(id)}`)
 }
 
@@ -507,18 +523,19 @@ export function saveAgenda(
   name: string,
   items: AgendaVerseItem[],
   description?: string,
-): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
+  options: Pick<ServiceAgenda, 'startsAt' | 'template'> = {},
+): Promise<{ ok: boolean; agenda: ServiceAgenda; problems: Record<string, string> }> {
   return requestJson('/api/agendas', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, items, description }),
+    body: JSON.stringify({ name, items, description, ...options }),
   })
 }
 
 export function updateAgenda(
   id: string,
-  patch: { name?: string; description?: string; items?: AgendaVerseItem[] },
-): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
+  patch: Partial<Pick<ServiceAgenda, 'name' | 'description' | 'items' | 'startsAt' | 'template'>>,
+): Promise<{ ok: boolean; agenda: ServiceAgenda; problems: Record<string, string> }> {
   return requestJson(`/api/agendas/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -530,14 +547,42 @@ export function deleteAgenda(id: string): Promise<{ ok: boolean }> {
   return requestJson(`/api/agendas/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-export function importAgendaFile(
-  payload: unknown,
-): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
-  return requestJson('/api/agendas/import', {
+/** Reporte dans le service joué ce qui a changé au Direct. */
+export function reportToService(): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
+  return requestJson('/api/session/service', { method: 'POST' })
+}
+
+/** Envoie un fichier .vsct ou .json : le serveur le vérifie et décrit son contenu, sans rien ajouter. */
+export function inspectServiceFile(file: Blob): Promise<ServiceFilePreview> {
+  return requestJson('/api/services/open', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  })
+}
+
+export function openServiceFile(token: string, mode: ServiceOpenMode): Promise<{ ok: boolean; agenda: ServiceAgenda }> {
+  return requestJson(`/api/services/open/${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ mode }),
   })
+}
+
+export function discardServiceFile(token: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/services/open/${encodeURIComponent(token)}`, { method: 'DELETE' })
+}
+
+export function fetchServiceFileInfo(id: string): Promise<{ mediaCount: number; mediaBytes: number }> {
+  return requestJson(`/api/agendas/${encodeURIComponent(id)}/file-info`)
+}
+
+/** Télécharge le service complet : agenda, chants, thèmes et médias. */
+export function downloadServiceFile(id: string): void {
+  const anchor = document.createElement('a')
+  anchor.href = `/api/agendas/${encodeURIComponent(id)}/file`
+  anchor.download = ''
+  anchor.click()
 }
 
 export function loadAgendaIntoQueue(id: string): Promise<{
@@ -547,18 +592,6 @@ export function loadAgendaIntoQueue(id: string): Promise<{
   message?: string
 }> {
   return requestJson(`/api/agendas/${encodeURIComponent(id)}/load`, { method: 'POST' })
-}
-
-/** Télécharge l'agenda avec les paroles des chants qu'il contient. */
-export async function downloadAgendaFile(id: string): Promise<void> {
-  const agenda = await requestJson<AgendaExport>(`/api/agendas/${encodeURIComponent(id)}/export`)
-  const blob = new Blob([JSON.stringify(agenda, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `${agenda.name.replace(/[^\w\-]+/g, '_')}.versecast-agenda.json`
-  anchor.click()
-  URL.revokeObjectURL(url)
 }
 
 export function fetchSongs(query = ''): Promise<{ songs: SongSummary[] }> {
@@ -589,15 +622,91 @@ export function deleteSong(id: string): Promise<{ ok: boolean }> {
   return requestJson(`/api/songs/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-export function importSongFiles(files: Array<{ filename: string; content: string }>): Promise<{
+export interface SongImportResult {
   imported: Song[]
   duplicates: string[]
   errors: Array<{ filename: string; error: string }>
-}> {
+}
+
+export function importSongFiles(files: Array<{ filename: string; content: string }>): Promise<SongImportResult> {
   return requestJson('/api/songs/import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ files }),
+  })
+}
+
+export function runCommand(command: ControlCommand): Promise<{ ok: boolean }> {
+  return requestJson('/api/command', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(command),
+  })
+}
+
+export function startAutoplay(options: Pick<AutoplayState, 'songId' | 'mode' | 'seconds' | 'loop'> & { slide: number; dual: boolean; stageIds?: string[] }): Promise<{ autoplay: AutoplayState }> {
+  return requestJson('/api/autoplay', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(options),
+  })
+}
+
+export function stopAutoplay(): Promise<{ ok: boolean }> {
+  return requestJson('/api/autoplay', { method: 'DELETE' })
+}
+
+export function fetchOsc(): Promise<OscStatus> {
+  return requestJson('/api/osc')
+}
+
+export function saveOsc(settings: OscSettings): Promise<OscStatus> {
+  return requestJson('/api/osc', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  })
+}
+
+type ObsRequest = Pick<ObsConnection, 'host' | 'port'> & { password?: string }
+
+export function fetchObs(): Promise<{ host: string; port: number; hasPassword: boolean }> {
+  return requestJson('/api/obs')
+}
+
+export function fetchObsScenes(connection: ObsRequest): Promise<ObsScenes> {
+  return requestJson('/api/obs/scenes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(connection),
+  })
+}
+
+export function saveObsSource(source: ObsRequest & { scene: string; name: string; url: string; width: number; height: number }): Promise<{ result: 'created' | 'updated' }> {
+  return requestJson('/api/obs/source', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(source),
+  })
+}
+
+export function fetchReadiness(): Promise<ReadinessReport> {
+  return requestJson('/api/readiness')
+}
+
+export function removeProposal(id: string): Promise<{ proposals: SongProposal[] }> {
+  return requestJson(`/api/songs/proposals/${id}`, { method: 'DELETE' })
+}
+
+export function detectEasyWorship(): Promise<{ found: boolean }> {
+  return requestJson('/api/songs/easyworship')
+}
+
+/** Sans fichiers : l'EasyWorship installé sur cet ordinateur. */
+export function importEasyWorship(files?: { songs: File; words: File }): Promise<SongImportResult> {
+  return requestJson(`/api/songs/easyworship${files ? `?songs=${files.songs.size}` : ''}`, {
+    method: 'POST',
+    ...(files ? { headers: { 'Content-Type': 'application/octet-stream' }, body: new Blob([files.songs, files.words]) } : {}),
   })
 }
 

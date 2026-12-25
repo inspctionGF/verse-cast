@@ -1,15 +1,17 @@
-import type { SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
-import { buildSongSlides, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference } from '@verse-cast/shared'
+import type { SlideCard, SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
+import { buildSongSlides, cardLabel, cardVerses, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference } from '@verse-cast/shared'
 import { getVersesByReference, toVersePayload } from '../db.js'
 import { getSong } from '../songs/store.js'
+import { mediaExists } from '../assets.js'
 
-/** Élément à afficher : un verset (`reference`) ou une diapositive de chant (`song`). */
+/** Élément à afficher : un verset (`reference`), une diapositive de chant (`song`), une annonce ou un média (`card`). */
 export interface DisplayTarget {
   reference: string
   translation: string
   dual: boolean
   secondaryTranslation?: string
   song?: SongCue
+  card?: SlideCard
 }
 
 interface ResolvedVerses {
@@ -20,6 +22,7 @@ interface ResolvedVerses {
 export interface ResolvedTarget extends ResolvedVerses {
   reference: string
   song?: SongProgram
+  card?: SlideCard
 }
 
 function labelRange(verses: VersePayload[], bookOrder: number): VersePayload[] {
@@ -86,7 +89,18 @@ export function resolveSongVerses(song: SongProgram, label: string, dual: boolea
   return { verses: [primary, { ...payload, reference: '', text: song.translation }], layout: 'dual' }
 }
 
+export function resolveCardVerses(card: SlideCard): ResolvedVerses {
+  return {
+    verses: cardVerses(card),
+    layout: 'single',
+  }
+}
+
 export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
+  if (target.card) {
+    if (target.card.media && !mediaExists(target.card.media.url)) return null
+    return { ...resolveCardVerses(target.card), reference: cardLabel(target.card), card: target.card }
+  }
   if (!target.song) {
     const resolved = resolveDisplayVerses(
       target.reference,
@@ -122,6 +136,7 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
 }
 
 export function missingTargetMessage(target: DisplayTarget): string {
+  if (target.card) return `Le fichier de « ${cardLabel(target.card)} » n’est plus dans la médiathèque.`
   return target.song
     ? 'Ce chant ou cette diapositive n’existe plus dans la bibliothèque.'
     : `Référence introuvable : ${target.reference} (${target.translation}).`

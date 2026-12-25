@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { contentKindOf, findTextFit, resolveContentTheme, type ContentKind, type DisplayState } from '@verse-cast/shared'
+import { contentKindOf, findTextFit, resolveContentTheme, type SceneKind, type DisplayState } from '@verse-cast/shared'
 
 interface Scene {
   id: number
-  kind: ContentKind
+  kind: SceneKind
   /** Scène quittée, figée le temps du fondu. */
-  outgoing: { kind: ContentKind; state: DisplayState } | null
+  outgoing: { kind: SceneKind; state: DisplayState } | null
 }
 
 /**

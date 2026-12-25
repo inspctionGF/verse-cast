@@ -46,9 +46,11 @@ test('RTF : accents, strophes et groupes masqués', () => {
   assert.equal(parseSongFile('Gloire.rtf', rtf).title, 'Gloire')
 })
 
-test('LRC : ordre chanté, sans les temps', () => {
+test('LRC : ordre chanté, minutage à part', () => {
   const lrc = '[ti:Gloire]\n[ar:Budry]\n[00:05.00][00:20.00]Refrain chanté\n[00:01.50]Début <00:02.00>doux\n[00:10.00]Suite'
-  assert.deepEqual(readLrc(lrc), {
+  const { timings, ...read } = readLrc(lrc)
+  assert.deepEqual(timings.map((timing) => timing.at), [1.5, 5, 10, 20])
+  assert.deepEqual(read, {
     text: 'Début doux\nRefrain chanté\nSuite\nRefrain chanté',
     details: { title: 'Gloire', author: 'Budry' },
   })

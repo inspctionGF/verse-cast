@@ -3,6 +3,7 @@ import type { TimerOverlayState, TimerRun } from './timer.js'
 import type { TimerLook } from './timer-look.js'
 import type { CanvasDesign } from './canvas.js'
 import type { ScreenOverlay } from './stage-screen.js'
+import type { SlideCard } from './slide-card.js'
 
 export type TextAlignOption = 'left' | 'center' | 'right'
 export type BackgroundImageFit = 'cover' | 'contain' | 'fill' | 'none'
@@ -185,6 +186,8 @@ export interface VersePayload {
   verse: number
   /** Présent pour un chant : le texte garde alors ses retours à la ligne. */
   song?: SongCue & { label: string; credits?: SongCredits; next?: string }
+  /** Présent pour une annonce ou un média : le texte garde aussi ses retours à la ligne. */
+  card?: SlideCard
 }
 
 export interface DisplayState {
@@ -241,6 +244,7 @@ export interface VerseResult {
   translationCode: string
   bookName: string
   song?: SongCue
+  card?: SlideCard
 }
 
 export interface ParsedReference {

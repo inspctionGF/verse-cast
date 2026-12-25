@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
-import { applyTimerAction, DEFAULT_TIMER_LOOK, estimateTimerEnd, formatTimer, formatTimerAs, nextTimeOfDay, parseTimerProgram, readTimer, timerRemaining } from '@verse-cast/shared'
+import { applyTimerAction, DEFAULT_TIMER_LOOK, estimateTimerEnd, formatTimer, formatTimerAs, nextTimeOfDay, parseTimerProgram, readTimer, readTimerProgram, timerRemaining, writeTimerProgram } from '@verse-cast/shared'
 import { startTestServer } from './harness.js'
 
 const MINUTE = 60_000
@@ -70,6 +70,14 @@ test('un ordre du culte collé devient un programme', () => {
     parseTimerProgram('10:00 Accueil\n10h15 - Louange\n1. Prédication – 35 min\n- Lecture Psaume 23\nSainte cène (1h05)\nAnnonces : 5\n11:50-12:00 Bénédiction\n').map(({ label, minutes }) => [label, minutes]),
     [['Accueil', 15], ['Louange', 10], ['Prédication', 35], ['Lecture Psaume 23', 10], ['Sainte cène', 65], ['Annonces', 5], ['Bénédiction', 10]],
   )
+})
+
+test('un programme enregistré se relit, comme un .ldsch', () => {
+  const program = { steps: [{ label: 'Louange', minutes: 20 }], idealEnd: '12:00', autoNext: true }
+  assert.deepEqual(readTimerProgram(writeTimerProgram(program)), program)
+  const ldsch = { format: 'lyricdisplay-schedule', items: [{ label: 'Prière', durationMs: 90_000 }, { title: 'Parole', timed: false }], idealEndTime: 'midi' }
+  assert.deepEqual(readTimerProgram(JSON.stringify(ldsch)), { steps: [{ label: 'Prière', minutes: 2 }, { label: 'Parole', minutes: 10 }], idealEnd: null })
+  for (const bad of ['{', 'null', '{"format":"autre","items":[{"label":"x"}]}', '{"items":[]}']) assert.throws(() => readTimerProgram(bad), /pas un programme/)
 })
 
 let server: Awaited<ReturnType<typeof startTestServer>>

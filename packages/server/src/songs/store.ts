@@ -24,6 +24,7 @@ interface SongRow {
   lines_per_slide: number
   created_at: string
   updated_at: string
+  timings: string | null
 }
 
 export class SongInvalidError extends Error {
@@ -71,6 +72,8 @@ export function getSongsDb(): Database.Database {
 
     CREATE INDEX IF NOT EXISTS song_uses_by_song ON song_uses (song_id, used_at);
   `)
+  const columns = db.pragma('table_info(songs)') as Array<{ name: string }>
+  if (!columns.some((column) => column.name === 'timings')) db.exec('ALTER TABLE songs ADD COLUMN timings TEXT')
   dbInstance = db
   return db
 }
@@ -92,6 +95,7 @@ function toSong(row: SongRow): Song {
     linesPerSlide: row.lines_per_slide,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    ...(row.timings ? { timings: JSON.parse(row.timings) as SongInput['timings'] } : {}),
   }
 }
 
@@ -122,8 +126,8 @@ function writeSong(song: Song): Song {
   db.transaction(() => {
     db.prepare(
       `
-      INSERT INTO songs (id, title, author, copyright, ccli, lyrics, arrangement, lines_per_slide, created_at, updated_at)
-      VALUES (@id, @title, @author, @copyright, @ccli, @lyrics, @arrangement, @linesPerSlide, @createdAt, @updatedAt)
+      INSERT INTO songs (id, title, author, copyright, ccli, lyrics, arrangement, lines_per_slide, created_at, updated_at, timings)
+      VALUES (@id, @title, @author, @copyright, @ccli, @lyrics, @arrangement, @linesPerSlide, @createdAt, @updatedAt, @timings)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title,
         author = excluded.author,
@@ -132,7 +136,8 @@ function writeSong(song: Song): Song {
         lyrics = excluded.lyrics,
         arrangement = excluded.arrangement,
         lines_per_slide = excluded.lines_per_slide,
-        updated_at = excluded.updated_at
+        updated_at = excluded.updated_at,
+        timings = excluded.timings
     `,
     ).run({
       ...song,
@@ -140,6 +145,7 @@ function writeSong(song: Song): Song {
       copyright: song.copyright ?? null,
       ccli: song.ccli ?? null,
       arrangement: song.arrangement.join(', '),
+      timings: song.timings?.length ? JSON.stringify(song.timings) : null,
     })
     db.prepare('DELETE FROM songs_fts WHERE id = ?').run(song.id)
     db.prepare('INSERT INTO songs_fts (id, title, author, lyrics) VALUES (?, ?, ?, ?)').run(
@@ -164,6 +170,7 @@ function normalizeInput(input: SongInput): SongInput {
     lyrics: input.lyrics.trim(),
     arrangement: input.arrangement,
     linesPerSlide: input.linesPerSlide,
+    ...(input.timings?.length ? { timings: input.timings } : {}),
   }
 }
 
@@ -204,6 +211,8 @@ export function updateSong(id: string, input: SongInput): Song | null {
   if (!current) return null
   return writeSong({
     ...normalizeInput(input),
+    // L'éditeur ne connaît pas le minutage : il est gardé.
+    ...(input.timings || current.timings ? { timings: input.timings ?? current.timings } : {}),
     id,
     createdAt: current.createdAt,
     updatedAt: new Date().toISOString(),
@@ -241,11 +250,15 @@ export interface SongImportReport {
 }
 
 export function importSongs(files: Array<{ filename: string; content: string }>): SongImportReport {
+  return importSongInputs(files.map(({ filename, content }) => ({ filename, read: () => parseSongFile(filename, content) })))
+}
+
+export function importSongInputs(files: Array<{ filename: string; read: () => SongInput }>): SongImportReport {
   const report: SongImportReport = { imported: [], duplicates: [], errors: [] }
   const exists = getSongsDb().prepare('SELECT 1 FROM songs WHERE title = ? AND lyrics = ?')
-  for (const { filename, content } of files) {
+  for (const { filename, read } of files) {
     try {
-      const input = normalizeInput(parseSongFile(filename, content))
+      const input = normalizeInput(read())
       if (exists.get(input.title, input.lyrics)) report.duplicates.push(input.title)
       else report.imported.push(createSong(input))
     } catch (error) {

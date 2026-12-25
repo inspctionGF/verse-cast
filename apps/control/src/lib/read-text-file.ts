@@ -1,3 +1,5 @@
+import { readPptx } from '@verse-cast/shared'
+
 /** Lit un fichier texte en UTF-8, ou en Windows-1252 pour les anciens fichiers accentués. */
 async function readTextFile(file: File): Promise<string> {
   const bytes = await file.arrayBuffer()
@@ -10,8 +12,9 @@ async function readTextFile(file: File): Promise<string> {
   }
 }
 
-/** Texte d'un fichier de chant. Seul Word est converti ici ; le serveur lit les autres formats. */
+/** Texte d'un fichier de chant. Word et PowerPoint sont convertis ici ; le serveur lit les autres formats. */
 export async function readSongFile(file: File): Promise<string> {
+  if (/\.pptx$/i.test(file.name)) return readPptx(await file.arrayBuffer())
   if (!file.name.toLowerCase().endsWith('.docx')) return readTextFile(file)
   const { default: mammoth } = await import('mammoth')
   const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })

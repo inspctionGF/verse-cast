@@ -83,7 +83,7 @@ test('un passage entre dans le déroulé en plusieurs écrans, en entier ou pas 
   )
 
   assert.equal((await server.call('POST', '/api/queue/batch', { items: [item(21), item(99)] })).status, 404)
-  const tooMany = Array.from({ length: 38 }, (_, index) => item(`16-${17 + index}`))
+  const tooMany = Array.from({ length: 198 }, (_, index) => item(`16-${17 + index}`))
   assert.equal((await server.call('POST', '/api/queue/batch', { items: tooMany })).status, 409)
   assert.equal((await server.call('GET', '/api/queue')).body.queue.length, 3)
 })
@@ -100,13 +100,13 @@ test("l'historique garde une seule entrée par référence, la plus récente en 
   assert.equal(history.filter((entry: { reference: string }) => entry.reference === 'Jean 3:16').length, 1)
 })
 
-test('un agenda enregistré se recharge dans le déroulé, limité à 40 éléments', async () => {
-  const items = Array.from({ length: 42 }, (_, index) => ({ reference: `Jean 3:${index + 1}`, translation: 'LSG' }))
+test('un agenda enregistré se recharge dans le déroulé, limité à 200 éléments', async () => {
+  const items = Array.from({ length: 202 }, (_, index) => ({ reference: `Jean 3:${index + 1}`, translation: 'LSG' }))
   const saved = await server.call('POST', '/api/agendas', { name: 'Culte', items })
   assert.equal(saved.status, 200)
   assert.equal((await server.call('POST', '/api/agendas', { name: 'culte', items })).status, 409)
 
   const loaded = await server.call('POST', `/api/agendas/${saved.body.agenda.id}/load`)
-  assert.equal(loaded.body.queue.length, 40)
+  assert.equal(loaded.body.queue.length, 200)
   assert.equal(loaded.body.truncated, 2)
 })

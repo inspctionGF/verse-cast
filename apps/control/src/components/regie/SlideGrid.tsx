@@ -11,6 +11,7 @@ import {
 } from '@verse-cast/shared'
 import { VERSES_PER_SCREEN } from '../../hooks/useDeckSettings'
 import { targetCovers, type SlideTarget } from '../../lib/verse-utils'
+import { SERVICE_DRAG_TYPE } from '../../lib/service-items'
 import { Combobox } from '../Combobox'
 
 export type Slide = (SearchResult | VerseResult) & { label?: string }
@@ -41,6 +42,11 @@ interface SlideGridProps {
   onSelect: (slide: Slide, extend: boolean) => void
   onQueue: (slide: Slide) => void
   onSend: (slide: Slide) => void
+  /** Données d'une diapositive qu'on glisse vers le service ; absent : rien ne se glisse. */
+  toDragData?: (slide: Slide) => string
+  addLabel?: string
+  /** Commandes propres au contenu ouvert. */
+  tools?: ReactNode
 }
 
 const PER_SCREEN_OPTIONS = VERSES_PER_SCREEN.map((count) => ({
@@ -61,6 +67,8 @@ interface SlideCardProps {
   onSelect: SlideGridProps['onSelect']
   onQueue: SlideGridProps['onQueue']
   onSend: SlideGridProps['onSend']
+  toDragData: SlideGridProps['toDragData']
+  addLabel: string
 }
 
 const SlideCard = memo(function SlideCard({
@@ -74,12 +82,21 @@ const SlideCard = memo(function SlideCard({
   onSelect,
   onQueue,
   onSend,
+  toDragData,
+  addLabel,
 }: SlideCardProps) {
-  const queueLabel = inRange ? 'Ajouter la sélection au déroulé' : 'Ajouter au déroulé'
+  const queueLabel = inRange ? addLabel.replace('Ajouter', 'Ajouter la sélection') : addLabel
   const states = [isProgram ? 'au programme' : '', isPreview ? 'en aperçu' : '', inRange ? 'dans la sélection' : ''].filter(Boolean).join(', ')
 
   return (
-    <li className="rg-slide" data-range={inRange || undefined} data-preview={isPreview || undefined} data-program={isProgram || undefined}>
+    <li className="rg-slide" data-range={inRange || undefined} data-preview={isPreview || undefined} data-program={isProgram || undefined}
+      draggable={toDragData !== undefined}
+      onDragStart={(event) => {
+        if (!toDragData) return
+        event.dataTransfer.effectAllowed = 'copyMove'
+        event.dataTransfer.setData(SERVICE_DRAG_TYPE, toDragData(slide))
+      }}
+    >
       <button
         type="button"
         className="rg-slide-main"
@@ -109,7 +126,7 @@ const SlideCard = memo(function SlideCard({
         <button
           type="button"
           title={queueLabel}
-          aria-label={inRange ? queueLabel : `Ajouter ${slide.reference} au déroulé`}
+          aria-label={inRange ? queueLabel : addLabel.replace('Ajouter', `Ajouter ${slide.reference}`)}
           onClick={() => onQueue(slide)}
         >
           <ListPlus className="rg-icon-sm" />
@@ -153,6 +170,9 @@ export function SlideGrid({
   onSelect,
   onQueue,
   onSend,
+  tools,
+  toDragData,
+  addLabel = 'Ajouter au déroulé',
 }: SlideGridProps) {
   const listRef = useRef<HTMLUListElement>(null)
   const manyTranslations = useMemo(
@@ -222,6 +242,7 @@ export function SlideGrid({
             onChange={(event) => onColumnsChange(GRID_COLUMNS.max + GRID_COLUMNS.min - Number(event.target.value))}
           />
         </label>
+        {tools}
       </header>
       {slides.length === 0 ? (
         <div className="rg-empty">{emptyState}</div>
@@ -240,6 +261,8 @@ export function SlideGrid({
               onSelect={onSelect}
               onQueue={onQueue}
               onSend={onSend}
+              toDragData={toDragData}
+              addLabel={addLabel}
             />
           ))}
         </ul>

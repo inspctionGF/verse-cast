@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, ExternalLink, ImagePlus, MonitorPlay, Palette, Power, RefreshCw, Trash2, type LucideIcon } from 'lucide-react'
+import { Clapperboard as ClapperboardIcon, Copy, ExternalLink, ImagePlus, MonitorPlay, Palette, Power, RefreshCw, Trash2, type LucideIcon } from 'lucide-react'
 import {
   DEFAULT_STAGE_SCREEN,
   OVERLAY_POSITIONS,
@@ -22,6 +22,7 @@ import { useDialogs } from '../dialogs/DialogsProvider'
 import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
 import { InlineText } from './InlineText'
+import { ObsDialog } from './ObsDialog'
 import { SONG_OPTIONS, versesPatch, versesValue } from './output-content'
 
 type Option = { value: string; label: string; description?: string }
@@ -76,6 +77,7 @@ export function OutputPanel({
   notify,
 }: OutputPanelProps) {
   const { pickImage } = useDialogs()
+  const [addingToObs, setAddingToObs] = useState(false)
   const role = stageRole(stage)
   const clock = role.id === 'horloge'
   const resolution = resolutionField(stage)
@@ -240,6 +242,13 @@ export function OutputPanel({
             <span>Résolution</span>
             <Combobox fullWidth value={resolution.value} options={resolution.options} ariaLabel={`Résolution de ${stage.name}`} onChange={(value) => onUpdateStage(stage.id, resolution.toOutput(value))} />
           </div>
+          <div className="rg-form-row">
+            <span>OBS</span>
+            <button type="button" className="rg-btn" onClick={() => setAddingToObs(true)}>
+              <ClapperboardIcon className="rg-icon-sm" aria-hidden="true" />
+              Ajouter à OBS
+            </button>
+          </div>
           <SwitchField label="Source NDI" checked={stage.ndi.enabled} onChange={(enabled) => onUpdateStage(stage.id, { ndi: { ...stage.ndi, enabled } })} />
           {stage.ndi.enabled ? (
             <div className="rg-form-row" title={ndiStatusTitle(ndi)}>
@@ -259,6 +268,7 @@ export function OutputPanel({
         </Section>
       </div>
 
+      {addingToObs ? <ObsDialog stage={stage} onClose={() => setAddingToObs(false)} /> : null}
       <div className="rg-output-view">
         <div className="rg-tile-screen rg-output-screen" data-tally={(live && state?.mode === 'verse') || undefined}>
           {state ? <PreviewStage state={state} /> : null}

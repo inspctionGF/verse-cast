@@ -1,6 +1,7 @@
 import { type ComponentProps, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import type { ContentKind, DisplayState, ThemeConfig } from '@verse-cast/shared'
+import type { SceneKind, DisplayState, ThemeConfig } from '@verse-cast/shared'
 import {
+  applyCardTheme,
   applyReferenceBoxFromContentPanes,
   backgroundVariantCssClass,
   buildOverlayCustomStyles,
@@ -596,7 +597,11 @@ function withoutReference(snapshot: VerseSnapshot): VerseSnapshot {
 export function VerseOverlay(received: VerseOverlayProps) {
   const { state: raw } = received
   const props = useMemo(
-    () => (raw.noBackground ? { ...received, state: { ...raw, theme: withoutBackground(raw.theme) } } : received),
+    () => {
+      const card = raw.mode === 'verse' ? raw.verses[0]?.card : undefined
+      if (!raw.noBackground && !card?.media) return received
+      return { ...received, state: { ...raw, theme: applyCardTheme(raw.noBackground ? withoutBackground(raw.theme) : raw.theme, card) } }
+    },
     [received, raw],
   )
   const { state, compact = false, forceTransparent = false } = props
@@ -635,7 +640,7 @@ function SceneLayer({ fade, durationMs, children }: SceneLayerProps) {
 }
 
 interface OverlaySceneProps extends VerseOverlayProps {
-  kind: ContentKind
+  kind: SceneKind
 }
 
 function TimerLayer(props: ComponentProps<typeof TimerOverlay>) {

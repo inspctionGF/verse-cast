@@ -15,6 +15,10 @@ interface InspectorProps {
   reference: string | null
   /** L'aperçu est un chant : les traductions bibliques ne s'appliquent pas. */
   isSong: boolean
+  /** Annonce ou média : ni traduction, ni double langue. */
+  isCard: boolean
+  /** Où va l'élément ajouté : le déroulé du Direct, ou le service en préparation. */
+  destination: 'déroulé' | 'service'
   verses: VersePayload[]
   loading: boolean
   error: string | null
@@ -48,6 +52,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function Inspector({
   reference,
   isSong,
+  isCard,
+  destination,
   verses,
   loading,
   error,
@@ -106,11 +112,11 @@ export function Inspector({
             <button
               type="button"
               className="rg-btn"
-              disabled={busy || inQueue || Boolean(error)}
+              disabled={busy || (inQueue && Boolean(passage)) || Boolean(error)}
               onClick={onQueue}
             >
               <ListPlus className="rg-icon-sm" aria-hidden="true" />
-              {inQueue ? 'Déjà dans le déroulé' : passage ? `Ajouter les ${passage.pages} écrans au déroulé` : 'Ajouter au déroulé'}
+              {inQueue ? (passage ? 'Déjà dans le déroulé' : 'Ajouter encore au déroulé') : passage ? `Ajouter les ${passage.pages} écrans au ${destination}` : `Ajouter au ${destination}`}
               {inQueue ? null : <kbd>Q</kbd>}
             </button>
           </div>
@@ -120,7 +126,7 @@ export function Inspector({
           </p>
         )}
 
-        <Section title="Traduction">
+        {isCard ? null : <Section title="Traduction">
           {isSong ? null : (
             <div className="rg-form-row">
               <span>Principale</span>
@@ -151,7 +157,7 @@ export function Inspector({
               />
             </div>
           ) : null}
-        </Section>
+        </Section>}
 
         {stage ? (
           <Section title={`Sortie : ${stage.name}`}>

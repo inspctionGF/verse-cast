@@ -28,7 +28,7 @@ export function CompanionQueue({ queue, history, disabled, preparedId, onPick, o
 
   useEffect(() => {
     fetchAgendas()
-      .then((data) => setAgendas(data.agendas))
+      .then((data) => setAgendas(data.agendas.filter((agenda) => !agenda.template)))
       .catch(console.error)
   }, [])
 
@@ -55,12 +55,12 @@ export function CompanionQueue({ queue, history, disabled, preparedId, onPick, o
                 key={item.id}
                 mark={index + 1}
                 title={item.reference}
-                text={item.song ? 'Chant' : versions(item)}
+                text={[item.note, item.section, item.card ? (item.card.media ? 'Média' : 'Annonce') : item.song ? 'Chant' : versions(item)].filter(Boolean).join(' · ')}
                 state={preparedId === item.id ? 'preview' : undefined}
                 disabled={disabled}
                 onPick={() => {
-                  const { id, reference, translation, dual, secondaryTranslation, song, stageIds } = item
-                  onPick({ reference, translation, dual, secondaryTranslation, song, stageIds, queueId: id })
+                  const { id, reference, translation, dual, secondaryTranslation, song, card, stageIds } = item
+                  onPick({ reference, translation, dual, secondaryTranslation, song, card, stageIds, queueId: id })
                 }}
                 action={
                   <button type="button" disabled={disabled} aria-label={`Retirer ${item.reference} du déroulé`} onClick={() => onRemove(item.id)}>
@@ -77,7 +77,7 @@ export function CompanionQueue({ queue, history, disabled, preparedId, onPick, o
 
       {agendas.length > 0 ? (
         <section>
-          <h2>Agendas</h2>
+          <h2>Services</h2>
           <ul>
             {agendas.map((agenda) => (
               <CompanionRow
@@ -111,6 +111,7 @@ export function CompanionQueue({ queue, history, disabled, preparedId, onPick, o
                     dual: Boolean(entry.dual),
                     secondaryTranslation: entry.secondaryTranslation,
                     song: entry.song,
+                    card: entry.card,
                   })
                 }
               />

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
+  AutoplayState,
+  SongProposal,
   DisplayState,
   HistoryEntry,
   ProgramState,
   QueuedVerse,
+  SessionService,
   StageDisplayState,
   StageRegistry,
   TimerState,
@@ -47,8 +50,12 @@ export function useDisplayState(
   const [program, setProgram] = useState<ProgramState | null>(null)
   const [connected, setConnected] = useState(false)
   const [queue, setQueue] = useState<QueuedVerse[]>([])
+  const [played, setPlayed] = useState<QueuedVerse[]>([])
+  const [service, setService] = useState<SessionService | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [timer, setTimer] = useState<TimerState | null>(null)
+  const [autoplay, setAutoplay] = useState<AutoplayState | null>(null)
+  const [proposals, setProposals] = useState<SongProposal[]>([])
   /** Écrans branchés sur chaque sortie. */
   const [receivers, setReceivers] = useState<Record<string, number>>({})
 
@@ -145,12 +152,22 @@ export function useDisplayState(
           setReceivers(message.payload)
         }
 
+        if (message.type === 'autoplay:sync') {
+          setAutoplay(message.payload)
+        }
+
+        if (message.type === 'proposals:sync') {
+          setProposals(message.payload)
+        }
+
         if (message.type === 'timer:sync') {
           setTimer(message.payload)
         }
 
         if (message.type === 'session:sync') {
           setQueue(message.payload.queue)
+          setPlayed(message.payload.played)
+          setService(message.payload.service)
           setHistory(message.payload.history)
         }
 
@@ -204,7 +221,11 @@ export function useDisplayState(
     queue,
     history,
     timer,
+    autoplay,
+    proposals,
     receivers,
+    played,
+    service,
     setQueue,
     setHistory,
     refreshStages,

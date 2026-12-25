@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { isVerseInQueue, MAX_QUEUE_ITEMS, normalizeThemeConfig } from '@verse-cast/shared'
+import { isVerseInQueue, MAX_ITEM_MINUTES, MAX_QUEUE_ITEMS, mergeLiveOrder, normalizeThemeConfig } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
-import { broadcastSession, pushDisplay, releaseTimer } from '../display/push.js'
+import { broadcastSession, pushDisplay, releaseTimer, playNextInQueue } from '../display/push.js'
 import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
@@ -51,9 +51,10 @@ import { getSong } from '../songs/store.js'
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import { registerStageRoutes } from './stages.js'
 import { registerCompanionRoutes } from './companion.js'
+import { findServiceProblems } from '../services/service-check.js'
 import { bundleAgenda, importAgendaBundle } from '../songs/agenda-bundle.js'
 import { registerSongRoutes } from './songs.js'
-import { songCueSchema, stageIdsBody, themeConfigSchema, transitionSchema } from './schemas.js'
+import { songCueSchema, stageIdsBody, themeConfigSchema, transitionSchema, slideCardSchema } from './schemas.js'
 
 const translationQuery = z.object({
   translation: z.string().default('LSG'),
@@ -85,6 +86,8 @@ const versePreviewQuery = z.object({
     .optional()
     .transform((value) => value === true || value === 'true'),
   secondaryTranslation: z.string().optional(),
+  /** Annonce ou média, en JSON. */
+  card: z.string().max(5000).optional(),
 })
 
 const chapterQuery = z.object({
@@ -97,6 +100,7 @@ const displayBody = stageIdsBody.extend({
   translation: z.string().default('LSG'),
   ref: z.string().default(''),
   song: songCueSchema.optional(),
+  card: slideCardSchema.optional(),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
   transition: transitionSchema.optional(),
@@ -108,9 +112,12 @@ const clearBody = stageIdsBody.extend({ toggle: z.boolean().optional() })
 const queueBody = stageIdsBody.extend({
   ref: z.string().default(''),
   song: songCueSchema.optional(),
+  card: slideCardSchema.optional(),
   translation: z.string().default('LSG'),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
+  /** Ajoute même si le verset est déjà dans le déroulé. */
+  repeat: z.boolean().optional(),
 })
 
 const queueBatchBody = z.object({ items: z.array(queueBody).min(1) })
@@ -177,24 +184,35 @@ const assetBody = z.object({
 })
 
 const agendaVerseItemBody = stageIdsBody.extend({
-  reference: z.string().min(1),
+  id: z.string().regex(/^[\w-]{1,100}$/).optional(),
+  kind: z.enum(['section', 'step']).optional(),
+  card: slideCardSchema.optional(),
+  minutes: z.number().min(0).max(MAX_ITEM_MINUTES).optional(),
+  reference: z.string().min(1).max(300),
   translation: z.string().default('LSG'),
   dual: z.boolean().default(false),
   secondaryTranslation: z.string().optional(),
   song: songCueSchema.optional(),
-  note: z.string().optional(),
+  note: z.string().max(500).optional(),
 })
+
+/** Vide : pas d'heure de début. */
+const startsAtBody = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/)
 
 const saveAgendaBody = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
-  items: z.array(agendaVerseItemBody).default([]),
+  startsAt: startsAtBody.optional(),
+  template: z.boolean().optional(),
+  items: z.array(agendaVerseItemBody).max(500).default([]),
 })
 
 const updateAgendaBody = z.object({
   name: z.string().min(1).optional(),
   description: z.string().optional(),
-  items: z.array(agendaVerseItemBody).optional(),
+  startsAt: startsAtBody.optional(),
+  template: z.boolean().optional(),
+  items: z.array(agendaVerseItemBody).max(500).optional(),
 })
 
 function broadcastNdiStates(wsHub: WsHub): void {
@@ -276,8 +294,8 @@ export async function registerApiRoutes(
   })
 
   app.get('/api/verse/preview', async (request, reply) => {
-    const { ref, song, slide, ...options } = versePreviewQuery.parse(request.query)
-    const target = { ...options, reference: ref, song: song ? { id: song, slide } : undefined }
+    const { ref, song, slide, card, ...options } = versePreviewQuery.parse(request.query)
+    const target = { ...options, reference: ref, song: song ? { id: song, slide } : undefined, card: card ? slideCardSchema.parse(JSON.parse(card)) : undefined }
     const resolved = resolveTarget(target)
     if (!resolved) {
       return reply.status(404).send({ error: missingTargetMessage(target) })
@@ -415,7 +433,7 @@ export async function registerApiRoutes(
   app.post('/api/queue', async (request, reply) => {
     const body = queueBody.parse(request.body ?? {})
     let reference = body.ref
-    if (body.song) {
+    if (body.song || body.card) {
       const target = { ...body, reference }
       const resolved = resolveTarget(target)
       if (!resolved) return reply.status(404).send({ ok: false, error: missingTargetMessage(target) })
@@ -424,7 +442,7 @@ export async function registerApiRoutes(
     if (!reference) {
       return reply.status(400).send({ ok: false, error: 'Référence requise.' })
     }
-    if (sessionManager.isQueueFull() && !isVerseInQueue(reference, sessionManager.getQueue(), body.song)) {
+    if (sessionManager.isQueueFull() && (body.song || body.card || body.repeat || !isVerseInQueue(reference, sessionManager.getQueue()))) {
       return reply.status(409).send({ ok: false, error: `Le déroulé est plein (${MAX_QUEUE_ITEMS} éléments).` })
     }
     const queue = sessionManager.addToQueue(
@@ -434,6 +452,8 @@ export async function registerApiRoutes(
       body.secondaryTranslation,
       body.song,
       body.stageIds,
+      body.repeat,
+      body.card,
     )
     if (!queue) {
       return reply.status(409).send({
@@ -455,7 +475,7 @@ export async function registerApiRoutes(
       const resolved = resolveTarget(target)
       if (!resolved) return reply.status(404).send({ ok: false, error: missingTargetMessage(target) })
       const { reference } = resolved
-      if (!isVerseInQueue(reference, current, item.song)) fresh.push({ ...item, reference })
+      if (item.song || item.card || !isVerseInQueue(reference, current)) fresh.push({ ...item, reference })
     }
     const room = MAX_QUEUE_ITEMS - current.length
     if (fresh.length > room) {
@@ -471,7 +491,8 @@ export async function registerApiRoutes(
 
   app.delete('/api/queue/:id', async (request) => {
     const { id } = request.params as { id: string }
-    const queue = sessionManager.removeFromQueue(id)
+    const { played } = z.object({ played: z.coerce.boolean().default(false) }).parse(request.query)
+    const queue = sessionManager.removeFromQueue(id, played)
     broadcastSession(context)
     return { ok: true, queue }
   })
@@ -495,17 +516,9 @@ export async function registerApiRoutes(
 
   app.post('/api/queue/next', async (request, reply) => {
     const { transition, stageIds } = nextBody.parse(request.body ?? {})
-    const next = sessionManager.peekQueue()
-    if (!next) {
-      return reply.status(409).send({ ok: false, error: 'Le déroulé est vide.' })
-    }
-    const states = pushDisplay(context, next, { transition, stageIds: next.stageIds ?? stageIds })
-    if (!states) {
-      return reply.status(404).send({ error: missingTargetMessage(next) })
-    }
-    const queue = sessionManager.removeFromQueue(next.id)
-    broadcastSession(context)
-    return { ok: true, states, state: states[0], queue }
+    const result = playNextInQueue(context, { transition, stageIds })
+    if (result.error !== undefined) return reply.status(result.status).send({ ok: false, error: result.error })
+    return { ok: true, states: result.states, state: result.states[0], queue: sessionManager.getQueue() }
   })
 
   app.get('/api/history', async () => ({ history: sessionManager.getHistory() }))
@@ -525,7 +538,7 @@ export async function registerApiRoutes(
       return reply.status(404).send({ error: 'Agenda introuvable.' })
     }
     const missingSongs = [...new Set(agenda.items.flatMap((item) => (item.song && !getSong(item.song.id) ? [item.song.id] : [])))]
-    return { agenda, missingSongs }
+    return { agenda, missingSongs, problems: findServiceProblems(agenda) }
   })
 
   app.get('/api/agendas/:id/export', async (request, reply) => {
@@ -540,8 +553,8 @@ export async function registerApiRoutes(
   app.post('/api/agendas', async (request, reply) => {
     try {
       const body = saveAgendaBody.parse(request.body ?? {})
-      const agenda = saveAgenda(body.name, body.items, body.description)
-      return { ok: true, agenda }
+      const agenda = saveAgenda(body.name, body.items, body.description, body)
+      return { ok: true, agenda, problems: findServiceProblems(agenda) }
     } catch (error) {
       if (error instanceof Error && error.name === 'AgendaNameExistsError') {
         return reply.status(409).send({ error: error.message })
@@ -561,7 +574,7 @@ export async function registerApiRoutes(
       if (!agenda) {
         return reply.status(404).send({ error: 'Agenda introuvable.' })
       }
-      return { ok: true, agenda }
+      return { ok: true, agenda, problems: findServiceProblems(agenda) }
     } catch (error) {
       if (error instanceof Error && error.name === 'AgendaNameExistsError') {
         return reply.status(409).send({ error: error.message })
@@ -600,7 +613,7 @@ export async function registerApiRoutes(
     if (!agenda) {
       return reply.status(404).send({ error: 'Agenda introuvable.' })
     }
-    const { queue, truncated } = sessionManager.replaceQueueFromAgenda(agenda.items)
+    const { queue, truncated } = sessionManager.replaceQueueFromAgenda(agenda)
     broadcastSession(context)
     return {
       ok: true,
@@ -613,9 +626,19 @@ export async function registerApiRoutes(
     }
   })
 
+  /** Reporte dans le service joué l'ordre, les ajouts et les retraits faits au Direct. */
+  app.post('/api/session/service', async (_request, reply) => {
+    const { service, played, queue } = sessionManager.getState()
+    const agenda = service && getAgenda(service.id)
+    if (!service || !agenda) {
+      return reply.status(404).send({ error: 'Le service joué n’existe plus. Enregistrez le déroulé comme un nouveau service.' })
+    }
+    return { ok: true, agenda: updateAgenda(agenda.id, { items: mergeLiveOrder(agenda.items, [...played, ...queue], service.itemIds) }) }
+  })
+
   app.post('/api/display', async (request, reply) => {
     const body = displayBody.parse(request.body ?? {})
-    if (!body.ref && !body.song) {
+    if (!body.ref && !body.song && !body.card) {
       return reply.status(400).send({ error: 'Référence requise.' })
     }
 

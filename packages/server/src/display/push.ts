@@ -6,7 +6,7 @@ import type { WsHub } from '../ws/hub.js'
 import type { ProgramManager } from './program-manager.js'
 import { getLiveStageIds } from '../settings/stages.js'
 import { recordSongUse } from '../songs/usage.js'
-import { resolveTarget, type DisplayTarget } from './resolve.js'
+import { missingTargetMessage, resolveTarget, type DisplayTarget } from './resolve.js'
 
 export interface DisplayContext {
   programManager: ProgramManager
@@ -18,7 +18,7 @@ export interface DisplayContext {
 export function broadcastSession({ wsHub, sessionManager, programManager, stageManager }: DisplayContext): void {
   wsHub.broadcast({
     type: 'session:sync',
-    payload: { queue: sessionManager.getQueue(), history: sessionManager.getHistory() },
+    payload: sessionManager.getState(),
   })
   // Un retour scène annonce l'élément suivant : il suit le déroulé.
   const scenes = stageManager.getRegistry().stages.filter((stage) => stage.role === 'scene' && stage.enabled)
@@ -44,20 +44,21 @@ export function pushDisplay(
 
   const { programManager, stageManager, sessionManager, wsHub } = context
   const { translation, dual, secondaryTranslation } = target
-  const { reference, song } = resolved
+  const { reference, song, card } = resolved
   // Une sortie supprimée depuis ne compte plus ; s'il n'en reste aucune, l'envoi va partout.
   const known = options.stageIds?.filter((id) => stageManager.getRegistry().stages.some((stage) => stage.id === id))
   const stageIds = known?.length ? known : undefined
   stageManager.holdOthers(stageIds, programManager.getProgram())
   stageManager.clearStageOverrides(stageIds)
   releaseTimer(context, stageIds)
-  programManager.show({ reference, translation, dual, secondaryTranslation, song }, options.transition)
+  programManager.show({ reference, translation, dual, secondaryTranslation, song, card }, options.transition)
   sessionManager.recordHistory(resolved.verses, {
     reference: song?.title ?? reference,
     translation,
     dual,
     secondaryTranslation,
     song: song?.cue,
+    card,
   })
   const liveIds = getLiveStageIds()
   const reachesPublic = stageManager.getRegistry().stages.some((stage) => stageRole(stage).id === 'public' && liveIds.includes(stage.id) && (!stageIds || stageIds.includes(stage.id)))
@@ -65,4 +66,17 @@ export function pushDisplay(
   const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:verse', stageIds)
   broadcastSession(context)
   return states
+}
+
+export type PlayResult = { states: StageDisplayState[]; error?: undefined } | { error: string; status: number }
+
+/** Envoie le premier élément du déroulé, puis l'en retire. */
+export function playNextInQueue(context: DisplayContext, options: { stageIds?: string[]; transition?: DisplayTransition } = {}): PlayResult {
+  const next = context.sessionManager.peekQueue()
+  if (!next) return { error: 'Le déroulé est vide.', status: 409 }
+  const states = pushDisplay(context, next, { ...options, stageIds: next.stageIds ?? options.stageIds })
+  if (!states) return { error: missingTargetMessage(next), status: 404 }
+  context.sessionManager.removeFromQueue(next.id, true)
+  broadcastSession(context)
+  return { states }
 }

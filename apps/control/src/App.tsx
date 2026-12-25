@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QuitConfirmDialog } from './components/QuitConfirmDialog'
 import { DialogsProvider } from './components/dialogs/DialogsProvider'
+import { ServiceFileProvider } from './components/dialogs/ServiceFileProvider'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { AppThemeProvider } from './hooks/useAppTheme'
 import { NdiStateProvider } from './hooks/useNdiState'
@@ -8,13 +10,21 @@ import { useDesktopPreferencesNavigation } from './hooks/useDesktopPreferencesNa
 import { useDesktopQuitDialog } from './hooks/useDesktopQuitDialog'
 import { ControlPage } from './pages/ControlPage'
 import { CompanionPage } from './pages/CompanionPage'
+import { startMidi } from './lib/midi'
+import { DockPage } from './pages/DockPage'
 import { DesignerPage } from './pages/DesignerPage'
 import { TimerPage } from './pages/TimerPage'
 import { MonitorPage } from './pages/MonitorPage'
 import { PreferencesPage } from './pages/PreferencesPage'
 
+/** Écrans qui ne commandent rien : le MIDI n'y est pas écouté. */
+const PASSIVE = /^\/(monitor|companion|dock)/
+
 function DesktopPreferencesNavigation() {
   useDesktopPreferencesNavigation()
+  useEffect(() => {
+    if (!PASSIVE.test(window.location.pathname)) void startMidi()
+  }, [])
   return null
 }
 
@@ -26,6 +36,7 @@ export default function App() {
     <NdiStateProvider>
     <DialogsProvider>
     <BrowserRouter>
+    <ServiceFileProvider>
       <DesktopPreferencesNavigation />
       <QuitConfirmDialog
         open={quitDialog.open}
@@ -58,6 +69,14 @@ export default function App() {
           }
         />
         <Route
+          path="/dock"
+          element={
+            <AppErrorBoundary>
+              <DockPage />
+            </AppErrorBoundary>
+          }
+        />
+        <Route
           path="/companion"
           element={
             <AppErrorBoundary>
@@ -83,6 +102,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </ServiceFileProvider>
     </BrowserRouter>
     </DialogsProvider>
     </NdiStateProvider>
