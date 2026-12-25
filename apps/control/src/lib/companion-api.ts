@@ -4,7 +4,7 @@ import type {
   CompanionSetupResult,
   CompanionStatus,
   SearchResult,
-  SongCue,
+  SongCue, SongSlide, SongSummary,
   StagesRuntimeResponse,
 } from '@verse-cast/shared'
 import { COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
@@ -73,6 +73,14 @@ export function searchCompanionVerses(
 ): Promise<SearchResult[]> {
   const params = new URLSearchParams({ q: query, translation })
   return companionRequest(`/api/companion/search?${params}`, token)
+}
+
+export function searchCompanionSongs(token: string, query: string): Promise<{ songs: SongSummary[] }> {
+  return companionRequest(`/api/companion/songs?${new URLSearchParams({ q: query })}`, token)
+}
+
+export function fetchCompanionSong(token: string, id: string): Promise<{ title: string; slides: SongSlide[] }> {
+  return companionRequest(`/api/companion/songs/${encodeURIComponent(id)}`, token)
 }
 
 export async function companionPreview(

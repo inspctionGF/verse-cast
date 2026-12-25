@@ -20,6 +20,7 @@ function buildStageSyncKey(stage: StageConfig): string {
     width: stage.output.width,
     height: stage.output.height,
     name: stage.name,
+    ndiSource: stage.ndi.sourceName,
   })
 }
 
@@ -481,7 +482,8 @@ export class StageOutputController {
 
   private attachNdiSender(stage: StageConfig, win: BrowserWindow): NdiFrameSender {
     const existing = this.ndiSenders.get(stage.id)
-    if (existing) return existing
+    if (existing?.sourceName === stage.ndi.sourceName) return existing
+    existing?.stop({ replaced: true })
 
     const sender = new NdiFrameSender(
       win,

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { isVerseInQueue, normalizeThemeConfig } from '@verse-cast/shared'
+import { isVerseInQueue, MAX_QUEUE_ITEMS, normalizeThemeConfig } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import { broadcastSession, pushDisplay } from '../display/push.js'
 import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
@@ -47,6 +47,7 @@ import {
   saveAgenda,
   updateAgenda,
 } from '../settings/agendas.js'
+import { getSong } from '../songs/store.js'
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import { registerStageRoutes } from './stages.js'
 import { registerCompanionRoutes } from './companion.js'
@@ -415,7 +416,7 @@ export async function registerApiRoutes(
       return reply.status(400).send({ ok: false, error: 'Référence requise.' })
     }
     if (sessionManager.isQueueFull() && !isVerseInQueue(reference, sessionManager.getQueue(), body.song)) {
-      return reply.status(409).send({ ok: false, error: 'Le déroulé est plein (20 éléments).' })
+      return reply.status(409).send({ ok: false, error: `Le déroulé est plein (${MAX_QUEUE_ITEMS} éléments).` })
     }
     const queue = sessionManager.addToQueue(
       reference,
@@ -476,6 +477,12 @@ export async function registerApiRoutes(
 
   app.get('/api/history', async () => ({ history: sessionManager.getHistory() }))
 
+  app.delete('/api/history', async () => {
+    const history = sessionManager.clearHistory()
+    broadcastSession(context)
+    return { ok: true, history }
+  })
+
   app.get('/api/agendas', async () => ({ agendas: listAgendas() }))
 
   app.get('/api/agendas/:id', async (request, reply) => {
@@ -484,7 +491,8 @@ export async function registerApiRoutes(
     if (!agenda) {
       return reply.status(404).send({ error: 'Agenda introuvable.' })
     }
-    return { agenda }
+    const missingSongs = [...new Set(agenda.items.flatMap((item) => (item.song && !getSong(item.song.id) ? [item.song.id] : [])))]
+    return { agenda, missingSongs }
   })
 
   app.get('/api/agendas/:id/export', async (request, reply) => {
@@ -567,7 +575,7 @@ export async function registerApiRoutes(
       truncated,
       message:
         truncated > 0
-          ? `${truncated} élément(s) non chargé(s) — le déroulé est limité à 20.`
+          ? `${truncated} élément(s) non chargé(s) — le déroulé est limité à ${MAX_QUEUE_ITEMS}.`
           : undefined,
     }
   })

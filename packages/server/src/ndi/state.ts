@@ -70,6 +70,7 @@ export function getNdiStateForStage(stageId: string): NdiRuntimeState {
   const prefs = getAppPreferences()
   return {
     ...state,
+    sourceName: stage?.ndi.sourceName ?? state.sourceName,
     enabled: stage?.ndi.enabled ? globalNdiEnabled : false,
     ndiAutoStart: prefs.ndiAutoStart,
     ...desktopInfo,

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import { after, before, beforeEach, test } from 'node:test'
+import { resolveSongContent } from '@verse-cast/shared'
+import { startTestServer } from './harness.js'
+
+const LYRICS = '[Couplet]\nGrand Dieu\n> Gran Bondye\n\n[Refrain]\nGloire'
+
+let server: Awaited<ReturnType<typeof startTestServer>>
+let id: string
+
+before(async () => {
+  server = await startTestServer()
+  id = (await server.call('POST', '/api/songs', { title: 'Grand Dieu', ccli: '123', lyrics: LYRICS })).body.song.id
+})
+after(() => server.close())
+beforeEach(async () => {
+  await server.call('DELETE', '/api/queue')
+  await server.call('DELETE', '/api/history')
+  await server.call('POST', '/api/reset', {})
+})
+
+const live = async (stage: string) => (await server.call('GET', `/api/monitor/state?stage=${stage}`)).body.state
+const texts = async (stage: string) => (await live(stage)).verses.map((verse: { text: string }) => verse.text)
+const stream = (contentOverride: object) => server.call('PATCH', '/api/stages/stream', { contentOverride })
+const sendSong = (slide = 0, dual = true) => server.call('POST', '/api/display', { song: { id, slide }, dual })
+const sendVerse = () => server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: 'LSG' })
+
+test('chaque sortie choisit ce qu’elle montre d’un chant', async () => {
+  await sendSong()
+  for (const [songs, expected] of [
+    ['program', ['Grand Dieu', 'Gran Bondye']],
+    ['lyrics', ['Grand Dieu']],
+    ['translation', ['Gran Bondye']],
+    ['hide', []],
+  ] as const) {
+    await stream({ songs })
+    assert.deepEqual(await texts('stream'), expected)
+    assert.deepEqual(await texts('main'), ['Grand Dieu', 'Gran Bondye'])
+  }
+  // Sans traduction, « traduction seule » garde les paroles plutôt qu'un écran vide.
+  await stream({ songs: 'translation' })
+  await sendSong(1)
+  assert.deepEqual(await texts('stream'), ['Gloire'])
+  assert.equal(resolveSongContent(false, { songs: 'both' }), 'both')
+})
+
+test('une sortie peut ne montrer que les chants', async () => {
+  await stream({ verses: 'hide' })
+  await sendVerse()
+  assert.equal((await live('stream')).mode, 'empty')
+  assert.equal((await live('main')).mode, 'verse')
+  await sendSong()
+  assert.equal((await live('stream')).mode, 'verse')
+  await stream({})
+})
+
+test('la diapositive suivante est annoncée, sauf à la fin', async () => {
+  await sendSong(0)
+  assert.equal((await live('main')).verses[0].song.next, 'Gloire')
+  await sendSong(1)
+  assert.equal((await live('main')).verses[0].song.next, undefined)
+})
+
+test('l’historique garde les deux langues et survit à un redémarrage, comme le déroulé', async () => {
+  await server.call('POST', '/api/queue', { song: { id, slide: 0 }, dual: true })
+  await sendVerse()
+  await sendSong(0)
+  await sendSong(1)
+  const { history } = (await server.call('GET', '/api/history')).body
+  assert.deepEqual(history.map((entry: { reference: string }) => entry.reference), ['Grand Dieu', 'Jean 3:16'])
+  assert.equal(history[0].dual, true)
+  assert.equal(history[0].song.slide, 1)
+
+  const { SessionManager } = await import('../src/session/manager.js')
+  const restarted = new SessionManager()
+  assert.deepEqual(restarted.getHistory(), history)
+  assert.equal(restarted.getQueue()[0]!.song!.id, id)
+  await server.call('DELETE', '/api/history')
+  assert.equal(new SessionManager().getHistory().length, 0)
+})
+
+test('un chant compte une fois par culte et sort dans le rapport CCLI', async () => {
+  await sendSong(0)
+  await sendSong(1)
+  const { recordSongUse, songUsageCsv } = await import('../src/songs/usage.js')
+  recordSongUse(id, Date.now() + 7 * 24 * 60 * 60_000)
+  const summary = (await server.call('GET', '/api/songs?q=grand')).body.songs[0]
+  assert.equal(summary.uses, 2)
+  const { songs } = (await server.call('GET', '/api/songs/usage?days=30')).body
+  assert.deepEqual([songs[0].title, songs[0].ccli, songs[0].uses], ['Grand Dieu', '123', 1])
+  assert.equal((await server.call('GET', '/api/songs/usage?days=0')).status >= 400, true)
+  const csv = songUsageCsv([{ id: 'x', title: '=1+1 "é"', uses: 1, lastUsedAt: 0 }])
+  assert.ok(csv.startsWith('\ufeff') && csv.includes(`"'=1+1 ""é"""`))
+})
+
+test('un agenda signale les chants supprimés', async () => {
+  const gone = (await server.call('POST', '/api/songs', { title: 'Perdu', lyrics: 'A' })).body.song.id
+  const items = [
+    { reference: 'Grand Dieu', translation: '', dual: false, song: { id, slide: 0 } },
+    { reference: 'Perdu', translation: '', dual: false, song: { id: gone, slide: 0 } },
+  ]
+  const { agenda } = (await server.call('POST', '/api/agendas', { name: 'Modules', items })).body
+  await server.call('DELETE', `/api/songs/${gone}`)
+  assert.deepEqual((await server.call('GET', `/api/agendas/${agenda.id}`)).body.missingSongs, [gone])
+})
+
+test('deux sorties ne peuvent pas partager un nom NDI', async () => {
+  const rename = (sourceName: string) => server.call('PATCH', '/api/stages/stream', { ndi: { sourceName } })
+  assert.equal((await rename('versecast-main')).status, 409)
+  assert.equal((await rename('  ')).status, 400)
+  assert.equal((await rename('Eglise-Stream')).status, 200)
+  assert.equal((await server.call('GET', '/api/stages/stream/ndi')).body.sourceName, 'Eglise-Stream')
+})

@@ -135,7 +135,7 @@ Chaque carte : icône + titre + 1–2 phrases.
 
 1. **Recherche instantanée** — Trouvez n'importe quel verset par référence (`Jean 3:16`) ou mot-clé, en moins de 5 secondes, dans une ou toutes les traductions.
 2. **Mode bilingue** — Affichez simultanément deux traductions (ex. KWK + LSG) pour un public mixte.
-3. **File d'attente & agendas** — Préparez jusqu'à 20 versets à l'avance, sauvegardez des agendas de culte réutilisables.
+3. **File d'attente & agendas** — Préparez jusqu'à 40 versets et chants à l'avance, sauvegardez des agendas de culte réutilisables.
 4. **Thèmes & Designer** — Cinq presets intégrés + un éditeur visuel complet (typographie, fond, dégradé, filigrane, transitions).
 5. **Sortie NDI 1080p** — Diffusez l'overlay comme source NDI découverte automatiquement sur le réseau local.
 6. **Intégration OBS** — Capture de fenêtre ou source navigateur, thèmes chromakey et transparent inclus.

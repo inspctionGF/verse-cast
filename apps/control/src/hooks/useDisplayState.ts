@@ -49,6 +49,8 @@ export function useDisplayState(
   const [queue, setQueue] = useState<QueuedVerse[]>([])
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [timer, setTimer] = useState<TimerState | null>(null)
+  /** Écrans branchés sur chaque sortie. */
+  const [receivers, setReceivers] = useState<Record<string, number>>({})
 
   const state = useMemo(
     () => pickStateForRole(stageStates, registry, role, monitorStageId),
@@ -139,6 +141,10 @@ export function useDisplayState(
           }))
         }
 
+        if (message.type === 'outputs:sync') {
+          setReceivers(message.payload)
+        }
+
         if (message.type === 'timer:sync') {
           setTimer(message.payload)
         }
@@ -198,6 +204,7 @@ export function useDisplayState(
     queue,
     history,
     timer,
+    receivers,
     setQueue,
     setHistory,
     refreshStages,

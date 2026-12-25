@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
-import { ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
+import { ChartColumn, ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
 import type { Song, SongInput, SongSummary, ThemeConfig } from '@verse-cast/shared'
+import { formatRelativeTime } from '../../lib/companion-verse-utils'
 import { SongEditor } from './SongEditor'
+import { SongUsageDialog } from './SongUsageDialog'
 
 interface SongsPanelProps {
   songs: SongSummary[] | null
@@ -34,6 +36,7 @@ export function SongsPanel({
 }: SongsPanelProps) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState<Song | 'new' | null>(null)
+  const [reporting, setReporting] = useState(false)
 
   return (
     <>
@@ -62,6 +65,15 @@ export function SongsPanel({
           >
             <Upload className="rg-icon-sm" aria-hidden="true" />
             Importer
+          </button>
+          <button
+            type="button"
+            className="rg-btn rg-btn-icon"
+            title="Chants utilisés et rapport CCLI"
+            aria-label="Chants utilisés et rapport CCLI"
+            onClick={() => setReporting(true)}
+          >
+            <ChartColumn className="rg-icon-sm" />
           </button>
           <input
             ref={fileRef}
@@ -96,7 +108,9 @@ export function SongsPanel({
                 onClick={() => onOpen(song.id)}
               >
                 <span className="rg-row-title">{song.title}</span>
-                <span className="rg-row-sub">{song.author ?? song.excerpt}</span>
+                <span className="rg-row-sub">
+                  {[song.author ?? song.excerpt, song.lastUsedAt ? `chanté ${formatRelativeTime(song.lastUsedAt).toLowerCase()}` : ''].filter(Boolean).join(' · ')}
+                </span>
               </button>
               <button
                 type="button"
@@ -123,6 +137,7 @@ export function SongsPanel({
         </ul>
       )}
 
+      {reporting ? <SongUsageDialog onClose={() => setReporting(false)} /> : null}
       {editing ? (
         <SongEditor
           song={editing === 'new' ? null : editing}

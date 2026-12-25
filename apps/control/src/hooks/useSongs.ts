@@ -7,14 +7,14 @@ interface UseSongsOptions {
   /** Exécute une action serveur, verrouille l'interface et affiche l'erreur éventuelle. */
   run: (action: () => Promise<void>) => Promise<void>
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void
-  /** Change à chaque reconnexion au serveur. */
-  connection: number
+  /** Change quand la liste est à relire : reconnexion, chant projeté. */
+  version: string
 }
 
 const SEARCH_DELAY_MS = 160
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 
-export function useSongs({ run, notify, connection }: UseSongsOptions) {
+export function useSongs({ run, notify, version }: UseSongsOptions) {
   const [query, setQuery] = useState('')
   const [songs, setSongs] = useState<SongSummary[] | null>(null)
   const [revision, setRevision] = useState(0)
@@ -35,7 +35,7 @@ export function useSongs({ run, notify, connection }: UseSongsOptions) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [query, revision, connection])
+  }, [query, revision, version])
 
   const reload = useCallback(() => setRevision((value) => value + 1), [])
 

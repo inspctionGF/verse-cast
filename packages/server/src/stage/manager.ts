@@ -1,5 +1,5 @@
 import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig } from '@verse-cast/shared'
-import { createEmptyDisplayState, resolveStageContentOverride } from '@verse-cast/shared'
+import { createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses } from '@verse-cast/shared'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
 import { resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
@@ -87,17 +87,23 @@ export class StageManager {
       }
     }
 
-    const content = resolveStageContentOverride(program, stage?.contentOverride)
+    const own = stage?.contentOverride
+    const content = resolveStageContentOverride(program, own)
     const resolved = program.song
-      ? resolveSongVerses(program.song, program.reference, content.dual)
-      : resolveDisplayVerses(
-          program.reference,
-          content.translation,
-          content.dual,
-          content.secondaryTranslation,
+      ? selectSongVerses(
+          resolveSongVerses(program.song, program.reference, true).verses,
+          resolveSongContent(program.dual, own),
         )
+      : own?.verses === 'hide'
+        ? null
+        : resolveDisplayVerses(
+            program.reference,
+            content.translation,
+            content.dual,
+            content.secondaryTranslation,
+          )
 
-    if (!resolved) {
+    if (!resolved || resolved.verses.length === 0) {
       return {
         stageId,
         mode: 'empty',

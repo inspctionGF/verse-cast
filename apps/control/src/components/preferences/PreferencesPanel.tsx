@@ -176,7 +176,7 @@ export function PreferencesPanel({
         <div className="vc-prefs-section">
           <h2 className="vc-prefs-section-title">Apparence</h2>
           <p className="vc-prefs-section-desc">
-            Contrôlez l'affichage des versets à l'écran : traductions, thème visuel et mode bilingue.
+            Contrôlez l'affichage des versets et des chants à l'écran : traductions, thème visuel et mode bilingue.
           </p>
           <div className="vc-prefs-appearance-grid">
             <section className="vc-prefs-setting-card vc-prefs-setting-card-wide">

@@ -46,6 +46,9 @@ export class NdiFrameSender {
   private serverEnabled = false
   private frameIndex = 0
   private starting = false
+  /** Définitif : une réponse du serveur encore attendue ne doit pas relancer un émetteur arrêté. */
+  private stopped = false
+  private replaced = false
   private frameDurationsMs: number[] = []
   private windowStartMs = Date.now()
   private captureAttempts = 0
@@ -61,7 +64,7 @@ export class NdiFrameSender {
     private readonly outputWindow: BrowserWindow,
     private readonly apiBase: string,
     private readonly stageId: string,
-    private readonly sourceName: string,
+    readonly sourceName: string,
     private readonly options: NdiFrameSenderOptions = {},
   ) {}
 
@@ -71,7 +74,10 @@ export class NdiFrameSender {
     this.pollTimer = setInterval(() => void this.pollState(), POLL_MS)
   }
 
-  stop(): void {
+  /** `replaced` : un autre émetteur prend la suite et annonce lui-même son état. */
+  stop({ replaced = false } = {}): void {
+    this.stopped = true
+    this.replaced = replaced
     if (this.pollTimer) clearInterval(this.pollTimer)
     this.pollTimer = null
     void this.stopStreaming()
@@ -216,7 +222,7 @@ export class NdiFrameSender {
   }
 
   private async startStreaming(): Promise<void> {
-    if (this.starting || this.sender) return
+    if (this.stopped || this.starting || this.sender) return
     this.starting = true
     this.resetTelemetry()
 
@@ -235,6 +241,10 @@ export class NdiFrameSender {
           }, START_TIMEOUT_MS)
         }),
       ])
+      if (this.stopped) {
+        await this.teardownStreaming(null)
+        return
+      }
       this.frameIndex = 0
 
       if (this.usesOffscreenPaint()) {
@@ -278,7 +288,7 @@ export class NdiFrameSender {
       this.sender = null
     }
 
-    await this.reportRuntime(false, lastError, true)
+    if (!this.replaced) await this.reportRuntime(false, lastError, true)
   }
 
   private recordFrameDuration(durationMs: number): void {

@@ -43,6 +43,8 @@ const updateStageBody = z.object({
       dual: z.boolean().nullable().optional(),
       secondaryTranslation: z.string().nullable().optional(),
       layout: z.enum(['single', 'dual', 'inherit']).optional(),
+      verses: z.enum(['show', 'hide']).optional(),
+      songs: z.enum(['program', 'lyrics', 'both', 'translation', 'hide']).optional(),
     })
     .optional(),
   output: z
@@ -55,7 +57,7 @@ const updateStageBody = z.object({
   ndi: z
     .object({
       enabled: z.boolean().optional(),
-      sourceName: z.string().optional(),
+      sourceName: z.string().trim().min(1, 'Indiquez un nom de source NDI.').max(60).optional(),
     })
     .optional(),
   electron: z
@@ -137,6 +139,11 @@ export function registerStageRoutes(
     const { id } = request.params as { id: string }
     try {
       const body = updateStageBody.parse(request.body ?? {})
+      const sourceName = body.ndi?.sourceName?.toLowerCase()
+      const twin = stageManager.getRegistry().stages.find((item) => item.id !== id && item.ndi.sourceName.toLowerCase() === sourceName)
+      if (twin && sourceName !== getStageById(id)?.ndi.sourceName.toLowerCase()) {
+        return reply.status(409).send({ error: `La sortie « ${twin.name} » utilise déjà ce nom NDI.` })
+      }
       const stage = updateStage(id, body)
       if (!stage) {
         return reply.status(404).send({ error: 'Sortie introuvable.' })

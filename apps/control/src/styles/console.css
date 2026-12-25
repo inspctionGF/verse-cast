@@ -1679,7 +1679,7 @@
 
 .rg-matrix {
   width: 100%;
-  min-width: 68rem;
+  min-width: 80rem;
   border-collapse: collapse;
   text-align: left;
 }
@@ -2335,6 +2335,114 @@
     flex: none;
     overflow: visible;
   }
+}
+
+/* Repères communs aux versets et aux chants */
+.rg-content-icon {
+  flex-shrink: 0;
+  color: var(--rg-ink-3);
+}
+
+.rg-row-icon {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.rg-row-icon .rg-row-sub {
+  grid-column: 2 / -1;
+}
+
+.rg-history-tools {
+  display: flex;
+  align-items: center;
+}
+
+.rg-history-tools > .rg-segment {
+  flex: 1 1 0;
+}
+
+.rg-song-tools > .rg-btn-icon {
+  flex: 0 0 auto;
+}
+
+.rg-agenda-add {
+  width: 100%;
+  min-width: 0;
+}
+
+.rg-agenda-add > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rg-agenda-items > li {
+  display: flex;
+  align-items: center;
+}
+
+.rg-agenda-items > li > .rg-row {
+  min-width: 0;
+  flex: 1 1 0;
+  gap: 0.5rem;
+}
+
+.rg-agenda-items .rg-btn-icon {
+  min-width: 1.375rem;
+  width: 1.375rem;
+  padding: 0;
+}
+
+.rg-matrix-title {
+  display: grid;
+  min-width: 0;
+}
+
+.rg-matrix-title > small {
+  padding-left: 0.4375rem;
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+}
+
+.rg-matrix-title > small[data-warning] {
+  color: var(--rg-danger);
+}
+
+.rg-inline-input[data-mono] {
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-xs);
+  font-weight: 400;
+}
+
+.rg-usage {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.rg-usage-table {
+  max-height: 60dvh;
+  margin-top: 0.75rem;
+  overflow-y: auto;
+}
+
+.rg-usage-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.rg-usage-table :is(th, td) {
+  border-bottom: 1px solid var(--rg-line);
+  padding: 0.4375rem 0.5rem;
+  font-weight: 400;
+}
+
+.rg-usage-table thead th {
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+}
+
+.rg-usage-table small {
+  display: block;
+  color: var(--rg-ink-3);
 }
 
 /* Minuteur */

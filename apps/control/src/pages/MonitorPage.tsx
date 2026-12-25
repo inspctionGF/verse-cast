@@ -11,13 +11,15 @@ export function MonitorPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const stageId = searchParams.get('stage') ?? DEFAULT_STAGE_ID
-  const { state, connected, registry, timer } = useDisplayState('monitor', { monitorStageId: stageId })
+  const { state, connected, registry, timer, queue } = useDisplayState('monitor', { monitorStageId: stageId })
   const run = timer?.run ?? null
   const now = useServerNow(timer, Boolean(run?.endsAt))
   const remaining = run ? timerRemaining(run, now) : null
   const stageName = registry?.stages.find((stage) => stage.id === stageId)?.name ?? stageId
   // Le pasteur a son propre minuteur, avec le dépassement : celui du public ferait doublon.
   const screen = useMemo(() => ({ ...state, timer: undefined }), [state])
+  // Dans un chant, la suite des paroles ; après la dernière diapositive, l'élément suivant du déroulé.
+  const upcoming = state.verses[0]?.song?.next ?? queue[0]?.reference ?? null
   const isBlack = state.mode === 'black'
   const hasVerse = state.mode === 'verse' && state.verses.length > 0
   const statusTone = !connected ? 'offline' : hasVerse ? 'live' : isBlack ? 'black' : 'idle'
@@ -30,7 +32,7 @@ export function MonitorPage() {
         : 'En attente'
   const statusHint = !connected
     ? 'Vérifiez le serveur VerseCast puis rechargez cette page.'
-    : 'Activez le direct global puis affichez un verset.'
+    : 'Activez le direct global puis envoyez un verset ou un chant.'
   const activeReference = hasVerse ? state.verses[0]?.reference : null
   const translationSummary = hasVerse
     ? [...new Set(state.verses.map((verse) => verse.translationCode).filter(Boolean))].join(' + ')
@@ -85,6 +87,13 @@ export function MonitorPage() {
         <div className="vc-pastor-timer" role="timer" data-late={remaining <= -1000 || undefined}>
           <span>{run.endsAt === null ? 'En pause' : run.label}</span>
           <strong>{formatTimer(remaining)}</strong>
+        </div>
+      ) : null}
+
+      {upcoming ? (
+        <div className="vc-pastor-next">
+          <span>Ensuite</span>
+          <p>{upcoming}</p>
         </div>
       ) : null}
 

@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { Copy, ExternalLink, MonitorPlay, Palette, Plus, Trash2 } from 'lucide-react'
+import { Copy, ExternalLink, MonitorPlay, Palette, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import {
   buildStageOutputUrl,
   MAX_STAGES,
   verseCastRendererUrl,
+  type NdiRuntimeState,
   type StageConfig,
+  type StageContentOverride,
   type StageDisplayState,
   type ThemePreset,
 } from '@verse-cast/shared'
 import { useDesktopDisplays } from '../../hooks/useDesktopDisplays'
 import { useNdiState } from '../../hooks/useNdiState'
+import { syncStage } from '../../lib/api'
 import { Combobox } from '../Combobox'
 import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
@@ -18,6 +21,8 @@ import { Switch } from './Switch'
 interface OutputsMatrixProps {
   stages: StageConfig[]
   stageStates: Record<string, StageDisplayState>
+  /** Écrans qui reçoivent chaque sortie. */
+  receivers: Record<string, number>
   liveStageIds: string[]
   themePresets: ThemePreset[]
   translations: Array<{ code: string; name: string }>
@@ -37,21 +42,30 @@ function outputUrl(stage: StageConfig): string {
   return buildStageOutputUrl(base, stage.id, stage.output.transparent)
 }
 
-function StageName({ name, onSave }: { name: string; onSave: (name: string) => void }) {
+interface InlineTextProps {
+  value: string
+  label: string
+  mono?: boolean
+  onSave: (value: string) => void
+}
+
+function InlineText({ value, label, mono = false, onSave }: InlineTextProps) {
   return (
     <input
-      key={name}
+      key={value}
       type="text"
       className="rg-inline-input"
-      defaultValue={name}
-      aria-label={`Nom de la sortie ${name}`}
+      data-mono={mono || undefined}
+      defaultValue={value}
+      maxLength={60}
+      aria-label={label}
       onBlur={(event) => {
         const next = event.target.value.trim()
-        if (next && next !== name) onSave(next)
-        else event.target.value = name
+        if (next && next !== value) onSave(next)
+        else event.target.value = value
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') event.currentTarget.value = name
+        if (event.key === 'Escape') event.currentTarget.value = value
         if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault()
           event.currentTarget.blur()
@@ -61,9 +75,29 @@ function StageName({ name, onSave }: { name: string; onSave: (name: string) => v
   )
 }
 
+/** Valeur du menu, jamais un code de traduction. */
+const HIDDEN = '__masque'
+
+const SONG_OPTIONS: Array<{ value: NonNullable<StageContentOverride['songs']>; label: string }> = [
+  { value: 'program', label: "Comme l'opérateur" },
+  { value: 'lyrics', label: 'Paroles' },
+  { value: 'both', label: 'Paroles et traduction' },
+  { value: 'translation', label: 'Traduction seule' },
+  { value: 'hide', label: 'Ne pas afficher' },
+]
+
+/** Constat en clair : cette sortie arrive-t-elle quelque part ? */
+function receptionOf(live: boolean, screens: number, ndi: NdiRuntimeState | null): { ok: boolean; label: string } {
+  if (!live) return { ok: true, label: 'Désactivée' }
+  if (screens === 0 && !ndi?.running) return { ok: false, label: 'Aucun écran connecté' }
+  const count = screens > 0 ? `${screens} écran${screens > 1 ? 's' : ''}` : ''
+  return { ok: true, label: `Reçue : ${[count, ndi?.running ? 'NDI' : ''].filter(Boolean).join(' + ')}` }
+}
+
 export function OutputsMatrix({
   stages,
   stageStates,
+  receivers,
   liveStageIds,
   themePresets,
   translations,
@@ -82,9 +116,19 @@ export function OutputsMatrix({
 
   const themeOptions = themePresets.map((preset) => ({ value: preset.id, label: preset.name }))
   const translationOptions = [
-    { value: '', label: "Celle de l'opérateur" },
+    { value: '', label: "Comme l'opérateur" },
     ...translations.map((item) => ({ value: item.code, label: item.code, description: item.name })),
+    { value: HIDDEN, label: 'Ne pas afficher' },
   ]
+
+  async function resync(stage: StageConfig) {
+    try {
+      await syncStage(stage.id)
+      notify(`${stage.name} : écrans resynchronisés.`, 'success')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Resynchronisation impossible.', 'error')
+    }
+  }
 
   async function copyLink(stage: StageConfig) {
     try {
@@ -111,8 +155,9 @@ export function OutputsMatrix({
               <tr>
                 <th scope="col">Sortie</th>
                 <th scope="col">Diffusion</th>
+                <th scope="col">Versets</th>
+                <th scope="col">Chants</th>
                 <th scope="col">Thème</th>
-                <th scope="col">Traduction</th>
                 <th scope="col">Transparent</th>
                 <th scope="col">NDI</th>
                 {isDesktop ? <th scope="col">Écran</th> : null}
@@ -124,6 +169,7 @@ export function OutputsMatrix({
                 const live = stage.enabled && liveStageIds.includes(stage.id)
                 const state = stageStates[stage.id]
                 const ndi = ndiStates[stage.id] ?? null
+                const reception = receptionOf(live, receivers[stage.id] ?? 0, ndi)
                 const display = displays.find((item) => item.id === stage.electron?.displayId)
                 return (
                   <tr key={stage.id}>
@@ -132,7 +178,10 @@ export function OutputsMatrix({
                         <span className="rg-tile" data-live={live || undefined} data-tally={(live && state?.mode === 'verse') || undefined}>
                           <span className="rg-tile-screen">{state ? <PreviewStage state={state} /> : null}</span>
                         </span>
-                        <StageName name={stage.name} onSave={(name) => onUpdateStage(stage.id, { name })} />
+                        <div className="rg-matrix-title">
+                          <InlineText value={stage.name} label={`Nom de la sortie ${stage.name}`} onSave={(name) => onUpdateStage(stage.id, { name })} />
+                          <small data-warning={!reception.ok || undefined}>{reception.label}</small>
+                        </div>
                       </div>
                     </th>
                     <td>
@@ -146,23 +195,40 @@ export function OutputsMatrix({
                     <td>
                       <Combobox
                         fullWidth
-                        value={stage.themeId}
-                        options={themeOptions}
-                        ariaLabel={`Thème de ${stage.name}`}
-                        onChange={(themeId) => onUpdateStage(stage.id, { themeId })}
+                        value={stage.contentOverride?.verses === 'hide' ? HIDDEN : (stage.contentOverride?.translation ?? '')}
+                        options={translationOptions}
+                        ariaLabel={`Versets sur ${stage.name}`}
+                        onChange={(value) =>
+                          onUpdateStage(stage.id, {
+                            contentOverride: {
+                              ...stage.contentOverride,
+                              verses: value === HIDDEN ? 'hide' : 'show',
+                              translation: value === HIDDEN ? (stage.contentOverride?.translation ?? null) : value || null,
+                            },
+                          })
+                        }
                       />
                     </td>
                     <td>
                       <Combobox
                         fullWidth
-                        value={stage.contentOverride?.translation ?? ''}
-                        options={translationOptions}
-                        ariaLabel={`Traduction de ${stage.name}`}
+                        value={stage.contentOverride?.songs ?? 'program'}
+                        options={SONG_OPTIONS}
+                        ariaLabel={`Chants sur ${stage.name}`}
                         onChange={(value) =>
                           onUpdateStage(stage.id, {
-                            contentOverride: { ...stage.contentOverride, translation: value || null },
+                            contentOverride: { ...stage.contentOverride, songs: value as StageContentOverride['songs'] },
                           })
                         }
+                      />
+                    </td>
+                    <td>
+                      <Combobox
+                        fullWidth
+                        value={stage.themeId}
+                        options={themeOptions}
+                        ariaLabel={`Thème de ${stage.name}`}
+                        onChange={(themeId) => onUpdateStage(stage.id, { themeId })}
                       />
                     </td>
                     <td>
@@ -182,7 +248,12 @@ export function OutputsMatrix({
                           onChange={(enabled) => onUpdateStage(stage.id, { ndi: { ...stage.ndi, enabled } })}
                         />
                         <span title={ndiStatusTitle(ndi)}>
-                          <span className="rg-mono">{stage.ndi.sourceName}</span>
+                          <InlineText
+                            mono
+                            value={stage.ndi.sourceName}
+                            label={`Nom de la source NDI de ${stage.name}`}
+                            onSave={(sourceName) => onUpdateStage(stage.id, { ndi: { ...stage.ndi, sourceName } })}
+                          />
                           <small>{stage.ndi.enabled ? ndiStatusLabel(ndi) : 'Désactivée'}</small>
                         </span>
                       </div>
@@ -197,6 +268,15 @@ export function OutputsMatrix({
                     ) : null}
                     <td>
                       <div className="rg-matrix-actions">
+                        <button
+                          type="button"
+                          className="rg-btn rg-btn-icon"
+                          title="Resynchroniser les écrans de cette sortie"
+                          aria-label={`Resynchroniser ${stage.name}`}
+                          onClick={() => void resync(stage)}
+                        >
+                          <RefreshCw className="rg-icon-sm" />
+                        </button>
                         <button
                           type="button"
                           className="rg-btn rg-btn-icon"

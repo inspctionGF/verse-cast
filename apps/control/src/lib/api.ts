@@ -12,6 +12,7 @@ import type {
   SongCue,
   SongInput,
   SongSummary,
+  SongUsage,
   ServiceAgenda,
   ServiceAgendaSummary,
   AgendaVerseItem,
@@ -221,6 +222,21 @@ export function fetchHistory(): Promise<{ history: HistoryEntry[] }> {
   return requestJson('/api/history')
 }
 
+export function clearHistory(): Promise<{ history: HistoryEntry[] }> {
+  return requestJson('/api/history', { method: 'DELETE' })
+}
+
+export function fetchSongUsage(days: number): Promise<{ songs: SongUsage[] }> {
+  return requestJson(`/api/songs/usage?days=${days}`)
+}
+
+export const songUsageCsvUrl = (days: number) => `/api/songs/usage.csv?days=${days}`
+
+/** Renvoie l'état complet à tous les écrans d'une sortie. */
+export function syncStage(stageId: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/stages/${encodeURIComponent(stageId)}/sync`, { method: 'POST' })
+}
+
 export interface DisplayOptions {
   dual?: boolean
   secondaryTranslation?: string
@@ -410,7 +426,7 @@ export function fetchAgendas(): Promise<{ agendas: ServiceAgendaSummary[] }> {
   return requestJson('/api/agendas')
 }
 
-export function fetchAgenda(id: string): Promise<{ agenda: ServiceAgenda }> {
+export function fetchAgenda(id: string): Promise<{ agenda: ServiceAgenda; missingSongs: string[] }> {
   return requestJson(`/api/agendas/${encodeURIComponent(id)}`)
 }
 

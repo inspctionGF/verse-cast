@@ -22,6 +22,8 @@ export type WsMessage =
   | { type: 'stage:state'; stageId: string; payload: StageDisplayState }
   | { type: 'session:sync'; payload: SessionState }
   | { type: 'timer:sync'; payload: TimerState }
+  /** Nombre d'écrans, sources OBS ou fenêtres qui reçoivent chaque sortie. */
+  | { type: 'outputs:sync'; payload: Record<string, number> }
   | { type: 'ndi:state'; payload: NdiRuntimeState }
   | { type: 'ndi:stage:state'; stageId: string; payload: NdiRuntimeState }
   | { type: 'client:hello'; payload: ClientHelloPayload }

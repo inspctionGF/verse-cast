@@ -27,6 +27,7 @@ import { useCompanionRouteScroll } from '../hooks/useCompanionRouteScroll'
 import { useDisplayState } from '../hooks/useDisplayState'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { Combobox } from '../components/Combobox'
+import { CompanionSongResults, CompanionSongSlides } from '../components/CompanionSongs'
 import { fetchTranslations } from '../lib/api'
 import {
   companionFlip,
@@ -204,7 +205,7 @@ function VerseCard({
         </p>
       ) : (
         verses.map((verse, index) => (
-          <p key={`${verse.translationCode ?? 'v'}-${index}`} className="vc-companion-verse-text">
+          <p key={`${verse.translationCode ?? 'v'}-${index}`} className="vc-companion-verse-text" data-song={!verse.translationCode || undefined}>
             {layout === 'dual' && verse.translationCode ? (
               <span className="vc-companion-verse-lang">{verse.translationCode}</span>
             ) : null}
@@ -311,11 +312,18 @@ export function CompanionPage() {
     if (liveState.mode === 'black') return 'Écran noir'
     if (liveState.mode === 'empty') return 'Vide'
     if (liveState.mode === 'verse' && liveState.verses.length > 0) {
-      return liveState.verses[0]?.reference ?? 'Verset en direct'
+      return liveState.verses[0]?.reference ?? 'En direct'
     }
     return 'En attente'
   }, [connected, liveState])
 
+  const liveSong = liveState?.mode === 'verse' ? liveState.verses[0]?.song : undefined
+  const liveSongBase = liveSong && {
+    song: { id: liveSong.id, slide: liveSong.slide },
+    dual: liveState?.layout === 'dual' || dualMode,
+  }
+  const previewSongBase = preview?.song && { song: preview.song, dual: preview.dual }
+  const openSongId = preview?.song?.id ?? liveSong?.id
   const liveReference =
     liveState?.mode === 'verse' ? (liveState.verses[0]?.reference ?? null) : null
 
@@ -386,7 +394,8 @@ export function CompanionPage() {
       void armPreview({
         reference: entry.reference,
         translation: entry.translation,
-        dual: false,
+        dual: Boolean(entry.dual),
+        secondaryTranslation: entry.secondaryTranslation,
         song: entry.song,
       })
       setActiveTab('control')
@@ -505,8 +514,8 @@ export function CompanionPage() {
                   {liveReference ? (
                     <StepperControls
                       disabled={transportBusy || previewLoading}
-                      onPrev={() => void stepVerse('prev', liveReference)}
-                      onNext={() => void stepVerse('next', liveReference)}
+                      onPrev={() => void stepVerse('prev', liveReference, liveSongBase)}
+                      onNext={() => void stepVerse('next', liveReference, liveSongBase)}
                     />
                   ) : null}
                 </div>
@@ -534,8 +543,8 @@ export function CompanionPage() {
                   {preview?.reference ? (
                     <StepperControls
                       disabled={transportBusy || previewLoading}
-                      onPrev={() => void stepVerse('prev', preview.reference)}
-                      onNext={() => void stepVerse('next', preview.reference)}
+                      onPrev={() => void stepVerse('prev', preview.reference, previewSongBase)}
+                      onNext={() => void stepVerse('next', preview.reference, previewSongBase)}
                     />
                   ) : null}
                 </div>
@@ -553,6 +562,24 @@ export function CompanionPage() {
                 {previewError ? <p className="vc-companion-error">{previewError}</p> : null}
               </article>
             </div>
+
+            {openSongId && auth.token ? (
+              <CompanionSongSlides
+                token={auth.token}
+                songId={openSongId}
+                previewSlide={preview?.song?.id === openSongId ? preview.song.slide : null}
+                liveSlide={liveSong?.id === openSongId ? liveSong.slide : null}
+                disabled={transportBusy || previewLoading}
+                onPick={(slide, title) =>
+                  void armPreview({
+                    reference: title,
+                    translation: '',
+                    dual: preview?.song ? preview.dual : Boolean(liveSongBase?.dual),
+                    song: { id: openSongId, slide },
+                  })
+                }
+              />
+            ) : null}
 
             <section className="vc-companion-actions">
               <p className="vc-companion-section-label">Transport</p>
@@ -610,13 +637,13 @@ export function CompanionPage() {
           <div className="vc-companion-tab-panel">
             <div className="vc-companion-panel-head">
               <div>
-                <p className="vc-companion-section-label">File d&apos;attente</p>
+                <p className="vc-companion-section-label">Déroulé</p>
                 <p className="vc-companion-panel-subtitle">Touchez une tuile pour préparer le prochain envoi.</p>
               </div>
               <span className="vc-companion-queue-count">{queue.length}</span>
             </div>
             {queue.length === 0 ? (
-              <p className="vc-companion-empty-state">La file est vide.</p>
+              <p className="vc-companion-empty-state">Le déroulé est vide.</p>
             ) : (
               <ul className="vc-companion-result-grid">
                 {queue.map((item) => (
@@ -628,7 +655,7 @@ export function CompanionPage() {
                       onClick={() => handleArmQueueItem(item)}
                     >
                       <span className="vc-companion-queue-ref">{item.reference}</span>
-                      <span className="vc-companion-search-snippet">{item.translation}</span>
+                      <span className="vc-companion-search-snippet">{item.song ? 'Chant' : item.translation}</span>
                     </button>
                   </li>
                 ))}
@@ -642,12 +669,12 @@ export function CompanionPage() {
             <div className="vc-companion-panel-head">
               <div>
                 <p className="vc-companion-section-label">Récents</p>
-                <p className="vc-companion-panel-subtitle">Rappelez rapidement un verset déjà diffusé.</p>
+                <p className="vc-companion-panel-subtitle">Rappelez un verset ou un chant déjà diffusé.</p>
               </div>
               <span className="vc-companion-queue-count">{history.length}</span>
             </div>
             {history.length === 0 ? (
-              <p className="vc-companion-empty-state">Aucun verset récent.</p>
+              <p className="vc-companion-empty-state">Rien de récent.</p>
             ) : (
               <ul className="vc-companion-result-grid">
                 {history.map((entry) => (
@@ -660,7 +687,7 @@ export function CompanionPage() {
                     >
                       <span className="vc-companion-search-ref">{entry.reference}</span>
                       <span className="vc-companion-search-snippet">
-                        {entry.translation} - {formatRelativeTime(entry.displayedAt)}
+                        {entry.song ? 'Chant' : entry.translation} - {formatRelativeTime(entry.displayedAt)}
                       </span>
                     </button>
                   </li>
@@ -673,7 +700,7 @@ export function CompanionPage() {
         {activeTab === 'search' ? (
           <div className="vc-companion-tab-panel">
             <section className="vc-companion-search-card">
-              <p className="vc-companion-section-label">Recherche biblique</p>
+              <p className="vc-companion-section-label">Versets et chants</p>
               <div className="vc-companion-lang-row">
                 <div className="vc-companion-lang-field">
                   <span className="vc-companion-field-label">
@@ -719,13 +746,24 @@ export function CompanionPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Référence ou mot-clé…"
+                placeholder="Référence, mot-clé ou titre de chant…"
                 className="vc-companion-search-input"
               />
             </section>
+            {auth.token ? (
+              <CompanionSongResults
+                token={auth.token}
+                query={searchQuery}
+                disabled={transportBusy || previewLoading}
+                onPick={(song) => {
+                  void armPreview({ reference: song.title, translation: '', dual: true, song: { id: song.id, slide: 0 } })
+                  setActiveTab('control')
+                }}
+              />
+            ) : null}
             {searchBusy ? <p className="vc-companion-empty-state">Recherche…</p> : null}
             {!searchBusy && searchQuery.trim().length >= 2 && searchResults.length === 0 ? (
-              <p className="vc-companion-empty-state">Aucun résultat.</p>
+              <p className="vc-companion-empty-state">Aucun verset trouvé.</p>
             ) : null}
             <ul className="vc-companion-result-grid">
               {searchResults.map((result) => (
@@ -784,7 +822,7 @@ export function CompanionPage() {
           onClick={() => setActiveTab('queue')}
         >
           <ListOrdered className="h-5 w-5" strokeWidth={2} />
-          <span>File</span>
+          <span>Déroulé</span>
           {queue.length > 0 ? <span className="vc-companion-tab-badge">{queue.length}</span> : null}
         </button>
         <button

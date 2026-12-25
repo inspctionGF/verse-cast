@@ -5,10 +5,12 @@ import {
   suggestUniqueAgendaName,
   type QueuedVerse,
   type ServiceAgendaSummary,
+  MAX_QUEUE_ITEMS,
 } from '@verse-cast/shared'
 import { useQueueExcerpts } from '../../hooks/useQueueExcerpts'
 import { AgendaSaveDialog } from '../AgendaSaveDialog'
 import { Tooltip } from '../Tooltip'
+import { ContentIcon } from './ContentIcon'
 
 interface RundownStripProps {
   queue: QueuedVerse[]
@@ -23,7 +25,6 @@ interface RundownStripProps {
   onSaveAgenda: (name: string, items: ReturnType<typeof queueToAgendaItems>, note?: string) => Promise<void>
 }
 
-const MAX_ITEMS = 20
 
 export function RundownStrip({
   queue,
@@ -67,7 +68,7 @@ export function RundownStrip({
         <ListOrdered className="rg-icon-sm" aria-hidden="true" />
         <h2 className="rg-label">Déroulé</h2>
         <span className="rg-count">
-          {queue.length} / {MAX_ITEMS}
+          {queue.length} / {MAX_QUEUE_ITEMS}
         </span>
         <span className="rg-spacer" />
         <button type="button" className="rg-btn rg-btn-quiet" onClick={onOpenAgendas}>
@@ -141,12 +142,13 @@ export function RundownStrip({
               >
                 <span className="rg-cue-top">
                   <span className="rg-badge">{index + 1}</span>
+                  <ContentIcon song={Boolean(item.song)} />
                   <span className="rg-ref">{item.reference}</span>
                   {index === 0 ? <span className="rg-cue-next">Suivant</span> : null}
                 </span>
                 <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>
                 <span className="rg-cue-meta">
-                  {item.song ? 'Chant' : item.translation}
+                  {item.song ? (item.dual ? 'Avec traduction' : 'Paroles') : item.translation}
                   {item.dual && item.secondaryTranslation ? ` + ${item.secondaryTranslation}` : ''}
                 </span>
               </button>

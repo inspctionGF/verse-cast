@@ -33,7 +33,7 @@ export class SongInvalidError extends Error {
 let dbInstance: Database.Database | null = null
 
 /** Bibliothèque de l'église, séparée de la base biblique qui est remplacée à chaque mise à jour. */
-function getSongsDb(): Database.Database {
+export function getSongsDb(): Database.Database {
   if (dbInstance) return dbInstance
   const path = getSongsDatabasePath()
   mkdirSync(dirname(path), { recursive: true })
@@ -59,6 +59,17 @@ function getSongsDb(): Database.Database {
       lyrics,
       tokenize='unicode61 remove_diacritics 2'
     );
+
+    CREATE TABLE IF NOT EXISTS song_uses (
+      song_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      author TEXT,
+      copyright TEXT,
+      ccli TEXT,
+      used_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS song_uses_by_song ON song_uses (song_id, used_at);
   `)
   dbInstance = db
   return db
@@ -86,11 +97,16 @@ function toSong(row: SongRow): Song {
 
 function toSummary(row: SongRow): SongSummary {
   const slide = buildSongSlides(toSong(row))[0]
+  const { uses, lastUsedAt } = getSongsDb()
+    .prepare('SELECT COUNT(*) AS uses, MAX(used_at) AS lastUsedAt FROM song_uses WHERE song_id = ?')
+    .get(row.id) as { uses: number; lastUsedAt: number | null }
   return {
     id: row.id,
     title: row.title,
     author: row.author ?? undefined,
     excerpt: slide?.text.replaceAll('\n', ' / ') ?? '',
+    uses,
+    lastUsedAt: lastUsedAt ?? undefined,
   }
 }
 

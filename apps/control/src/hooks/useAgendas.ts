@@ -21,6 +21,7 @@ interface UseAgendasOptions {
 export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
   const [agendas, setAgendas] = useState<ServiceAgendaSummary[]>([])
   const [selectedAgenda, setSelectedAgenda] = useState<ServiceAgenda | null>(null)
+  const [missingSongs, setMissingSongs] = useState<string[]>([])
 
   const reload = useCallback(async () => {
     setAgendas((await fetchAgendas()).agendas)
@@ -33,7 +34,12 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
   const refresh = useCallback(() => run(reload), [run, reload])
 
   const select = useCallback(
-    (id: string) => run(async () => setSelectedAgenda((await fetchAgenda(id)).agenda)),
+    (id: string) =>
+      run(async () => {
+        const data = await fetchAgenda(id)
+        setMissingSongs(data.missingSongs)
+        setSelectedAgenda(data.agenda)
+      }),
     [run],
   )
 
@@ -85,6 +91,7 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
       run(async () => {
         const { agenda } = await importAgendaFile(payload)
         await reload()
+        setMissingSongs([])
         setSelectedAgenda(agenda)
         notify(`Agenda « ${agenda.name} » importé.`, 'success')
       }),
@@ -100,5 +107,5 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
     [run, notify],
   )
 
-  return { agendas, selectedAgenda, refresh, select, saveNew, update, remove, load, importFile, exportFile }
+  return { agendas, selectedAgenda, missingSongs, refresh, select, saveNew, update, remove, load, importFile, exportFile }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import type { CompanionPreviewItem, VersePayload } from '@verse-cast/shared'
+import type { CompanionPreviewItem, SongCue, VersePayload } from '@verse-cast/shared'
 import {
   companionDisplay,
   companionPreview,
@@ -114,7 +114,14 @@ export function useCompanionRemote({
         preview.song,
       )
       companionHaptic([12, 40, 12])
-      clearPreview()
+      // Un chant continue : la diapositive suivante se prépare seule, comme à la régie.
+      const song = preview.song && { ...preview.song, slide: preview.song.slide + 1 }
+      const following = song ? await companionPreview(token, preview.reference, '', dual, undefined, song) : null
+      if (song && following) {
+        setPreview({ ...preview, reference: following.reference, song })
+        setPreviewVerses(following.verses)
+        setPreviewLayout(following.layout)
+      } else clearPreview()
       return true
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Envoi impossible.'
@@ -126,15 +133,15 @@ export function useCompanionRemote({
   }, [token, preview, resolvePreviewOptions, clearPreview, onActionError])
 
   const stepVerse = useCallback(
-    async (direction: 'prev' | 'next', baseReference: string) => {
+    async (direction: 'prev' | 'next', baseReference: string, base?: { song: SongCue; dual: boolean }) => {
       if (!token) return false
 
-      if (preview?.song) {
-        const slide = preview.song.slide + (direction === 'next' ? 1 : -1)
-        const song = { ...preview.song, slide }
-        const result = slide < 0 ? null : await companionPreview(token, baseReference, '', preview.dual, undefined, song)
+      if (base) {
+        const { id, slide: from } = base.song
+        const song = { id, slide: from + (direction === 'next' ? 1 : -1) }
+        const result = song.slide < 0 ? null : await companionPreview(token, baseReference, '', base.dual, undefined, song)
         if (!result) return false
-        setPreview({ ...preview, reference: result.reference, song })
+        setPreview({ reference: result.reference, translation: '', dual: base.dual, song })
         setPreviewVerses(result.verses)
         setPreviewLayout(result.layout)
         companionHaptic(6)

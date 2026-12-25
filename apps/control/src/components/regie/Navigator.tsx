@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, CalendarDays, ChevronRight, History, Music, Search } from 'lucide-react'
-import type { BookTreeItem, HistoryEntry } from '@verse-cast/shared'
-import { formatRelativeTime } from '../../lib/companion-verse-utils'
+import type { BookTreeItem } from '@verse-cast/shared'
 
 export type NavigatorTab = 'library' | 'songs' | 'agendas' | 'history'
 
@@ -12,8 +11,7 @@ interface NavigatorProps {
   openBook: number | null
   openChapter: number | null
   onOpenChapter: (book: BookTreeItem, chapter: number) => void
-  history: HistoryEntry[]
-  onSelectHistory: (entry: HistoryEntry) => void
+  history: ReactNode
   songs: ReactNode
   agendas: ReactNode
 }
@@ -130,7 +128,7 @@ function Library({
   )
 }
 
-export function Navigator({ tab, onTabChange, history, onSelectHistory, songs, agendas, ...library }: NavigatorProps) {
+export function Navigator({ tab, onTabChange, history, songs, agendas, ...library }: NavigatorProps) {
   return (
     <div className="rg-panel">
       <div className="rg-tabs" role="tablist" aria-label="Navigateur">
@@ -151,21 +149,7 @@ export function Navigator({ tab, onTabChange, history, onSelectHistory, songs, a
         {agendas}
       </div>
       <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'history'}>
-        {history.length === 0 ? (
-          <p className="rg-empty">Les versets et chants envoyés au programme apparaîtront ici.</p>
-        ) : (
-          <ul className="rg-books vc-scroll">
-            {history.map((entry) => (
-              <li key={entry.id}>
-                <button type="button" className="rg-row rg-row-tall" title={entry.text} onClick={() => onSelectHistory(entry)}>
-                  <span className="rg-row-title rg-ref">{entry.reference}</span>
-                  <span className="rg-row-meta">{entry.song ? 'Chant' : entry.translation}</span>
-                  <span className="rg-row-sub">{formatRelativeTime(entry.displayedAt)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        {history}
       </div>
     </div>
   )

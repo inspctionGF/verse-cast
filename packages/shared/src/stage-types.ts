@@ -1,16 +1,22 @@
 import type { SongProgram } from './song-types.js'
-import type { DisplayState, DisplayTransition, ThemeConfig } from './types.js'
+import type { DisplayState, DisplayTransition, ThemeConfig, VersePayload } from './types.js'
 
 export const DEFAULT_STAGE_ID = 'main'
 export const STREAM_STAGE_ID = 'stream'
-export const MAX_STAGES = 4
+export const MAX_STAGES = 6
 
 export interface StageContentOverride {
   translation?: string | null
   dual?: boolean | null
   secondaryTranslation?: string | null
   layout?: 'single' | 'dual' | 'inherit'
+  /** `hide` : cette sortie n'affiche pas les versets. */
+  verses?: 'show' | 'hide'
+  /** Ce que cette sortie montre d'un chant ; `program` ou absent : le choix de l'opérateur. */
+  songs?: 'program' | SongContentMode
 }
+
+export type SongContentMode = 'lyrics' | 'both' | 'translation' | 'hide'
 
 export interface StageOutputConfig {
   transparent: boolean
@@ -191,4 +197,20 @@ export function resolveStageContentOverride(
     secondaryTranslation,
     layout: dual && secondaryTranslation ? 'dual' : 'single',
   }
+}
+
+export function resolveSongContent(dual: boolean, override?: StageContentOverride): SongContentMode {
+  const own = override?.songs
+  return own && own !== 'program' ? own : (override?.dual ?? dual) ? 'both' : 'lyrics'
+}
+
+/** Choisit les textes à montrer parmi [paroles, traduction]. Sans traduction, les paroles restent. */
+export function selectSongVerses(
+  [lyrics, translation]: VersePayload[],
+  mode: SongContentMode,
+): { verses: VersePayload[]; layout: 'single' | 'dual' } {
+  if (!lyrics || mode === 'hide') return { verses: [], layout: 'single' }
+  if (!translation || mode === 'lyrics') return { verses: [lyrics], layout: 'single' }
+  if (mode === 'translation') return { verses: [{ ...lyrics, text: translation.text }], layout: 'single' }
+  return { verses: [lyrics, translation], layout: 'dual' }
 }

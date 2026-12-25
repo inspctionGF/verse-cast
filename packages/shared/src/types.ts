@@ -179,7 +179,7 @@ export interface VersePayload {
   chapter: number
   verse: number
   /** Présent pour un chant : le texte garde alors ses retours à la ligne. */
-  song?: SongCue & { label: string; credits?: SongCredits }
+  song?: SongCue & { label: string; credits?: SongCredits; next?: string }
 }
 
 export interface DisplayState {

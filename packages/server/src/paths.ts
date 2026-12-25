@@ -59,6 +59,10 @@ export function getSongsDatabasePath(): string {
   return process.env.SONGS_DB_PATH ?? join(dirname(getSettingsPath()), 'songs.sqlite')
 }
 
+export function getSessionPath(): string {
+  return process.env.SESSION_PATH ?? join(dirname(getSettingsPath()), 'session.json')
+}
+
 export function getTimerPath(): string {
   return process.env.TIMER_PATH ?? join(dirname(getSettingsPath()), 'timer.json')
 }

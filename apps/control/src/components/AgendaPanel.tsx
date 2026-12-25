@@ -9,9 +9,10 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import type { QueuedVerse, ServiceAgenda, ServiceAgendaSummary } from '@verse-cast/shared'
+import type { AgendaVerseItem, QueuedVerse, ServiceAgenda, ServiceAgendaSummary } from '@verse-cast/shared'
 import { queueToAgendaItems, suggestUniqueAgendaName } from '@verse-cast/shared'
 import { CollapsiblePane } from './CollapsiblePane'
+import { AgendaItems } from './AgendaItems'
 import { AgendaSaveDialog } from './AgendaSaveDialog'
 import { Tooltip } from './Tooltip'
 
@@ -19,7 +20,11 @@ interface AgendaPanelProps {
   agendas: ServiceAgendaSummary[]
   selectedAgenda: ServiceAgenda | null
   queue: QueuedVerse[]
+  missingSongs: string[]
+  /** Élément en aperçu, qui peut rejoindre l'agenda ouvert. */
+  candidate: AgendaVerseItem | null
   busy: boolean
+  onPreviewItem: (item: AgendaVerseItem) => void
   onRefresh: () => void
   onSelect: (id: string) => void
   onSaveNew: (name: string, items: ReturnType<typeof queueToAgendaItems>, description?: string) => Promise<void>
@@ -53,7 +58,10 @@ export function AgendaPanel({
   agendas,
   selectedAgenda,
   queue,
+  missingSongs,
+  candidate,
   busy,
+  onPreviewItem,
   onRefresh,
   onSelect,
   onSaveNew,
@@ -276,27 +284,14 @@ export function AgendaPanel({
                 </div>
               </div>
 
-              {selectedAgenda.items.length === 0 ? (
-                <p className="vc-agenda-detail-empty">Cet agenda est vide.</p>
-              ) : (
-                <ol className="vc-agenda-items vc-scroll">
-                  {selectedAgenda.items.map((item, index) => (
-                    <li key={`${item.reference}-${index}`} className="vc-agenda-item">
-                      <span className="vc-agenda-item-index">{index + 1}.</span>
-                      <div className="vc-agenda-item-body">
-                        <span className="vc-ref">{item.reference}</span>
-                        <span className="vc-agenda-item-translation">
-                          {item.song ? 'Chant' : item.translation}
-                          {item.dual && item.secondaryTranslation
-                            ? ` + ${item.secondaryTranslation}`
-                            : ''}
-                        </span>
-                        {item.note ? <span className="vc-agenda-item-note">{item.note}</span> : null}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
+              <AgendaItems
+                agenda={selectedAgenda}
+                missingSongs={missingSongs}
+                candidate={candidate}
+                busy={busy}
+                onPreview={onPreviewItem}
+                onChange={(items) => void onUpdate(selectedAgenda.id, { items })}
+              />
             </section>
           ) : null}
         </CollapsiblePane.Body>

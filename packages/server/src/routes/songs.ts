@@ -11,6 +11,7 @@ import {
   SongInvalidError,
   updateSong,
 } from '../songs/store.js'
+import { listSongUsage, songUsageCsv } from '../songs/usage.js'
 
 export const songBody = z.object({
   title: z.string().max(200),
@@ -30,6 +31,8 @@ const importBody = z.object({
 })
 
 const songParams = z.object({ id: z.string() })
+const DAY_MS = 24 * 60 * 60_000
+const usageQuery = z.object({ days: z.coerce.number().int().min(1).max(3660).default(90) })
 const listQuery = z.object({ q: z.string().optional() })
 
 const notFound = (reply: FastifyReply) => reply.status(404).send({ error: 'Chant introuvable.' })
@@ -44,6 +47,19 @@ export function registerSongRoutes(app: FastifyInstance): void {
   app.addHook('onClose', async () => closeSongsDb())
 
   app.get('/api/songs', async (request) => ({ songs: listSongs(listQuery.parse(request.query).q) }))
+
+  app.get('/api/songs/usage', async (request) => {
+    const { days } = usageQuery.parse(request.query)
+    return { songs: listSongUsage(Date.now() - days * DAY_MS) }
+  })
+
+  app.get('/api/songs/usage.csv', async (request, reply) => {
+    const { days } = usageQuery.parse(request.query)
+    return reply
+      .type('text/csv; charset=utf-8')
+      .header('content-disposition', 'attachment; filename="chants-utilises.csv"')
+      .send(songUsageCsv(listSongUsage(Date.now() - days * DAY_MS)))
+  })
 
   app.get('/api/songs/:id', async (request, reply) => {
     const song = getSong(songParams.parse(request.params).id)

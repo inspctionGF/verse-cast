@@ -28,6 +28,19 @@ export interface SongSummary {
   title: string
   author?: string
   excerpt: string
+  /** Nombre de cultes où le chant a été projeté. */
+  uses: number
+  lastUsedAt?: number
+}
+
+export interface SongUsage {
+  id: string
+  title: string
+  author?: string
+  copyright?: string
+  ccli?: string
+  uses: number
+  lastUsedAt: number
 }
 
 export interface SongSlide {
@@ -46,6 +59,8 @@ export interface SongCredits {
 }
 
 export interface SongProgram {
+  /** Paroles de la diapositive suivante, pour les musiciens et l'orateur. */
+  next?: string
   credits?: SongCredits
   cue: SongCue
   title: string

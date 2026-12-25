@@ -51,6 +51,7 @@ export async function startTestServer() {
     AGENDAS_PATH: join(dir, 'agendas'),
     SONGS_DB_PATH: join(dir, 'songs.sqlite'),
     TIMER_PATH: join(dir, 'timer.json'),
+    SESSION_PATH: join(dir, 'session.json'),
     ASSETS_PATH: join(dir, 'assets'),
     CONTROL_DIST: join(dir, 'absent'),
     RENDERER_DIST: join(dir, 'absent'),

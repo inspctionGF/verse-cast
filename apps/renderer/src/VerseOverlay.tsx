@@ -915,7 +915,7 @@ function OverlayScene({ state, kind, compact = false, forceTransparent = false }
             VerseCast NDI
           </p>
           <p style={{ fontSize: badgeTypography.placeholderBodyFontSize, color: theme.textColor }}>
-            En attente d'un verset
+            En attente
           </p>
         </div>
       )}

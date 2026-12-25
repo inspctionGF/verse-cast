@@ -79,7 +79,7 @@ export function resolveSongVerses(song: SongProgram, label: string, dual: boolea
     bookId: 0,
     chapter: 0,
     verse: song.cue.slide + 1,
-    song: { ...song.cue, label, ...(song.credits ? { credits: song.credits } : {}) },
+    song: { ...song.cue, label, ...(song.credits ? { credits: song.credits } : {}), ...(song.next ? { next: song.next } : {}) },
   }
   const primary: VersePayload = { ...payload, reference: song.title, text: song.text }
   if (!dual || !song.translation) return { verses: [primary], layout: 'single' }
@@ -106,6 +106,7 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
     title: song.title,
     text: slide.text,
     translation: slide.translation,
+    next: slides[target.song.slide + 1]?.text,
     credits: {
       text: formatSongCredits(song),
       first: target.song.slide === 0,

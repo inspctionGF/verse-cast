@@ -1,8 +1,8 @@
 import type { VersePayload } from './types.js'
 
-/** Normalise le texte biblique pour l'affichage (échappement SQLite, espaces). */
+/** Normalise le texte biblique pour l'affichage (échappement SQLite, marques de paragraphe, espaces). */
 export function normalizeVerseText(text: string): string {
-  return text.replace(/''/g, "'").replace(/\s+/g, ' ').trim()
+  return text.replace(/''/g, "'").replace(/¶/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 /** Texte à afficher : un chant garde ses lignes, un verset est ramené à un seul paragraphe. */

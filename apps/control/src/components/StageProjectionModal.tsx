@@ -206,7 +206,7 @@ export function StageProjectionModal({
             <p>
               Grand écran et OBS / Stream peuvent être projetés sur des écrans différents.
               La projection utilise la sortie scène (pas le moniteur pasteur).
-              Activez le bouton Live global pour envoyer un verset à l&apos;écran.
+              Activez le bouton Live global pour envoyer un verset ou un chant à l&apos;écran.
             </p>
           </div>
         ) : null}
@@ -240,7 +240,7 @@ export function StageProjectionModal({
                       <span className="vc-projection-option-label">{stage.name}</span>
                       <span className="vc-projection-option-desc">
                         {stage.id === 'main'
-                          ? 'Affichage principal des versets'
+                          ? 'Affichage principal'
                           : stage.id === 'stream'
                             ? 'Sortie stream / OBS'
                             : 'Sortie personnalisée'}

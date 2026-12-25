@@ -1,6 +1,8 @@
 import type { QueuedVerse, HistoryEntry, SongCue } from '@verse-cast/shared'
+import { readSession, writeSession } from './store.js'
 import {
   isVerseInQueue,
+  MAX_QUEUE_ITEMS,
   referencesMatch,
   verseToQueueItem,
   versesToHistory,
@@ -8,12 +10,21 @@ import {
 import type { AgendaVerseItem } from '@verse-cast/shared'
 import type { VersePayload } from '@verse-cast/shared'
 
-const MAX_QUEUE = 20
 const MAX_HISTORY = 50
 
 export class SessionManager {
-  private queue: QueuedVerse[] = []
-  private history: HistoryEntry[] = []
+  private queue: QueuedVerse[]
+  private history: HistoryEntry[]
+
+  constructor() {
+    const { queue, history } = readSession()
+    this.queue = queue
+    this.history = history
+  }
+
+  private persist(): void {
+    writeSession({ queue: this.queue, history: this.history })
+  }
 
   getQueue(): QueuedVerse[] {
     return structuredClone(this.queue)
@@ -34,20 +45,23 @@ export class SessionManager {
       return null
     }
     this.queue.push(verseToQueueItem(reference, translation, dual, secondaryTranslation, song))
+    this.persist()
     return this.getQueue()
   }
 
   isQueueFull(): boolean {
-    return this.queue.length >= MAX_QUEUE
+    return this.queue.length >= MAX_QUEUE_ITEMS
   }
 
   removeFromQueue(id: string): QueuedVerse[] {
     this.queue = this.queue.filter((item) => item.id !== id)
+    this.persist()
     return this.getQueue()
   }
 
   clearQueue(): QueuedVerse[] {
     this.queue = []
+    this.persist()
     return this.getQueue()
   }
 
@@ -57,6 +71,7 @@ export class SessionManager {
       return this.getQueue()
     }
     this.queue = ids.map((id) => byId.get(id)!)
+    this.persist()
     return this.getQueue()
   }
 
@@ -66,13 +81,14 @@ export class SessionManager {
 
   replaceQueueFromAgenda(items: AgendaVerseItem[]): { queue: QueuedVerse[]; truncated: number } {
     this.queue = []
-    const limit = MAX_QUEUE
+    const limit = MAX_QUEUE_ITEMS
     const accepted = items.slice(0, limit)
     for (const item of accepted) {
       this.queue.push(
         verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song),
       )
     }
+    this.persist()
     return {
       queue: this.getQueue(),
       truncated: Math.max(0, items.length - limit),
@@ -82,34 +98,24 @@ export class SessionManager {
   /** Un chant occupe une seule entrée, qui suit la dernière diapositive envoyée. */
   recordHistory(
     verses: VersePayload[],
-    reference: string,
-    translation: string,
-    song?: SongCue,
-  ): HistoryEntry[] {
-    if (verses.length === 0) return this.getHistory()
-
-    const existingIndex = this.history.findIndex((entry) =>
+    source: Pick<HistoryEntry, 'reference' | 'translation' | 'dual' | 'secondaryTranslation' | 'song'>,
+  ): void {
+    if (verses.length === 0) return
+    const { song, reference } = source
+    const existing = this.history.find((entry) =>
       song || entry.song ? entry.song?.id === song?.id : referencesMatch(entry.reference, reference),
     )
+    const entry = versesToHistory(verses, source)
+    this.history = [
+      existing ? { ...entry, id: existing.id } : entry,
+      ...this.history.filter((item) => item !== existing),
+    ].slice(0, MAX_HISTORY)
+    this.persist()
+  }
 
-    if (existingIndex !== -1) {
-      const existing = this.history[existingIndex]!
-      const updated: HistoryEntry = {
-        ...existing,
-        translation,
-        text: verses[0]?.text ?? existing.text,
-        song,
-        displayedAt: Date.now(),
-      }
-      this.history.splice(existingIndex, 1)
-      this.history.unshift(updated)
-      return this.getHistory()
-    }
-
-    this.history.unshift(versesToHistory(verses, reference, translation, song))
-    if (this.history.length > MAX_HISTORY) {
-      this.history = this.history.slice(0, MAX_HISTORY)
-    }
+  clearHistory(): HistoryEntry[] {
+    this.history = []
+    this.persist()
     return this.getHistory()
   }
 }

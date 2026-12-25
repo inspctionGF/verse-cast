@@ -82,7 +82,7 @@ Préparez plusieurs versets à l’avance pendant que le prédicateur lit ou com
 
 | Capacité | Détail |
 |----------|--------|
-| Taille max | **20 versets** |
+| Taille max | **40 versets et chants** |
 | Ajout | Toolbar (Q), panneau verset en attente, bouton + sur les résultats, clic droit, navigation biblique |
 | Doublons | Refus si le verset est **déjà dans la file** (l’historique n’empêche pas l’ajout) |
 | Réorganisation | **Glisser-déposer** pour changer l’ordre |

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
+import { buildSongSlides, COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import { broadcastSession, pushDisplay } from '../display/push.js'
 import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
@@ -8,6 +8,7 @@ import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
 import { searchVerses } from '../db.js'
+import { getSong, listSongs } from '../songs/store.js'
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import {
   createCompanionSession,
@@ -119,6 +120,19 @@ export async function registerCompanionRoutes(
     if (!requireCompanionAuth(request, reply)) return
     const { q, translation, limit } = searchQuery.parse(request.query)
     return searchVerses(translation, q, limit)
+  })
+
+  app.get('/api/companion/songs', async (request, reply) => {
+    if (!requireCompanionAuth(request, reply)) return
+    const { q } = z.object({ q: z.string().default('') }).parse(request.query)
+    return { songs: listSongs(q).slice(0, 30) }
+  })
+
+  app.get('/api/companion/songs/:id', async (request, reply) => {
+    if (!requireCompanionAuth(request, reply)) return
+    const song = getSong((request.params as { id: string }).id)
+    if (!song) return reply.status(404).send({ error: 'Chant introuvable.' })
+    return { title: song.title, slides: buildSongSlides(song) }
   })
 
   app.post('/api/companion/preview', async (request, reply) => {

@@ -58,7 +58,7 @@ export function PreviewStage({
         }${transparent ? ' vc-preview-stage-transparent' : ''}`}
       >
         {loading ? (
-          <p className="vc-preview-pending-loading">Chargement du verset en attente…</p>
+          <p className="vc-preview-pending-loading">Chargement…</p>
         ) : (
           <div
             className="vc-preview-stage-scaler"

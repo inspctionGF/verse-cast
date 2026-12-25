@@ -2,6 +2,8 @@ import type { VersePayload } from './types.js'
 import type { StageNetworkEndpoints } from './stage-types.js'
 import { songCuesMatch, type SongCue } from './song-types.js'
 
+export const MAX_QUEUE_ITEMS = 40
+
 export interface QueuedVerse {
   id: string
   reference: string
@@ -17,6 +19,8 @@ export interface HistoryEntry {
   reference: string
   translation: string
   text: string
+  dual?: boolean
+  secondaryTranslation?: string
   song?: SongCue
   displayedAt: number
 }
@@ -76,16 +80,12 @@ export function verseToQueueItem(
 
 export function versesToHistory(
   verses: VersePayload[],
-  reference: string,
-  translation: string,
-  song?: SongCue,
+  source: Pick<HistoryEntry, 'reference' | 'translation' | 'dual' | 'secondaryTranslation' | 'song'>,
 ): HistoryEntry {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    reference,
-    translation,
+    ...source,
     text: verses[0]?.text ?? '',
-    song,
     displayedAt: Date.now(),
   }
 }

@@ -25,6 +25,7 @@ export class WsHub {
 
   remove(client: SocketClient): void {
     this.clients.delete(client)
+    this.broadcastOutputs()
   }
 
   setClientMeta(client: SocketClient, payload: ClientHelloPayload): void {
@@ -32,10 +33,22 @@ export class WsHub {
       role: payload.role,
       stageId: payload.stageId,
     })
+    this.broadcastOutputs()
   }
 
   getClientMeta(client: SocketClient): ClientMeta | undefined {
     return this.clients.get(client)
+  }
+
+  /** Écrans publics branchés sur chaque sortie ; le moniteur pasteur ne compte pas. */
+  private broadcastOutputs(): void {
+    const payload: Record<string, number> = {}
+    for (const meta of this.clients.values()) {
+      if (meta.role !== 'renderer') continue
+      const stageId = meta.stageId ?? DEFAULT_STAGE_ID
+      payload[stageId] = (payload[stageId] ?? 0) + 1
+    }
+    this.broadcast({ type: 'outputs:sync', payload })
   }
 
   getSubscribedOutputStageIds(): string[] {

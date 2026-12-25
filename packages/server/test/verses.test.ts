@@ -85,13 +85,13 @@ test("l'historique garde une seule entrée par référence, la plus récente en 
   assert.equal(history.filter((entry: { reference: string }) => entry.reference === 'Jean 3:16').length, 1)
 })
 
-test('un agenda enregistré se recharge dans le déroulé, limité à 20 éléments', async () => {
-  const items = Array.from({ length: 22 }, (_, index) => ({ reference: `Jean 3:${index + 1}`, translation: 'LSG' }))
+test('un agenda enregistré se recharge dans le déroulé, limité à 40 éléments', async () => {
+  const items = Array.from({ length: 42 }, (_, index) => ({ reference: `Jean 3:${index + 1}`, translation: 'LSG' }))
   const saved = await server.call('POST', '/api/agendas', { name: 'Culte', items })
   assert.equal(saved.status, 200)
   assert.equal((await server.call('POST', '/api/agendas', { name: 'culte', items })).status, 409)
 
   const loaded = await server.call('POST', `/api/agendas/${saved.body.agenda.id}/load`)
-  assert.equal(loaded.body.queue.length, 20)
+  assert.equal(loaded.body.queue.length, 40)
   assert.equal(loaded.body.truncated, 2)
 })

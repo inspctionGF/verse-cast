@@ -14,7 +14,14 @@ import type {
   ThemePreset,
   VerseResult,
 } from '@verse-cast/shared'
-import { getBookByOrder, isVerseInQueue, normalizeThemeConfig, resolveStageContentOverride } from '@verse-cast/shared'
+import {
+  getBookByOrder,
+  isVerseInQueue,
+  normalizeThemeConfig,
+  resolveStageContentOverride,
+  resolveSongContent,
+  selectSongVerses,
+} from '@verse-cast/shared'
 import { AgendaPanel } from '../components/AgendaPanel'
 import { BroadcastLinksPanel } from '../components/BroadcastLinksPanel'
 import { Combobox } from '../components/Combobox'
@@ -27,6 +34,7 @@ import { Navigator, type NavigatorTab } from '../components/regie/Navigator'
 import { Omnibox, type OmniboxCommand } from '../components/regie/Omnibox'
 import { OutputsMatrix } from '../components/regie/OutputsMatrix'
 import { RundownStrip } from '../components/regie/RundownStrip'
+import { HistoryList } from '../components/regie/HistoryList'
 import { ServiceClock } from '../components/regie/ServiceClock'
 import { ServiceTimer } from '../components/regie/ServiceTimer'
 import { ShortcutsDialog } from '../components/regie/ShortcutsDialog'
@@ -60,6 +68,7 @@ import { useStageActions } from '../hooks/useStages'
 import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
 import {
   addToQueue,
+  clearHistory,
   clearQueue,
   displayNextInQueue,
   displayReference,
@@ -144,7 +153,7 @@ function ControlDeck() {
   const { showView, toggleNavigator, toggleSide } = useStudioLayoutActions()
   const { theme: appTheme, toggleTheme } = useAppTheme()
   const integratedTitleBar = useIntegratedTitleBar()
-  const { state, connected, queue, history, timer, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
+  const { state, connected, queue, history, timer, receivers, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
     useDisplayState('control')
   const { updateStageConfig, addStage, removeStage, setPreview } = useStageActions(refreshStages)
   const deck = useDeckSettings()
@@ -226,7 +235,9 @@ function ControlDeck() {
     [setQueue, setSelection],
   )
   const agendas = useAgendas({ run, notify, onQueueLoaded: handleQueueLoaded })
-  const songs = useSongs({ run, notify, connection })
+  // La liste indique quand chaque chant a été projeté : un nouveau chant à l'antenne la rafraîchit.
+  const lastSongId = history.find((entry) => entry.song)?.song?.id ?? ''
+  const songs = useSongs({ run, notify, version: `${connection}:${lastSongId}` })
 
   // --- Données de référence, rechargées à chaque reconnexion -------------------------------
 
@@ -432,9 +443,13 @@ function ControlDeck() {
 
   // L'aperçu applique la traduction imposée par la sortie suivie, comme le fera le programme.
   const request = selection ? toRequest(selection) : null
+  const stageContent = previewStage?.contentOverride
+  const songContent = request?.song ? resolveSongContent(request.dual, stageContent) : null
+  const hiddenOnStage = songContent === 'hide' || (Boolean(request && !request.song) && stageContent?.verses === 'hide')
   const previewRequest = request
     ? {
-        ...resolveStageContentOverride({ mode: 'verse', ...request, song: undefined }, previewStage?.contentOverride),
+        ...resolveStageContentOverride({ mode: 'verse', ...request, song: undefined }, stageContent),
+        ...(songContent ? { dual: true } : {}),
         reference: request.reference,
         song: request.song,
         revision: request.song?.id === openSong?.id ? openSong?.updatedAt : undefined,
@@ -444,8 +459,12 @@ function ControlDeck() {
 
   const previewState = useMemo((): DisplayState | null => {
     if (!selection || !pendingPreview) return null
-    return { mode: 'verse', transition: 'cut', theme: state.theme, ...pendingPreview }
-  }, [selection, pendingPreview, state.theme])
+    // Une sortie qui masque ce contenu le montre quand même en aperçu, avec la mention « masqué ».
+    const content = songContent
+      ? selectSongVerses(pendingPreview.verses, songContent === 'hide' ? 'lyrics' : songContent)
+      : pendingPreview
+    return { mode: 'verse', transition: 'cut', theme: state.theme, ...content }
+  }, [selection, pendingPreview, songContent, state.theme])
 
   const handleContentChange = useStableCallback((patch: Partial<InspectorContent>) => {
     if (selection?.verse.song) {
@@ -624,8 +643,12 @@ function ControlDeck() {
 
   const handleHistorySelect = (entry: HistoryEntry) => {
     choose({
-      verse: { ...queueItemToSearchResult({ ...entry, dual: false, addedAt: entry.displayedAt }), text: entry.text },
-      options: { translationCode: entry.translation, dual: false },
+      verse: { ...queueItemToSearchResult({ ...entry, dual: Boolean(entry.dual), addedAt: entry.displayedAt }), text: entry.text },
+      options: {
+        translationCode: entry.translation,
+        dual: Boolean(entry.dual),
+        secondaryTranslation: entry.secondaryTranslation,
+      },
       queueId: null,
       origin: 'history',
     })
@@ -817,6 +840,7 @@ function ControlDeck() {
         [previewRequest?.translation, previewRequest?.dual ? previewRequest.secondaryTranslation : null]
           .filter(Boolean)
           .join(' + '),
+        hiddenOnStage ? `Masqué sur ${previewStage?.name}` : '',
         fadeLabel,
       ]
         .filter(Boolean)
@@ -982,6 +1006,7 @@ function ControlDeck() {
         <OutputsMatrix
           stages={stages}
           stageStates={stageStates}
+          receivers={receivers}
           liveStageIds={liveStageIds}
           themePresets={themePresets}
           translations={translations}
@@ -1049,8 +1074,13 @@ function ControlDeck() {
                 setPassage({ order: book.order, chapter })
                 if (layoutMode !== 'wide') showView('grid')
               }}
-              history={history}
-              onSelectHistory={handleHistorySelect}
+              history={
+                <HistoryList
+                  history={history}
+                  onSelect={handleHistorySelect}
+                  onClear={() => void run(async () => setHistory((await clearHistory()).history))}
+                />
+              }
               songs={
                 <SongsPanel
                   songs={songs.songs}
@@ -1071,6 +1101,9 @@ function ControlDeck() {
                 <AgendaPanel
                   agendas={agendas.agendas}
                   selectedAgenda={agendas.selectedAgenda}
+                  missingSongs={agendas.missingSongs}
+                  candidate={request && { ...request, reference: request.reference }}
+                  onPreviewItem={(item) => choose({ ...fromQueue({ ...item, id: '', addedAt: 0 }), queueId: null })}
                   queue={queue}
                   busy={busy}
                   onRefresh={() => void agendas.refresh()}
@@ -1090,7 +1123,7 @@ function ControlDeck() {
               <Inspector
                 reference={previewReference}
                 isSong={Boolean(selection?.verse.song)}
-                verses={pendingPreview?.verses ?? []}
+                verses={previewState?.verses ?? []}
                 loading={previewLoading}
                 error={previewError}
                 content={content}

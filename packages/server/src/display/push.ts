@@ -4,6 +4,8 @@ import { broadcastLiveStages } from '../stage/broadcast.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
 import type { ProgramManager } from './program-manager.js'
+import { getLiveStageIds } from '../settings/stages.js'
+import { recordSongUse } from '../songs/usage.js'
 import { resolveTarget, type DisplayTarget } from './resolve.js'
 
 export interface DisplayContext {
@@ -34,7 +36,14 @@ export function pushDisplay(
   const { reference, song } = resolved
   stageManager.clearStageOverrides(options.stageIds)
   programManager.show({ reference, translation, dual, secondaryTranslation, song }, options.transition)
-  sessionManager.recordHistory(resolved.verses, song?.title ?? reference, translation, song?.cue)
+  sessionManager.recordHistory(resolved.verses, {
+    reference: song?.title ?? reference,
+    translation,
+    dual,
+    secondaryTranslation,
+    song: song?.cue,
+  })
+  if (song && getLiveStageIds().length > 0) recordSongUse(song.cue.id)
   const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:verse', options.stageIds)
   broadcastSession(context)
   return states
