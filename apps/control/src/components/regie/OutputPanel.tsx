@@ -23,7 +23,7 @@ import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
 import { InlineText } from './InlineText'
 import { ObsDialog } from './ObsDialog'
-import { SONG_OPTIONS, versesPatch, versesValue } from './output-content'
+import { SONG_LINES_OPTIONS, SONG_OPTIONS, songLinesPatch, songLinesValue, versesPatch, versesValue } from './output-content'
 
 type Option = { value: string; label: string; description?: string }
 
@@ -177,6 +177,17 @@ export function OutputPanel({
                   options={SONG_OPTIONS}
                   ariaLabel={`Chants sur ${stage.name}`}
                   onChange={(value) => onUpdateStage(stage.id, { contentOverride: { ...stage.contentOverride, songs: value as (typeof SONG_OPTIONS)[number]['value'] } })}
+                />
+              </div>
+              <div className="rg-form-row">
+                <span>Lignes par écran</span>
+                <Combobox
+                  fullWidth
+                  disabled={stage.contentOverride?.songs === 'hide'}
+                  value={songLinesValue(stage)}
+                  options={SONG_LINES_OPTIONS}
+                  ariaLabel={`Lignes de chant par écran sur ${stage.name}`}
+                  onChange={(value) => onUpdateStage(stage.id, songLinesPatch(stage, value))}
                 />
               </div>
             </>

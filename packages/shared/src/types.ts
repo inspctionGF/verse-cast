@@ -185,7 +185,8 @@ export interface VersePayload {
   chapter: number
   verse: number
   /** Présent pour un chant : le texte garde alors ses retours à la ligne. */
-  song?: SongCue & { label: string; credits?: SongCredits; next?: string }
+  /** `screen` : écran de cette sortie ; il reste le même quand une sortie plus fine avance seule. */
+  song?: SongCue & { label: string; credits?: SongCredits; next?: string; screen?: string }
   /** Présent pour une annonce ou un média : le texte garde aussi ses retours à la ligne. */
   card?: SlideCard
 }
@@ -219,6 +220,8 @@ export interface Translation {
   code: string
   name: string
   language: string
+  /** Traduction ajoutée depuis le catalogue ou un fichier (base complémentaire, supprimable). */
+  imported?: boolean
 }
 
 export interface Book {

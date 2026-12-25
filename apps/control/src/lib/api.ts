@@ -13,6 +13,14 @@ import type {
   SongInput,
   SongSummary,
   SongUsage,
+  Songbook,
+  SongbookDetail,
+  SongbookInput,
+  SongbookImportResponse,
+  BibleImportResponse,
+  CatalogResponse,
+  CatalogImportRequest,
+  CatalogImportResponse,
   ServiceAgenda,
   ServiceAgendaSummary,
   ServiceFilePreview,
@@ -175,7 +183,7 @@ export function uploadAsset(
 export function fetchVersePreview(
   ref: string,
   translation: string,
-  options: DisplayOptions = {},
+  options: DisplayOptions & { stage?: string } = {},
 ): Promise<{ verses: VersePayload[]; layout: 'single' | 'dual' }> {
   const params = new URLSearchParams({ ref, translation })
   if (options.dual) params.set('dual', 'true')
@@ -183,6 +191,7 @@ export function fetchVersePreview(
     params.set('song', options.song.id)
     params.set('slide', String(options.song.slide))
   }
+  if (options.stage) params.set('stage', options.stage)
   if (options.card) params.set('card', JSON.stringify(options.card))
   if (options.secondaryTranslation) {
     params.set('secondaryTranslation', options.secondaryTranslation)
@@ -594,8 +603,90 @@ export function loadAgendaIntoQueue(id: string): Promise<{
   return requestJson(`/api/agendas/${encodeURIComponent(id)}/load`, { method: 'POST' })
 }
 
-export function fetchSongs(query = ''): Promise<{ songs: SongSummary[] }> {
-  return requestJson(`/api/songs?${new URLSearchParams({ q: query })}`)
+export function fetchSongs(query = '', songbook?: string | null): Promise<{ songs: SongSummary[] }> {
+  const params = new URLSearchParams({ q: query })
+  if (songbook) params.set('songbook', songbook)
+  return requestJson(`/api/songs?${params}`)
+}
+
+export function fetchSongbooks(): Promise<{ songbooks: Songbook[] }> {
+  return requestJson('/api/songbooks')
+}
+
+export function fetchSongbook(id: string): Promise<SongbookDetail> {
+  return requestJson(`/api/songbooks/${encodeURIComponent(id)}`)
+}
+
+export function createSongbook(input: SongbookInput): Promise<{ ok: boolean; songbook: Songbook }> {
+  return requestJson('/api/songbooks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateSongbook(id: string, input: SongbookInput): Promise<{ ok: boolean; songbook: Songbook }> {
+  return requestJson(`/api/songbooks/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+}
+
+export function deleteSongbook(id: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/songbooks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export function addSongsToSongbook(id: string, songIds: string[]): Promise<{ ok: boolean; added: number; already: number; songbook: Songbook }> {
+  return requestJson(`/api/songbooks/${encodeURIComponent(id)}/songs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ songIds }),
+  })
+}
+
+export function removeSongFromSongbook(id: string, songId: string): Promise<{ ok: boolean; songbook: Songbook }> {
+  return requestJson(`/api/songbooks/${encodeURIComponent(id)}/songs/${encodeURIComponent(songId)}`, { method: 'DELETE' })
+}
+
+export function setSongSongbooks(songId: string, songbookIds: string[]): Promise<{ ok: boolean; songbookIds: string[] }> {
+  return requestJson(`/api/songs/${encodeURIComponent(songId)}/songbooks`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ songbookIds }),
+  })
+}
+
+export function fetchCatalog(): Promise<CatalogResponse> {
+  return requestJson('/api/catalog')
+}
+
+export function importCatalog(items: CatalogImportRequest): Promise<{ ok: boolean } & CatalogImportResponse> {
+  return requestJson('/api/catalog/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(items),
+  })
+}
+
+export function importSongbookFile(file: File): Promise<{ ok: boolean } & SongbookImportResponse> {
+  return requestJson(`/api/songbooks/import?filename=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  })
+}
+
+export function importBibleFile(file: File): Promise<{ ok: boolean } & BibleImportResponse> {
+  return requestJson(`/api/bibles/import?filename=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  })
+}
+
+export function deleteImportedBible(code: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/bibles/imported/${encodeURIComponent(code)}`, { method: 'DELETE' })
 }
 
 export function fetchSong(id: string): Promise<{ song: Song }> {

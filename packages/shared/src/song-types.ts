@@ -25,6 +25,8 @@ export interface Song extends SongInput {
   id: string
   createdAt: string
   updatedAt: string
+  /** Recueils auxquels le chant appartient ; renseigné à la lecture d'un chant. */
+  songbookIds?: string[]
 }
 
 export interface SongSummary {
@@ -32,6 +34,8 @@ export interface SongSummary {
   title: string
   author?: string
   excerpt: string
+  /** Numéro dans le recueil consulté ; absent pour la bibliothèque entière. */
+  number?: number
   /** Nombre de cultes où le chant a été projeté. */
   uses: number
   lastUsedAt?: number
@@ -67,7 +71,21 @@ export interface SongCredits {
   total?: number
 }
 
+/** Bloc complet d'où vient la diapositive : chaque sortie le découpe selon son nombre de lignes. */
+export interface SongPassage {
+  lines: Array<{ text: string; translation: string[] }>
+  /** Première ligne de la diapositive dans le bloc. */
+  from: number
+  /** Place du bloc dans le chant, reprises comprises. */
+  block: number
+  lastBlock: boolean
+  /** Découpage propre au chant. */
+  limit: number
+  nextLines?: SongPassage['lines']
+}
+
 export interface SongProgram {
+  passage?: SongPassage
   /** Paroles de la diapositive suivante, pour les musiciens et l'orateur. */
   next?: string
   credits?: SongCredits

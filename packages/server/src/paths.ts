@@ -29,6 +29,11 @@ export function getDatabasePath(): string {
   return process.env.BIBLE_DB_PATH ?? join(getMonorepoRoot(), 'data/bible.sqlite')
 }
 
+/** Traductions ajoutées depuis le catalogue ou un fichier, séparées de la base biblique livrée. */
+export function getExtraBibleDatabasePath(): string {
+  return process.env.BIBLE_EXTRA_DB_PATH ?? join(dirname(getSettingsPath()), 'bibles-imported.sqlite')
+}
+
 export function getSettingsPath(): string {
   if (process.env.SETTINGS_PATH) {
     return process.env.SETTINGS_PATH

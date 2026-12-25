@@ -3,7 +3,7 @@ import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
 import { existsSync } from 'node:fs'
-import { DEFAULT_STAGE_ID, parseWsMessage, VERSE_CAST_UPLOADS_PREFIX } from '@verse-cast/shared'
+import { DEFAULT_STAGE_ID, moveSongSlide, parseWsMessage, VERSE_CAST_UPLOADS_PREFIX, type SongCue } from '@verse-cast/shared'
 import { ProgramManager } from './display/program-manager.js'
 import { StageManager } from './stage/manager.js'
 import { WsHub } from './ws/hub.js'
@@ -22,7 +22,10 @@ import {
   verseCastRendererUrl,
 } from '@verse-cast/shared'
 import { broadcastStageRegistry, broadcastLiveStages } from './stage/broadcast.js'
-import { getStageRegistry } from './settings/stages.js'
+import { getStageRegistry, onSongLimitsChange } from './settings/stages.js'
+import { moveAgendaSongs } from './settings/agendas.js'
+import { broadcastSession } from './display/push.js'
+import { getSong } from './songs/store.js'
 import { assetsDirectoryReady } from './assets.js'
 import { registerControlRoutes } from './routes/control.js'
 import { listProposals } from './songs/proposals.js'
@@ -90,6 +93,17 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   registerServiceRoutes(app)
   const context = { programManager, stageManager, sessionManager, wsHub }
   registerTimerRoutes(app, timerManager, context)
+  onSongLimitsChange((before, after) => {
+    const move = (cue: SongCue): SongCue => {
+      const song = cue.slide > 0 ? getSong(cue.id) : null
+      return song ? { ...cue, slide: moveSongSlide(song, cue.slide, before, after) } : cue
+    }
+    stageManager.moveSongs(move)
+    programManager.moveSongs(move)
+    sessionManager.moveSongs(move)
+    moveAgendaSongs(move)
+    broadcastSession(context)
+  })
   const controller = registerControlRoutes(app, context, timerManager)
 
   if (existsSync(ASSETS_DIR)) {

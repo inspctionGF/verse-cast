@@ -23,6 +23,7 @@ import {
   type DisplayState,
   type DraftSection,
   type Song,
+  type Songbook,
   type SongInput,
   type ThemeConfig,
   type VersePayload,
@@ -39,6 +40,12 @@ interface SongEditorProps {
   initial?: SongInput
   /** Thème de la sortie suivie : l'aperçu montre l'image réelle. */
   theme: ThemeConfig
+  /** Recueils auxquels rattacher le chant. */
+  recueils?: {
+    songbooks: Songbook[]
+    selected: string[]
+    onToggle: (id: string) => void
+  }
   onSave: (id: string | null, input: SongInput) => Promise<void>
   onDelete: (id: string) => Promise<void>
   onClose: () => void
@@ -66,7 +73,7 @@ const openDraft = (song: SongInput | null): Draft =>
     ? { sections: readDraft(song), order: song.arrangement }
     : { sections: [blankSection('Couplet 1')], order: [] }
 
-export function SongEditor({ song, initial, theme, onSave, onDelete, onClose }: SongEditorProps) {
+export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, onClose }: SongEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const draft = useUndoable<Draft>(() => openDraft(song ?? initial ?? null))
   const { sections, order } = draft.value
@@ -436,6 +443,24 @@ export function SongEditor({ song, initial, theme, onSave, onDelete, onClose }: 
                 ))}
               </div>
             </div>
+            {recueils && recueils.songbooks.length > 0 ? (
+              <div>
+                <h3 className="rg-label">Recueils</h3>
+                <div className="rg-draft-order">
+                  {recueils.songbooks.map((book) => (
+                    <button
+                      key={book.id}
+                      type="button"
+                      className="rg-btn"
+                      aria-pressed={recueils.selected.includes(book.id)}
+                      onClick={() => recueils.onToggle(book.id)}
+                    >
+                      {book.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {DETAILS.map(({ key, label, maxLength }) => (
               <label key={key}>
                 {label}

@@ -34,7 +34,7 @@ const importBody = z.object({
 const songParams = z.object({ id: z.string() })
 const DAY_MS = 24 * 60 * 60_000
 const usageQuery = z.object({ days: z.coerce.number().int().min(1).max(3660).default(90) })
-const listQuery = z.object({ q: z.string().optional() })
+const listQuery = z.object({ q: z.string().optional(), songbook: z.string().optional() })
 
 const notFound = (reply: FastifyReply) => reply.status(404).send({ error: 'Chant introuvable.' })
 
@@ -47,7 +47,10 @@ function sendInvalid(reply: FastifyReply, error: unknown) {
 export function registerSongRoutes(app: FastifyInstance): void {
   app.addHook('onClose', async () => closeSongsDb())
 
-  app.get('/api/songs', async (request) => ({ songs: listSongs(listQuery.parse(request.query).q) }))
+  app.get('/api/songs', async (request) => {
+    const { q, songbook } = listQuery.parse(request.query)
+    return { songs: listSongs(q, songbook) }
+  })
 
   app.get('/api/songs/usage', async (request) => {
     const { days } = usageQuery.parse(request.query)

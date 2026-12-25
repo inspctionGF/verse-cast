@@ -1,8 +1,9 @@
 import type { SlideCard, SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
-import { buildSongSlides, cardLabel, cardVerses, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference } from '@verse-cast/shared'
+import { cardLabel, cardVerses, cutSong, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference, songScreen } from '@verse-cast/shared'
 import { getVersesByReference, toVersePayload } from '../db.js'
 import { getSong } from '../songs/store.js'
 import { mediaExists } from '../assets.js'
+import { getSongLimits } from '../settings/stages.js'
 
 /** Élément à afficher : un verset (`reference`), une diapositive de chant (`song`), une annonce ou un média (`card`). */
 export interface DisplayTarget {
@@ -75,14 +76,21 @@ export function resolveDisplayVerses(
   }
 }
 
+/** Le chant tel qu'une sortie le montre, avec son propre nombre de lignes. */
+export function songForStage(song: SongProgram, songLines?: number | null): SongProgram & { screen?: string } {
+  if (!song.passage) return song
+  const { first, last, ...shown } = songScreen(song.passage, songLines)
+  return { ...song, ...shown, credits: song.credits && { ...song.credits, first, last } }
+}
+
 /** Diapositive de chant sous la forme commune à toutes les sorties. */
-export function resolveSongVerses(song: SongProgram, label: string, dual: boolean): ResolvedVerses {
+export function resolveSongVerses(song: SongProgram & { screen?: string }, label: string, dual: boolean): ResolvedVerses {
   const payload = {
     translationCode: '',
     bookId: 0,
     chapter: 0,
     verse: song.cue.slide + 1,
-    song: { ...song.cue, label, ...(song.credits ? { credits: song.credits } : {}), ...(song.next ? { next: song.next } : {}) },
+    song: { ...song.cue, label, ...(song.credits ? { credits: song.credits } : {}), ...(song.next ? { next: song.next } : {}), ...(song.screen ? { screen: song.screen } : {}) },
   }
   const primary: VersePayload = { ...payload, reference: song.title, text: song.text }
   if (!dual || !song.translation) return { verses: [primary], layout: 'single' }
@@ -112,7 +120,7 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
   }
 
   const song = getSong(target.song.id)
-  const slides = song ? buildSongSlides(song) : []
+  const slides = song ? cutSong(song, getSongLimits()) : []
   const slide = slides[target.song.slide]
   if (!song || !slide) return null
   const program: SongProgram = {
@@ -120,6 +128,7 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
     title: song.title,
     text: slide.text,
     translation: slide.translation,
+    passage: slide.passage,
     next: slides[target.song.slide + 1]?.text,
     credits: {
       text: formatSongCredits(song),
@@ -127,7 +136,7 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
       last: target.song.slide === slides.length - 1,
       author: song.author,
       ccli: song.ccli,
-      section: slide.label.replace(/ \(\d+\/\d+\)$/, ''),
+      section: slide.section,
       total: slides.length,
     },
   }

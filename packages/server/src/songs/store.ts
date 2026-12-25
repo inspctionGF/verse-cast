@@ -25,6 +25,8 @@ interface SongRow {
   created_at: string
   updated_at: string
   timings: string | null
+  /** Numéro dans le recueil consulté, ajouté par la requête. */
+  number?: number | null
 }
 
 export class SongInvalidError extends Error {
@@ -71,9 +73,34 @@ export function getSongsDb(): Database.Database {
     );
 
     CREATE INDEX IF NOT EXISTS song_uses_by_song ON song_uses (song_id, used_at);
+
+    CREATE TABLE IF NOT EXISTS songbooks (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      abbreviation TEXT,
+      description TEXT,
+      language TEXT,
+      source TEXT NOT NULL DEFAULT 'local',
+      source_guid TEXT,
+      source_file TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS songbook_songs (
+      songbook_id TEXT NOT NULL,
+      song_id TEXT NOT NULL,
+      number INTEGER,
+      added_at TEXT NOT NULL,
+      PRIMARY KEY (songbook_id, song_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS songbook_songs_by_song ON songbook_songs (song_id);
+    CREATE INDEX IF NOT EXISTS songbook_songs_by_book ON songbook_songs (songbook_id, number);
   `)
   const columns = db.pragma('table_info(songs)') as Array<{ name: string }>
   if (!columns.some((column) => column.name === 'timings')) db.exec('ALTER TABLE songs ADD COLUMN timings TEXT')
+  db.prepare("UPDATE songbooks SET source = 'catalog' WHERE source NOT IN ('local', 'catalog')").run()
   dbInstance = db
   return db
 }
@@ -109,6 +136,7 @@ function toSummary(row: SongRow): SongSummary {
     title: row.title,
     author: row.author ?? undefined,
     excerpt: slide?.text.replaceAll('\n', ' / ') ?? '',
+    ...(typeof row.number === 'number' ? { number: row.number } : {}),
     uses,
     lastUsedAt: lastUsedAt ?? undefined,
   }
@@ -160,7 +188,7 @@ function writeSong(song: Song): Song {
 
 const clean = (value: string | undefined) => value?.trim() || undefined
 
-function normalizeInput(input: SongInput): SongInput {
+export function normalizeSongInput(input: SongInput): SongInput {
   assertPlayable(input)
   return {
     title: input.title.trim(),
@@ -174,27 +202,66 @@ function normalizeInput(input: SongInput): SongInput {
   }
 }
 
-export function getSong(id: string): Song | null {
-  const row = getSongsDb().prepare('SELECT * FROM songs WHERE id = ?').get(id) as SongRow | undefined
-  return row ? toSong(row) : null
+export function songbookIdsForSong(songId: string): string[] {
+  return (
+    getSongsDb().prepare('SELECT songbook_id FROM songbook_songs WHERE song_id = ? ORDER BY added_at, songbook_id').all(songId) as Array<{
+      songbook_id: string
+    }>
+  ).map((row) => row.songbook_id)
 }
 
-export function listSongs(query = ''): SongSummary[] {
+export function findSongByTitleAndLyrics(title: string, lyrics: string): string | null {
+  const row = getSongsDb().prepare('SELECT id FROM songs WHERE title = ? AND lyrics = ?').get(title, lyrics) as { id: string } | undefined
+  return row?.id ?? null
+}
+
+export function getSong(id: string): Song | null {
+  const row = getSongsDb().prepare('SELECT * FROM songs WHERE id = ?').get(id) as SongRow | undefined
+  return row ? { ...toSong(row), songbookIds: songbookIdsForSong(id) } : null
+}
+
+export function listSongs(query = '', songbookId?: string | null): SongSummary[] {
   const db = getSongsDb()
   const terms = query.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
   if (terms.length > 0) {
     const match = terms.map((term) => `"${term}"*`).join(' AND ')
+    const rows = songbookId
+      ? (db
+          .prepare(
+            `
+            SELECT s.*, ss.number AS number FROM songs_fts
+            JOIN songs s ON s.id = songs_fts.id
+            JOIN songbook_songs ss ON ss.song_id = s.id AND ss.songbook_id = ?
+            WHERE songs_fts MATCH ?
+            ORDER BY bm25(songs_fts, 0, 10, 4, 1)
+            LIMIT 100
+          `,
+          )
+          .all(songbookId, match) as SongRow[])
+      : (db
+          .prepare(
+            `
+            SELECT s.* FROM songs_fts
+            JOIN songs s ON s.id = songs_fts.id
+            WHERE songs_fts MATCH ?
+            ORDER BY bm25(songs_fts, 0, 10, 4, 1)
+            LIMIT 100
+          `,
+          )
+          .all(match) as SongRow[])
+    return rows.map(toSummary)
+  }
+  if (songbookId) {
     const rows = db
       .prepare(
         `
-        SELECT s.* FROM songs_fts
-        JOIN songs s ON s.id = songs_fts.id
-        WHERE songs_fts MATCH ?
-        ORDER BY bm25(songs_fts, 0, 10, 4, 1)
-        LIMIT 100
+        SELECT s.*, ss.number AS number FROM songs s
+        JOIN songbook_songs ss ON ss.song_id = s.id
+        WHERE ss.songbook_id = ?
+        ORDER BY (ss.number IS NULL), ss.number, s.title COLLATE NOCASE
       `,
       )
-      .all(match) as SongRow[]
+      .all(songbookId) as SongRow[]
     return rows.map(toSummary)
   }
   const rows = db.prepare('SELECT * FROM songs').all() as SongRow[]
@@ -203,20 +270,22 @@ export function listSongs(query = ''): SongSummary[] {
 
 export function createSong(input: SongInput): Song {
   const now = new Date().toISOString()
-  return writeSong({ ...normalizeInput(input), id: `song-${randomUUID()}`, createdAt: now, updatedAt: now })
+  const song = writeSong({ ...normalizeSongInput(input), id: `song-${randomUUID()}`, createdAt: now, updatedAt: now })
+  return { ...song, songbookIds: [] }
 }
 
 export function updateSong(id: string, input: SongInput): Song | null {
   const current = getSong(id)
   if (!current) return null
-  return writeSong({
-    ...normalizeInput(input),
+  const song = writeSong({
+    ...normalizeSongInput(input),
     // L'éditeur ne connaît pas le minutage : il est gardé.
     ...(input.timings || current.timings ? { timings: input.timings ?? current.timings } : {}),
     id,
     createdAt: current.createdAt,
     updatedAt: new Date().toISOString(),
   })
+  return { ...song, songbookIds: songbookIdsForSong(id) }
 }
 
 /**
@@ -225,7 +294,7 @@ export function updateSong(id: string, input: SongInput): Song | null {
  */
 export function adoptSong(id: string, input: SongInput): string {
   if (getSong(id)) return id
-  const song = normalizeInput(input)
+  const song = normalizeSongInput(input)
   const twin = getSongsDb()
     .prepare('SELECT id FROM songs WHERE title = ? AND lyrics = ?')
     .get(song.title, song.lyrics) as { id: string } | undefined
@@ -239,6 +308,7 @@ export function deleteSong(id: string): boolean {
   const db = getSongsDb()
   return db.transaction(() => {
     db.prepare('DELETE FROM songs_fts WHERE id = ?').run(id)
+    db.prepare('DELETE FROM songbook_songs WHERE song_id = ?').run(id)
     return db.prepare('DELETE FROM songs WHERE id = ?').run(id).changes > 0
   })()
 }
@@ -258,7 +328,7 @@ export function importSongInputs(files: Array<{ filename: string; read: () => So
   const exists = getSongsDb().prepare('SELECT 1 FROM songs WHERE title = ? AND lyrics = ?')
   for (const { filename, read } of files) {
     try {
-      const input = normalizeInput(read())
+      const input = normalizeSongInput(read())
       if (exists.get(input.title, input.lyrics)) report.duplicates.push(input.title)
       else report.imported.push(createSong(input))
     } catch (error) {

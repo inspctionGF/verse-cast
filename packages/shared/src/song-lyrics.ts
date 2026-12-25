@@ -1,4 +1,5 @@
-import type { SongInput, SongSlide } from './song-types.js'
+import type { SongInput, SongPassage, SongSlide } from './song-types.js'
+import type { StageRegistry } from './stage-types.js'
 
 interface LyricLine {
   text: string
@@ -100,7 +101,7 @@ export function parseSections(lyrics: string): SongSection[] {
 }
 
 /** Répartit les lignes en parts proches : 6 lignes pour 4 donnent 3 + 3, pas 4 + 2. */
-export function splitBlock(block: LyricLine[], limit: number): LyricLine[][] {
+export function splitBlock<T>(block: T[], limit: number): T[][] {
   if (limit <= 0 || block.length <= limit) return [block]
   const count = Math.ceil(block.length / limit)
   return Array.from({ length: count }, (_, index) =>
@@ -119,18 +120,91 @@ function playOrder(sections: SongSection[], arrangement: string[]): SongSection[
   return [...filled.filter((section) => !section.name), ...arrangement.flatMap((name) => find(name) ?? [])]
 }
 
-export function buildSongSlides(song: Pick<SongInput, 'lyrics' | 'arrangement' | 'linesPerSlide'>): SongSlide[] {
-  return playOrder(parseSections(song.lyrics), song.arrangement).flatMap((section) => {
-    const parts = section.blocks.flatMap((block) => splitBlock(block, song.linesPerSlide))
-    return parts.map((lines, index) => {
-      const translation = lines.flatMap((line) => line.translation).join('\n')
-      return {
-        label: `${section.name || 'Paroles'}${parts.length > 1 ? ` (${index + 1}/${parts.length})` : ''}`,
-        text: lines.map((line) => line.text).join('\n'),
-        ...(translation ? { translation } : {}),
-      }
+type SongBody = Pick<SongInput, 'lyrics' | 'arrangement' | 'linesPerSlide'>
+/** Découpages demandés par les sorties ; `null` : celui du chant. */
+export type SongLimits = ReadonlyArray<number | null>
+
+const OWN_LIMIT: SongLimits = [null]
+
+const joinLines = (lines: SongPassage['lines']): Pick<SongSlide, 'text' | 'translation'> => {
+  const translation = lines.flatMap((line) => line.translation).join('\n')
+  return { text: lines.map((line) => line.text).join('\n'), ...(translation ? { translation } : {}) }
+}
+
+/** Une diapositive commence partout où l'une des sorties change d'écran. */
+function cutBlock<T>(block: T[], limits: number[]): Array<{ from: number; lines: T[] }> {
+  const starts = new Set<number>()
+  for (const limit of limits) {
+    let from = 0
+    for (const part of splitBlock(block, limit)) {
+      starts.add(from)
+      from += part.length
+    }
+  }
+  const sorted = [...starts].sort((a, b) => a - b)
+  return sorted.map((from, index) => ({ from, lines: block.slice(from, sorted[index + 1]) }))
+}
+
+/** Diapositives avec le bloc dont elles viennent, pour le découpage de chaque sortie. */
+export function cutSong(song: SongBody, limits: SongLimits = OWN_LIMIT): Array<SongSlide & { section: string; passage: SongPassage }> {
+  const sizes = (limits.length > 0 ? limits : OWN_LIMIT).map((limit) => limit ?? song.linesPerSlide)
+  const sections = playOrder(parseSections(song.lyrics), song.arrangement).map(({ name, blocks }) => ({
+    name: name || 'Paroles',
+    blocks: blocks.map((block) => block.map(({ text, translation }) => ({ text, translation }))),
+  }))
+  const all = sections.flatMap((section) => section.blocks)
+  let block = -1
+  return sections.flatMap(({ name, blocks }) => {
+    const parts = blocks.flatMap((lines) => {
+      block += 1
+      const place = { lines, block, lastBlock: block === all.length - 1, limit: song.linesPerSlide, nextLines: all[block + 1] }
+      return cutBlock(lines, sizes).map((part) => ({ lines: part.lines, passage: { ...place, from: part.from } }))
     })
+    return parts.map(({ lines, passage }, index) => ({
+      label: `${name}${parts.length > 1 ? ` (${index + 1}/${parts.length})` : ''}`,
+      section: name,
+      ...joinLines(lines),
+      passage,
+    }))
   })
+}
+
+export function buildSongSlides(song: SongBody, limits?: SongLimits): SongSlide[] {
+  return cutSong(song, limits).map(({ section: _section, passage: _passage, ...slide }) => slide)
+}
+
+/** Ce qu'une sortie montre du bloc, et ce qui suit sur cette même sortie. */
+export function songScreen(passage: SongPassage, limit?: number | null) {
+  const size = limit ?? passage.limit
+  const parts = splitBlock(passage.lines, size)
+  let end = 0
+  const index = parts.findIndex((part) => passage.from < (end += part.length))
+  const following = parts[index + 1] ?? (passage.nextLines && splitBlock(passage.nextLines, size)[0])
+  const { text, translation } = joinLines(parts[index] ?? passage.lines)
+  return {
+    text,
+    translation,
+    screen: `${passage.block}:${index}`,
+    first: passage.block === 0 && index === 0,
+    last: passage.lastBlock && index === parts.length - 1,
+    next: following && joinLines(following).text,
+  }
+}
+
+/** Découpages à prévoir pour les sorties en service. */
+export function songLimitsOf({ stages, liveStageIds }: Pick<StageRegistry, 'stages' | 'liveStageIds'>): SongLimits {
+  const limits = stages
+    .filter((stage) => stage.enabled && liveStageIds.includes(stage.id) && stage.role !== 'horloge' && stage.contentOverride?.songs !== 'hide')
+    .map((stage) => stage.contentOverride?.songLines ?? null)
+  return limits.length > 0 ? [...new Set(limits)].sort((a, b) => (a ?? -1) - (b ?? -1)) : OWN_LIMIT
+}
+
+/** Retrouve les mêmes paroles quand le nombre de lignes d'une sortie change. */
+export function moveSongSlide(song: SongBody, slide: number, before: SongLimits, after: SongLimits): number {
+  const passage = cutSong(song, before)[slide]?.passage
+  if (!passage) return slide
+  const upTo = cutSong(song, after).filter(({ passage: { block, from } }) => block < passage.block || (block === passage.block && from <= passage.from))
+  return upTo.length - 1
 }
 
 export function parseArrangement(value: string): string[] {

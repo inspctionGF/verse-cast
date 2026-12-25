@@ -25,7 +25,9 @@
     "bench:search": "tsx scripts/bench-search.mjs",
     "lint": "eslint .",
     "pretest": "npm run build -w @verse-cast/shared",
-    "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\""
+    "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\"",
+    "catalog:build": "node scripts/build-catalog.mjs",
+    "precatalog:build": "npm run build -w @verse-cast/shared && npm run build -w @verse-cast/server"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

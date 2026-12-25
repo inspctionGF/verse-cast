@@ -47,6 +47,8 @@ export async function startTestServer() {
   createBible(biblePath)
   Object.assign(process.env, {
     BIBLE_DB_PATH: biblePath,
+    BIBLE_EXTRA_DB_PATH: join(dir, 'bibles-imported.sqlite'),
+    CATALOG_URL: 'http://127.0.0.1:1/catalogue/',
     SETTINGS_PATH: join(dir, 'settings.json'),
     AGENDAS_PATH: join(dir, 'agendas'),
     SONGS_DB_PATH: join(dir, 'songs.sqlite'),

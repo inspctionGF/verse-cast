@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { DEFAULT_STAGE_ID, normalizeThemeConfig, OVERLAY_POSITIONS, type OverlayPosition } from '@verse-cast/shared'
+import { DEFAULT_STAGE_ID, MAX_LINES_PER_SLIDE, normalizeThemeConfig, OVERLAY_POSITIONS, type OverlayPosition } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
@@ -69,6 +69,7 @@ const updateStageBody = z.object({
       layout: z.enum(['single', 'dual', 'inherit']).optional(),
       verses: z.enum(['show', 'hide']).optional(),
       songs: z.enum(['program', 'lyrics', 'both', 'translation', 'hide']).optional(),
+      songLines: z.number().int().min(0).max(MAX_LINES_PER_SLIDE).nullable().optional(),
     })
     .optional(),
   output: z

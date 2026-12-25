@@ -8,6 +8,8 @@ export interface PendingVerseRequest {
   dual: boolean
   secondaryTranslation?: string
   song?: SongCue
+  /** Sortie dont l'aperçu suit le nombre de lignes. */
+  stage?: string
   /** Change quand le contenu du chant est modifié : l'aperçu est alors rechargé. */
   revision?: string
 }
@@ -28,6 +30,7 @@ export function usePendingVerse(request: PendingVerseRequest | null) {
   const secondaryTranslation = request?.secondaryTranslation
   const songId = request?.song?.id
   const slide = request?.song?.slide ?? 0
+  const stage = request?.stage
   const revision = request?.revision
 
   useEffect(() => {
@@ -44,6 +47,7 @@ export function usePendingVerse(request: PendingVerseRequest | null) {
       dual,
       secondaryTranslation,
       song: songId ? { id: songId, slide } : undefined,
+      stage,
     })
       .then((data) => {
         if (!cancelled) setPendingPreview(data)
@@ -60,7 +64,7 @@ export function usePendingVerse(request: PendingVerseRequest | null) {
     return () => {
       cancelled = true
     }
-  }, [reference, translation, dual, secondaryTranslation, songId, slide, revision])
+  }, [reference, translation, dual, secondaryTranslation, songId, slide, stage, revision])
 
   return { pendingPreview, loading, error }
 }

@@ -4,6 +4,7 @@ import {
   createEmptyDisplayState,
   DEFAULT_STAGE_ID,
   formatTimer,
+  songLimitsOf,
   timerRemaining,
   type DisplayState,
   type SongCue,
@@ -143,6 +144,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
   const songActions = {
     token,
     disabled: busy,
+    cut: registry ? JSON.stringify(songLimitsOf(registry)) : '',
     previewSong: prepared?.item.song,
     liveSong: liveItem?.song,
     dual: songDual,

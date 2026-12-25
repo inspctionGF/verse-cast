@@ -12,6 +12,7 @@ import type {
   SongCue,
   SongInput,
   ThemePreset,
+  Translation,
   VerseResult,
 } from '@verse-cast/shared'
 import {
@@ -23,6 +24,9 @@ import {
   cardLabel,
   cardVerses,
   isVerseInQueue,
+  moveSongSlide,
+  songLimitsOf,
+  type SongLimits,
   planService,
   SERVICE_TEMPLATES,
   serviceToTimerSteps,
@@ -57,6 +61,7 @@ import { TargetBar, targetableStages, toggleTarget } from '../components/regie/T
 import { TakeBlock } from '../components/regie/TakeBlock'
 import { TransportBar } from '../components/regie/TransportBar'
 import { SongsPanel } from '../components/regie/SongsPanel'
+import { ImportDialog } from '../components/regie/ImportDialog'
 import { StageProjectionModal } from '../components/StageProjectionModal'
 import { StudioLayoutToggles } from '../components/studio/StudioLayoutToggles'
 import { StudioStatusBar } from '../components/studio/StudioStatusBar'
@@ -221,6 +226,8 @@ function ControlDeck() {
   const preparing = workspace === 'preparation'
 
   const stages = useMemo(() => registry?.stages ?? [], [registry])
+  const limitsKey = JSON.stringify(songLimitsOf(registry ?? { stages: [], liveStageIds: [] }))
+  const songLimits = useMemo(() => JSON.parse(limitsKey) as SongLimits, [limitsKey])
   const liveStageIds = useMemo(
     () => stages.filter((stage) => stage.enabled && registry?.liveStageIds.includes(stage.id)).map((stage) => stage.id),
     [stages, registry],
@@ -233,7 +240,7 @@ function ControlDeck() {
   const lockRef = useRef(false)
   const noticeTimerRef = useRef<number | undefined>(undefined)
 
-  const [translations, setTranslations] = useState<Array<{ code: string; name: string }>>([])
+  const [translations, setTranslations] = useState<Translation[]>([])
   const [books, setBooks] = useState<BookTreeItem[]>([])
   const [themePresets, setThemePresets] = useState<ThemePreset[]>([])
   const [apiError, setApiError] = useState<string | null>(null)
@@ -258,6 +265,7 @@ function ControlDeck() {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [confirming, setConfirming] = useState<'take' | 'next' | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
+  const [importTab, setImportTab] = useState<'songbooks' | 'bibles' | null>(null)
   const [projectionStageId, setProjectionStageId] = useState<string | null>(null)
   const [previewingOutputs, setPreviewingOutputs] = useState(false)
   const [checkingReadiness, setCheckingReadiness] = useState(false)
@@ -532,7 +540,22 @@ function ControlDeck() {
   }, [passage, translation, connection, setSelection, settleSearch, toRangeSelection])
 
   const openSong = loadedSong?.id === openSongId ? loadedSong : null
-  const songSlides = useMemo(() => (openSong ? songToSlides(openSong) : []), [openSong])
+  const songSlides = useMemo(() => (openSong ? songToSlides(openSong, songLimits) : []), [openSong, songLimits])
+
+  // Le nombre de lignes d'une sortie vient de changer : l'aperçu garde les mêmes paroles.
+  const cutRef = useRef<SongLimits | null>(null)
+  const followCut = useStableCallback((before: SongLimits) => {
+    const cue = selection?.verse.song
+    if (!selection || !cue || cue.id !== openSong?.id) return
+    const verse = songSlides[moveSongSlide(openSong, cue.slide, before, songLimits)]
+    if (verse) setSelection({ ...selection, verse })
+  })
+  useEffect(() => {
+    if (!registry) return
+    const before = cutRef.current
+    cutRef.current = songLimits
+    if (before && before !== songLimits) followCut(before)
+  }, [registry, songLimits, followCut])
 
   // Un chant mis en aperçu, d'où qu'il vienne, s'ouvre dans la grille.
   useEffect(() => {
@@ -691,7 +714,8 @@ function ControlDeck() {
         ...(songContent ? { dual: true } : {}),
         reference: request.reference,
         song: request.song,
-        revision: request.song?.id === openSong?.id ? openSong?.updatedAt : undefined,
+        stage: request.song ? previewStage?.id : undefined,
+        revision: request.song ? [request.song.id === openSong?.id ? openSong?.updatedAt : '', stageContent?.songLines, limitsKey].join() : undefined,
       }
     : null
   const { pendingPreview: fetchedPreview, loading: previewLoading, error: previewError } = usePendingVerse(previewRequest)
@@ -739,7 +763,7 @@ function ControlDeck() {
 
   const songSlideAfter = async (cue: SongCue) => {
     const song = openSong?.id === cue.id ? openSong : (await fetchSong(cue.id)).song
-    return songToSlides(song)[cue.slide + 1]
+    return songToSlides(song, songLimits)[cue.slide + 1]
   }
 
   const cueAfter = async (sent: Selection, remaining: QueuedVerse[]) => {
@@ -953,7 +977,7 @@ function ControlDeck() {
 
   const cueSong = (song: Song, slide = 0) => {
     setLoadedSong(song)
-    const slides = songToSlides(song)
+    const slides = songToSlides(song, songLimits)
     const verse = slides[slide] ?? slides[0]
     if (verse) setSelection({ verse, options: null, queueId: null, origin: 'song' })
   }
@@ -1007,12 +1031,18 @@ function ControlDeck() {
     previousLiveRef.current = id ? { id, slide: Number(slide) } : undefined
   }, [liveCue, followLive])
 
-  const handleSaveSong = async (id: string | null, input: SongInput) => {
-    const song = await songs.save(id, input)
+  const handleSaveSong = async (id: string | null, input: SongInput, songbookIds?: string[]) => {
+    const song = await songs.save(id, input, songbookIds)
     const cue = selection?.verse.song
     if (!id || cue?.id === id) cueSong(song, cue?.id === id ? cue.slide : 0)
     else if (openSongId === id) setLoadedSong(song)
   }
+
+  const handleBiblesChanged = useCallback(async () => {
+    const list = await fetchTranslations()
+    setTranslations(list)
+    if (list.length > 0 && !list.some((item) => item.code === translation)) deck.setTranslation(list[0]!.code)
+  }, [translation, deck.setTranslation])
 
   const handleDeleteSong = async (id: string) => {
     await songs.remove(id)
@@ -1517,6 +1547,7 @@ function ControlDeck() {
                 setPassage({ order: book.order, chapter })
                 if (layoutMode !== 'wide') showView('grid')
               }}
+              onImportBibles={() => setImportTab('bibles')}
               history={
                 <HistoryList
                   history={history}
@@ -1531,6 +1562,16 @@ function ControlDeck() {
                   openSongId={openSongId}
                   busy={busy || !connected}
                   theme={state.theme}
+                  recueils={{
+                    items: songs.songbooks,
+                    activeId: songs.activeSongbookId,
+                    setActive: songs.setActiveSongbookId,
+                    create: songs.createSongbook,
+                    update: songs.updateSongbook,
+                    remove: songs.deleteSongbook,
+                    addSongs: songs.addSongsToSongbook,
+                    removeSong: songs.removeSongFromSongbook,
+                  }}
                   onQueryChange={songs.setQuery}
                   onOpen={handleOpenSong}
                   onQueue={handleQueueSong}
@@ -1538,7 +1579,7 @@ function ControlDeck() {
                   onLoadSong={loadSong}
                   onSave={handleSaveSong}
                   onDelete={handleDeleteSong}
-                  onImport={(files) => void songs.importFiles(files)}
+                  onOpenImport={() => setImportTab('songbooks')}
                   onImportEasyWorship={songs.importInstalledEasyWorship}
                   proposals={proposals}
                   onRefuseProposal={(id) => run(async () => void (await removeProposal(id)))}
@@ -1651,6 +1692,30 @@ function ControlDeck() {
       />
 
       {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
+      {importTab ? (
+        <ImportDialog
+          initialTab={importTab}
+          translations={translations}
+          busy={busy || !connected}
+          onClose={() => setImportTab(null)}
+          onImported={async (result) => {
+            songs.refresh()
+            const firstBook = result.songbooks.find((item) => item.songbookId && !item.error)?.songbookId
+            if (firstBook && !songs.activeSongbookId) songs.setActiveSongbookId(firstBook)
+            await handleBiblesChanged()
+          }}
+          onBiblesChanged={handleBiblesChanged}
+          onUseBible={(code) => {
+            deck.setTranslation(code)
+            setImportTab(null)
+          }}
+          onUseSongbook={(id) => {
+            songs.setActiveSongbookId(id)
+            setImportTab(null)
+          }}
+          onImportLocalSongs={songs.importFiles}
+        />
+      ) : null}
       {checkingReadiness ? (
         <ReadinessDialog
           stages={stages}

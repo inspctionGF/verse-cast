@@ -35,6 +35,14 @@ export class SessionManager {
     return structuredClone({ queue: this.queue, history: this.history, played: this.played, service: this.service })
   }
 
+  moveSongs(move: (cue: SongCue) => SongCue): void {
+    const moved = <T extends { song?: SongCue }>(items: T[]) => items.map((item) => (item.song ? { ...item, song: move(item.song) } : item))
+    this.queue = moved(this.queue)
+    this.played = moved(this.played)
+    this.history = moved(this.history)
+    this.persist()
+  }
+
   getQueue(): QueuedVerse[] {
     return structuredClone(this.queue)
   }

@@ -15,6 +15,8 @@ export interface StageContentOverride {
   verses?: 'show' | 'hide'
   /** Ce que cette sortie montre d'un chant ; `program` ou absent : le choix de l'opérateur. */
   songs?: 'program' | SongContentMode
+  /** Lignes d'un chant montrées ensemble ; 0 = le bloc entier, `null` ou absent : découpage du chant. */
+  songLines?: number | null
 }
 
 export type SongContentMode = 'lyrics' | 'both' | 'translation' | 'hide'

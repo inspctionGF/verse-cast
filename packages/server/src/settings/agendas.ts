@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { AgendaVerseItem, ServiceAgenda, ServiceAgendaSummary, ServiceOpenMode } from '@verse-cast/shared'
+import type { AgendaVerseItem, ServiceAgenda, ServiceAgendaSummary, ServiceOpenMode, SongCue } from '@verse-cast/shared'
 import {
   agendaNameKey,
   agendaToSummary,
@@ -87,6 +87,15 @@ export function listAgendas(): ServiceAgendaSummary[] {
   return summaries.sort(
     (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   )
+}
+
+/** Les diapositives déjà choisies dans les services suivent le nouveau découpage des chants. */
+export function moveAgendaSongs(move: (cue: SongCue) => SongCue): void {
+  for (const { id } of listAgendas()) {
+    const agenda = readAgendaFile(id)
+    if (!agenda?.items.some((item) => item.song && item.song.slide > 0)) continue
+    writeAgendaFile({ ...agenda, items: agenda.items.map((item) => (item.song ? { ...item, song: move(item.song) } : item)) })
+  }
 }
 
 export function getAgenda(id: string): ServiceAgenda | null {

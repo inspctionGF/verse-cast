@@ -1,15 +1,39 @@
-import { useEffect, useRef, useState } from 'react'
-import { ChartColumn, ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChartColumn, FolderMinus, LibraryBig, ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
 import { SERVICE_DRAG_TYPE } from '../../lib/service-items'
-import { DEFAULT_LINES_PER_SLIDE, tidyLyrics, type Song, type SongInput, type SongProposal, type SongSummary, type ThemeConfig } from '@verse-cast/shared'
+import {
+  DEFAULT_LINES_PER_SLIDE,
+  tidyLyrics,
+  type Song,
+  type Songbook,
+  type SongbookInput,
+  type SongInput,
+  type SongProposal,
+  type SongSummary,
+  type ThemeConfig,
+} from '@verse-cast/shared'
 import { detectEasyWorship } from '../../lib/api'
 import { formatRelativeTime } from '../../lib/companion-verse-utils'
+import { Combobox } from '../Combobox'
 import { useDialogs } from '../dialogs/DialogsProvider'
+import { AddSongsToSongbookDialog } from './AddSongsToSongbookDialog'
+import { SongbooksDialog } from './SongbooksDialog'
 import { SongEditor } from './SongEditor'
 import { SongUsageDialog } from './SongUsageDialog'
 
 /** L'import EasyWorship n'est proposé qu'une fois. */
 const EASYWORSHIP_KEY = 'verse-cast:easyworship-vu'
+
+export interface SongbookActions {
+  items: Songbook[]
+  activeId: string | null
+  setActive: (id: string | null) => void
+  create: (input: SongbookInput) => Promise<Songbook>
+  update: (id: string, input: SongbookInput) => Promise<Songbook>
+  remove: (id: string) => Promise<void>
+  addSongs: (id: string, songIds: string[]) => Promise<void>
+  removeSong: (id: string, songId: string) => Promise<void>
+}
 
 interface SongsPanelProps {
   songs: SongSummary[] | null
@@ -17,15 +41,16 @@ interface SongsPanelProps {
   openSongId: string | null
   busy: boolean
   theme: ThemeConfig
+  recueils: SongbookActions
   onQueryChange: (query: string) => void
   onOpen: (id: string) => void
   onQueue: (id: string) => void
   /** Le bouton d'ajout et le glisser visent le service en préparation. */
   toService: boolean
   onLoadSong: (id: string) => Promise<Song | null>
-  onSave: (id: string | null, input: SongInput) => Promise<void>
+  onSave: (id: string | null, input: SongInput, songbookIds?: string[]) => Promise<void>
   onDelete: (id: string) => Promise<void>
-  onImport: (files: File[]) => void
+  onOpenImport: () => void
   onImportEasyWorship: () => Promise<boolean>
   proposals: SongProposal[]
   onRefuseProposal: (id: string) => Promise<void>
@@ -37,6 +62,7 @@ export function SongsPanel({
   openSongId,
   busy,
   theme,
+  recueils,
   onQueryChange,
   onOpen,
   onQueue,
@@ -44,17 +70,21 @@ export function SongsPanel({
   onLoadSong,
   onSave,
   onDelete,
-  onImport,
+  onOpenImport,
   onImportEasyWorship,
   proposals,
   onRefuseProposal,
 }: SongsPanelProps) {
-  const fileRef = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState<Song | 'new' | null>(null)
+  const [membership, setMembership] = useState<string[]>([])
   const [reporting, setReporting] = useState(false)
   const [reviewing, setReviewing] = useState<SongProposal | null>(null)
+  const [managing, setManaging] = useState(false)
+  const [addingBook, setAddingBook] = useState<Songbook | null>(null)
   const [easyWorship, setEasyWorship] = useState(false)
   const { confirm } = useDialogs()
+
+  const activeBook = recueils.items.find((book) => book.id === recueils.activeId) ?? null
 
   useEffect(() => {
     if (localStorage.getItem(EASYWORSHIP_KEY)) return
@@ -68,10 +98,22 @@ export function SongsPanel({
     setEasyWorship(false)
   }
 
+  const openEditor = (song: Song | null) => {
+    setMembership(song?.songbookIds ?? (recueils.activeId ? [recueils.activeId] : []))
+    setEditing(song ?? 'new')
+  }
+
+  const openLoadedSong = (id: string) => {
+    void onLoadSong(id).then((loaded) => loaded && openEditor(loaded))
+  }
+
   const refuse = async (proposal: SongProposal) => {
     const accepted = await confirm({ title: `Refuser « ${proposal.title} » ?`, message: 'La proposition sera effacée.', confirmLabel: 'Refuser', danger: true })
     if (accepted) await onRefuseProposal(proposal.id)
   }
+
+  const toggleRecueil = (id: string) =>
+    setMembership((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
 
   return (
     <>
@@ -86,8 +128,43 @@ export function SongsPanel({
             onChange={(event) => onQueryChange(event.target.value)}
           />
         </div>
+        <div className="rg-songbook-bar">
+          <Combobox
+            value={recueils.activeId ?? ''}
+            options={[
+              { value: '', label: 'Tous les chants' },
+              ...recueils.items.map((book) => ({ value: book.id, label: `${book.name} (${book.songCount})` })),
+            ]}
+            onChange={(value) => recueils.setActive(value || null)}
+            ariaLabel="Recueil"
+            searchable
+            searchPlaceholder="Rechercher un recueil"
+            fullWidth
+            disabled={busy}
+          />
+          <button
+            type="button"
+            className="rg-btn rg-btn-icon"
+            title="Gérer les recueils"
+            aria-label="Gérer les recueils"
+            disabled={busy}
+            onClick={() => setManaging(true)}
+          >
+            <LibraryBig className="rg-icon-sm" />
+          </button>
+          <button
+            type="button"
+            className="rg-btn rg-btn-icon"
+            title="Ajouter des chants au recueil"
+            aria-label="Ajouter des chants au recueil"
+            disabled={busy || !activeBook}
+            onClick={() => activeBook && setAddingBook(activeBook)}
+          >
+            <ListPlus className="rg-icon-sm" />
+          </button>
+        </div>
         <div className="rg-song-tools">
-          <button type="button" className="rg-btn" onClick={() => setEditing('new')}>
+          <button type="button" className="rg-btn" onClick={() => openEditor(null)}>
             <Plus className="rg-icon-sm" aria-hidden="true" />
             Nouveau
           </button>
@@ -95,8 +172,8 @@ export function SongsPanel({
             type="button"
             className="rg-btn"
             disabled={busy}
-            title="Importer des fichiers Word, PowerPoint, RTF, texte, LRC ou .ldsong, ou Songs.db et SongWords.db d’EasyWorship"
-            onClick={() => fileRef.current?.click()}
+            title="Importer des recueils depuis le catalogue, ou des fichiers Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc ou bases EasyWorship"
+            onClick={onOpenImport}
           >
             <Upload className="rg-icon-sm" aria-hidden="true" />
             Importer
@@ -110,18 +187,6 @@ export function SongsPanel({
           >
             <ChartColumn className="rg-icon-sm" />
           </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".docx,.pptx,.rtf,.txt,.lrc,.ldsong,.db"
-            multiple
-            hidden
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])]
-              event.target.value = ''
-              if (files.length > 0) onImport(files)
-            }}
-          />
         </div>
       </div>
 
@@ -143,7 +208,14 @@ export function SongsPanel({
               <p>
                 <strong>{proposal.title}</strong> proposé{proposal.from ? ` par ${proposal.from}` : ' depuis un téléphone'}
               </p>
-              <button type="button" className="rg-btn" onClick={() => setReviewing(proposal)}>
+              <button
+                type="button"
+                className="rg-btn"
+                onClick={() => {
+                  setMembership(recueils.activeId ? [recueils.activeId] : [])
+                  setReviewing(proposal)
+                }}
+              >
                 Relire
               </button>
               <button type="button" className="rg-btn rg-btn-quiet" onClick={() => void refuse(proposal)}>
@@ -156,8 +228,10 @@ export function SongsPanel({
       {songs === null ? null : songs.length === 0 ? (
         <p className="rg-empty">
           {query.trim()
-            ? `Aucun chant ne contient « ${query.trim()} ».`
-            : 'La bibliothèque est vide. Créez un chant ou importez vos fichiers Word ou texte.'}
+            ? `Aucun chant ne contient « ${query.trim()} »${activeBook ? ` dans « ${activeBook.name} »` : ''}.`
+            : activeBook
+              ? `Le recueil « ${activeBook.name} » est vide. Ajoutez des chants ou créez-en un.`
+              : 'La bibliothèque est vide. Créez un chant ou importez vos fichiers Word ou texte.'}
         </p>
       ) : (
         <ul className="rg-books vc-scroll">
@@ -178,7 +252,10 @@ export function SongsPanel({
                 title={song.excerpt}
                 onClick={() => onOpen(song.id)}
               >
-                <span className="rg-row-title">{song.title}</span>
+                <span className="rg-row-title">
+                  {song.number !== undefined ? <span className="rg-song-number">{song.number}</span> : null}
+                  {song.title}
+                </span>
                 <span className="rg-row-sub">
                   {[song.author ?? song.excerpt, song.lastUsedAt ? `chanté ${formatRelativeTime(song.lastUsedAt).toLowerCase()}` : ''].filter(Boolean).join(' · ')}
                 </span>
@@ -199,23 +276,72 @@ export function SongsPanel({
                 title="Modifier"
                 aria-label={`Modifier ${song.title}`}
                 disabled={busy}
-                onClick={() => void onLoadSong(song.id).then((loaded) => loaded && setEditing(loaded))}
+                onClick={() => openLoadedSong(song.id)}
               >
                 <Pencil className="rg-icon-sm" />
               </button>
+              {activeBook ? (
+                <button
+                  type="button"
+                  className="rg-btn rg-btn-icon rg-btn-quiet"
+                  title={`Retirer de « ${activeBook.name} »`}
+                  aria-label={`Retirer ${song.title} de ${activeBook.name}`}
+                  disabled={busy}
+                  onClick={() => void recueils.removeSong(activeBook.id, song.id)}
+                >
+                  <FolderMinus className="rg-icon-sm" />
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
 
       {reporting ? <SongUsageDialog onClose={() => setReporting(false)} /> : null}
+      {managing ? (
+        <SongbooksDialog
+          songbooks={recueils.items}
+          activeId={recueils.activeId}
+          busy={busy}
+          onSelect={recueils.setActive}
+          onCreate={recueils.create}
+          onUpdate={recueils.update}
+          onDelete={recueils.remove}
+          onAddSongs={(id) => {
+            const book = recueils.items.find((item) => item.id === id)
+            if (book) {
+              setManaging(false)
+              setAddingBook(book)
+            }
+          }}
+          onImport={() => {
+            setManaging(false)
+            onOpenImport()
+          }}
+          onClose={() => setManaging(false)}
+        />
+      ) : null}
+      {addingBook ? (
+        <AddSongsToSongbookDialog
+          songbook={addingBook}
+          busy={busy}
+          onAdd={(songIds) => recueils.addSongs(addingBook.id, songIds)}
+          onCreateNew={() => {
+            setAddingBook(null)
+            setMembership([addingBook.id])
+            setEditing('new')
+          }}
+          onClose={() => setAddingBook(null)}
+        />
+      ) : null}
       {reviewing ? (
         <SongEditor
           song={null}
           initial={{ title: reviewing.title, ...tidyLyrics(reviewing.lyrics).details, lyrics: tidyLyrics(reviewing.lyrics).lyrics, arrangement: [], linesPerSlide: DEFAULT_LINES_PER_SLIDE }}
           theme={theme}
+          recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
           onSave={async (id, input) => {
-            await onSave(id, input)
+            await onSave(id, input, membership)
             await onRefuseProposal(reviewing.id)
           }}
           onDelete={onDelete}
@@ -226,7 +352,8 @@ export function SongsPanel({
         <SongEditor
           song={editing === 'new' ? null : editing}
           theme={theme}
-          onSave={onSave}
+          recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
+          onSave={(id, input) => onSave(id, input, membership)}
           onDelete={onDelete}
           onClose={() => setEditing(null)}
         />

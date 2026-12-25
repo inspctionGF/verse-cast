@@ -19,7 +19,7 @@ import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
 import { SegmentField } from '../design/fields'
 import { InlineText } from './InlineText'
-import { HIDDEN_VERSES, SONG_OPTIONS, versesPatch, versesValue } from './output-content'
+import { HIDDEN_VERSES, SONG_LINES_OPTIONS, SONG_OPTIONS, songLinesPatch, songLinesValue, versesPatch, versesValue } from './output-content'
 import { OutputPanel } from './OutputPanel'
 import { Switch } from './Switch'
 import { useDialogs } from '../dialogs/DialogsProvider'
@@ -231,6 +231,7 @@ export function OutputsMatrix({
                 <th scope="col">Type</th>
                 <th scope="col">Versets</th>
                 <th scope="col">Chants</th>
+                <th scope="col">Lignes</th>
                 <th scope="col">Thème</th>
                 <th scope="col">Transparent</th>
                 <th scope="col">NDI</th>
@@ -301,6 +302,16 @@ export function OutputsMatrix({
                             contentOverride: { ...stage.contentOverride, songs: value as StageContentOverride['songs'] },
                           })
                         }
+                      />
+                    </td>
+                    <td>
+                      <Combobox
+                        fullWidth
+                        disabled={role.id === 'horloge' || stage.contentOverride?.songs === 'hide'}
+                        value={songLinesValue(stage)}
+                        options={SONG_LINES_OPTIONS}
+                        ariaLabel={`Lignes de chant par écran sur ${stage.name}`}
+                        onChange={(value) => onUpdateStage(stage.id, songLinesPatch(stage, value))}
                       />
                     </td>
                     <td>

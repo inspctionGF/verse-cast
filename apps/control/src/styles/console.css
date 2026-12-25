@@ -4772,3 +4772,377 @@ input.rg-agenda-note {
 .rg-service-new button:hover {
   background: var(--rg-hover);
 }
+
+/* Recueils de chants */
+.rg-songbook-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.rg-songbook-bar > .vc-combobox {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.rg-song-number {
+  display: inline-block;
+  min-width: 1.5rem;
+  margin-right: 0.375rem;
+  color: var(--rg-ink-3);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-songbook-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+}
+
+.rg-pick-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
+.rg-bible-dialog {
+  width: min(48rem, calc(100vw - 2rem));
+}
+
+:is(.rg-songbook-dialog, .rg-pick-dialog, .rg-bible-dialog) .rg-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+:is(.rg-songbook-dialog, .rg-pick-dialog, .rg-bible-dialog) input:not([type='checkbox']) {
+  min-height: 1.75rem;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-field);
+  padding: 0 0.5rem;
+  color: var(--rg-ink);
+  font-size: var(--rg-text-sm);
+}
+
+:is(.rg-songbook-dialog, .rg-pick-dialog, .rg-bible-dialog) input:not([type='checkbox']):focus {
+  border-color: var(--rg-focus);
+  box-shadow: 0 0 0 1px var(--rg-focus);
+  outline: none;
+}
+
+:is(.rg-songbook-dialog, .rg-pick-dialog, .rg-bible-dialog) input[type='checkbox'] {
+  accent-color: var(--rg-select);
+}
+
+.rg-songbook-form {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.rg-songbook-form-row {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.rg-songbook-form-row > input:first-child {
+  min-width: 0;
+  flex: 1.6 1 0;
+}
+
+.rg-songbook-form-row > input:nth-child(2) {
+  min-width: 0;
+  flex: 0 1 8rem;
+}
+
+.rg-songbook-form > input {
+  width: 100%;
+}
+
+.rg-songbook-list {
+  display: grid;
+  max-height: min(22rem, 45dvh);
+  gap: 0.25rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rg-songbook-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--rg-line);
+  border-radius: var(--rg-radius-control);
+  padding: 0.5rem 0.625rem;
+}
+
+.rg-songbook-row[data-active] {
+  border-color: var(--rg-select);
+}
+
+.rg-songbook-info {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 0;
+  gap: 0.125rem;
+}
+
+.rg-songbook-info strong {
+  font-weight: 600;
+}
+
+.rg-songbook-info small {
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.rg-songbook-meta {
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+}
+
+.rg-songbook-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.rg-songbook-edit {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.rg-songbook-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--rg-line);
+  padding-top: 0.625rem;
+}
+
+.rg-songbook-foot .rg-hint,
+.rg-pick-foot .rg-hint,
+.rg-bible-toolbar .rg-hint {
+  white-space: normal;
+}
+
+.rg-pick-list {
+  display: grid;
+  max-height: min(24rem, 48dvh);
+  gap: 0.125rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--rg-line);
+  border-radius: var(--rg-radius-control);
+}
+
+.rg-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--rg-radius-control);
+  padding: 0.375rem 0.5rem;
+  cursor: pointer;
+}
+
+.rg-pick-row:hover {
+  background: var(--rg-hover);
+}
+
+.rg-pick-row[data-disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.rg-pick-info {
+  display: grid;
+  min-width: 0;
+  gap: 0.0625rem;
+}
+
+.rg-pick-info strong {
+  font-weight: 500;
+}
+
+.rg-pick-info small {
+  overflow: hidden;
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rg-pick-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rg-pick-foot .rg-hint {
+  flex: 1 1 0;
+}
+
+.rg-bible-folder {
+  overflow-wrap: anywhere;
+}
+
+.rg-bible-folder code {
+  color: var(--rg-ink-2);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-xs);
+}
+
+.rg-bible-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rg-bible-toolbar .rg-btn {
+  margin-left: auto;
+}
+
+.rg-bible-check {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.rg-bible-files {
+  display: grid;
+  max-height: min(16rem, 35dvh);
+  gap: 0.125rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--rg-line);
+  border-radius: var(--rg-radius-control);
+}
+
+.rg-bible-files li {
+  min-width: 0;
+}
+
+.rg-bible-files .rg-bible-check {
+  border-radius: var(--rg-radius-control);
+  padding: 0.25rem 0.375rem;
+}
+
+.rg-bible-files .rg-bible-check:hover {
+  background: var(--rg-hover);
+}
+
+.rg-bible-file-name {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  font-size: var(--rg-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rg-bible-file-meta {
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+  white-space: nowrap;
+}
+
+.rg-bible-upload {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rg-bible-results,
+.rg-bible-imported {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.rg-bible-results ul,
+.rg-bible-imported ul {
+  display: grid;
+  max-height: min(14rem, 30dvh);
+  gap: 0.125rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rg-bible-results li,
+.rg-bible-imported li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--rg-line);
+  padding: 0.375rem 0.25rem;
+}
+
+.rg-bible-results li > svg {
+  flex-shrink: 0;
+}
+
+.rg-bible-results li[data-status='error'] > svg {
+  color: var(--rg-danger);
+}
+
+.rg-bible-results li[data-status='exists'] > svg {
+  color: var(--rg-ink-3);
+}
+
+.rg-bible-results li[data-status='imported'] > svg,
+.rg-bible-results li[data-status='updated'] > svg {
+  color: var(--rg-select-ink);
+}
+
+.rg-bible-result-info {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 0;
+  gap: 0.0625rem;
+}
+
+.rg-bible-result-info strong {
+  font-weight: 500;
+}
+
+.rg-bible-result-info small {
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.rg-pick-tools {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.rg-pick-tools .rg-field {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.rg-bible-dialog .rg-segment {
+  display: flex;
+  align-self: flex-start;
+}
+
+.rg-import-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rg-import-offline .rg-error-text {
+  flex: 1 1 0;
+}

@@ -1,13 +1,36 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Song, SongInput, SongSummary } from '@verse-cast/shared'
-import { createSong, deleteSong, fetchSongs, importEasyWorship, importSongFiles, updateSong, type SongImportResult } from '../lib/api'
+import type {
+  Song,
+  Songbook,
+  SongbookImportResult,
+  SongbookInput,
+  SongInput,
+  SongSummary,
+} from '@verse-cast/shared'
+import {
+  addSongsToSongbook,
+  createSong,
+  createSongbook,
+  deleteSong,
+  deleteSongbook,
+  fetchSongs,
+  fetchSongbooks,
+  importEasyWorship,
+  importSongFiles,
+  importSongbookFile,
+  removeSongFromSongbook,
+  setSongSongbooks,
+  updateSong,
+  updateSongbook,
+  type SongImportResult,
+} from '../lib/api'
 import { readSongFile } from '../lib/read-text-file'
 
 interface UseSongsOptions {
   /** Exécute une action serveur, verrouille l'interface et affiche l'erreur éventuelle. */
   run: (action: () => Promise<void>) => Promise<void>
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void
-  /** Change quand la liste est à relire : reconnexion, chant projeté. */
+  /** Change quand la liste doit être relue : reconnexion, chant projeté. */
   version: string
 }
 
@@ -25,12 +48,14 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
   const [query, setQuery] = useState('')
   const [songs, setSongs] = useState<SongSummary[] | null>(null)
   const [revision, setRevision] = useState(0)
+  const [songbooks, setSongbooks] = useState<Songbook[]>([])
+  const [activeSongbookId, setActiveSongbookId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(
       () => {
-        fetchSongs(query.trim())
+        fetchSongs(query.trim(), activeSongbookId)
           .then((data) => {
             if (!cancelled) setSongs(data.songs)
           })
@@ -42,28 +67,48 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [query, revision, version])
+  }, [query, revision, version, activeSongbookId])
+
+  const reloadSongbooks = useCallback(() => {
+    fetchSongbooks()
+      .then(({ songbooks: list }) => {
+        setSongbooks(list)
+        setActiveSongbookId((current) => (current && !list.some((book) => book.id === current) ? null : current))
+      })
+      .catch(console.error)
+  }, [])
+
+  useEffect(() => {
+    reloadSongbooks()
+  }, [version, reloadSongbooks])
 
   const reload = useCallback(() => setRevision((value) => value + 1), [])
+  const refresh = useCallback(() => {
+    reload()
+    reloadSongbooks()
+  }, [reload, reloadSongbooks])
 
   /** Renvoie le chant enregistré ; une erreur est laissée au formulaire. */
   const save = useCallback(
-    async (id: string | null, input: SongInput): Promise<Song> => {
+    async (id: string | null, input: SongInput, songbookIds?: string[]): Promise<Song> => {
       const { song } = id ? await updateSong(id, input) : await createSong(input)
+      if (songbookIds !== undefined) await setSongSongbooks(song.id, songbookIds)
       reload()
+      reloadSongbooks()
       notify(`Chant « ${song.title} » enregistré.`, 'success')
-      return song
+      return songbookIds !== undefined ? { ...song, songbookIds } : song
     },
-    [reload, notify],
+    [reload, reloadSongbooks, notify],
   )
 
   const remove = useCallback(
     async (id: string) => {
       await deleteSong(id)
       reload()
+      reloadSongbooks()
       notify('Chant supprimé.', 'success')
     },
-    [reload, notify],
+    [reload, reloadSongbooks, notify],
   )
 
   const announce = useCallback(
@@ -86,15 +131,59 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
     [reload, notify],
   )
 
+  const announceSongbooks = useCallback(
+    (results: SongbookImportResult[]) => {
+      const done = results.filter((item) => !item.error)
+      const failed = results.filter((item) => item.error)
+      const imported = done.reduce((sum, item) => sum + item.imported, 0)
+      const linked = done.reduce((sum, item) => sum + item.linked, 0)
+      const already = done.reduce((sum, item) => sum + item.alreadyPresent, 0)
+      const parts = [
+        done.length > 0 ? `${plural(done.length, 'recueil')} repris` : '',
+        imported > 0 ? `${plural(imported, 'chant')} ajouté${imported > 1 ? 's' : ''}` : '',
+        linked > 0 ? `${linked} rattaché${linked > 1 ? 's' : ''}` : '',
+        already > 0 ? `${already} déjà présent${already > 1 ? 's' : ''}` : '',
+        failed.length > 0
+          ? `${plural(failed.length, 'fichier')} refusé(s) : ${failed[0]!.filename} (${failed[0]!.error})`
+          : '',
+      ].filter(Boolean)
+      notify(parts.join(' · '), failed.length > 0 ? 'error' : 'success')
+    },
+    [notify],
+  )
+
   const importFiles = useCallback(
     (files: File[]) =>
       run(async () => {
         const reports: SongImportResult[] = []
-        const databases = files.filter((file) => /\.db$/i.test(file.name))
+        const songbookResults: SongbookImportResult[] = []
+        const vpcFiles = files.filter((file) => /\.vpc$/i.test(file.name))
+        for (const file of vpcFiles) {
+          try {
+            const response = await importSongbookFile(file)
+            songbookResults.push(...response.results)
+          } catch (error) {
+            songbookResults.push({
+              filename: file.name,
+              imported: 0,
+              linked: 0,
+              alreadyPresent: 0,
+              error: error instanceof Error ? error.message : 'Fichier illisible.',
+            })
+          }
+        }
+        if (songbookResults.length > 0) {
+          announceSongbooks(songbookResults)
+          const firstBook = songbookResults.find((item) => item.songbookId && !item.error)?.songbookId
+          reloadSongbooks()
+          if (!activeSongbookId && firstBook) setActiveSongbookId(firstBook)
+        }
+
+        const databases = files.filter((file) => !vpcFiles.includes(file) && /\.db$/i.test(file.name))
         if (databases.length > 0) reports.push(await importEasyWorship(pickEasyWorship(databases)))
         const texts: Array<{ filename: string; content: string }> = []
         const errors: SongImportResult['errors'] = []
-        for (const file of files.filter((item) => !databases.includes(item))) {
+        for (const file of files.filter((item) => !databases.includes(item) && !vpcFiles.includes(item))) {
           try {
             texts.push({ filename: file.name, content: await readSongFile(file) })
           } catch (error) {
@@ -102,9 +191,10 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
           }
         }
         if (texts.length > 0) reports.push(await importSongFiles(texts))
-        announce([...reports, { imported: [], duplicates: [], errors }])
+        if (reports.length > 0 || errors.length > 0) announce([...reports, { imported: [], duplicates: [], errors }])
+        reload()
       }),
-    [run, announce],
+    [run, announce, announceSongbooks, reload, reloadSongbooks, activeSongbookId],
   )
 
   /** `false` : rien n'a pu être lu, la proposition reste affichée. */
@@ -116,5 +206,78 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
     })
     return done
   }, [run, announce])
-  return { query, setQuery, songs, save, remove, importFiles, importInstalledEasyWorship }
+
+  const createBook = useCallback(
+    async (input: SongbookInput) => {
+      const { songbook } = await createSongbook(input)
+      reloadSongbooks()
+      notify(`Recueil « ${songbook.name} » créé.`, 'success')
+      return songbook
+    },
+    [reloadSongbooks, notify],
+  )
+
+  const updateBook = useCallback(
+    async (id: string, input: SongbookInput) => {
+      const { songbook } = await updateSongbook(id, input)
+      reloadSongbooks()
+      notify(`Recueil « ${songbook.name} » enregistré.`, 'success')
+      return songbook
+    },
+    [reloadSongbooks, notify],
+  )
+
+  const removeBook = useCallback(
+    async (id: string) => {
+      await deleteSongbook(id)
+      if (activeSongbookId === id) setActiveSongbookId(null)
+      reloadSongbooks()
+      notify('Recueil supprimé. Les chants restent dans la bibliothèque.', 'success')
+    },
+    [activeSongbookId, reloadSongbooks, notify],
+  )
+
+  const addSongs = useCallback(
+    async (songbookId: string, songIds: string[]) => {
+      const { added, already } = await addSongsToSongbook(songbookId, songIds)
+      reloadSongbooks()
+      reload()
+      notify(
+        added > 0
+          ? `${plural(added, 'chant')} ajouté${added > 1 ? 's' : ''} au recueil${already > 0 ? ` · ${already} déjà présent(s)` : ''}`
+          : 'Ces chants sont déjà dans le recueil.',
+        added > 0 ? 'success' : 'info',
+      )
+    },
+    [reloadSongbooks, reload, notify],
+  )
+
+  const removeSong = useCallback(
+    async (songbookId: string, songId: string) => {
+      await removeSongFromSongbook(songbookId, songId)
+      reloadSongbooks()
+      reload()
+      notify('Chant retiré du recueil.', 'success')
+    },
+    [reloadSongbooks, reload, notify],
+  )
+
+  return {
+    query,
+    setQuery,
+    songs,
+    save,
+    remove,
+    importFiles,
+    importInstalledEasyWorship,
+    songbooks,
+    activeSongbookId,
+    setActiveSongbookId,
+    refresh,
+    createSongbook: createBook,
+    updateSongbook: updateBook,
+    deleteSongbook: removeBook,
+    addSongsToSongbook: addSongs,
+    removeSongFromSongbook: removeSong,
+  }
 }

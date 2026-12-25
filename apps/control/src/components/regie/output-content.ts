@@ -1,4 +1,4 @@
-import type { StageConfig, StageContentOverride } from '@verse-cast/shared'
+import { MAX_LINES_PER_SLIDE, type StageConfig, type StageContentOverride } from '@verse-cast/shared'
 
 /** Valeur du menu, jamais un code de traduction. */
 export const HIDDEN_VERSES = '__masque'
@@ -10,6 +10,18 @@ export const SONG_OPTIONS: Array<{ value: NonNullable<StageContentOverride['song
   { value: 'translation', label: 'Traduction seule' },
   { value: 'hide', label: 'Ne pas afficher' },
 ]
+
+export const SONG_LINES_OPTIONS = [
+  { value: '', label: 'Comme le chant' },
+  ...Array.from({ length: MAX_LINES_PER_SLIDE }, (_, index) => ({ value: String(index + 1), label: index === 0 ? '1 ligne' : `${index + 1} lignes` })),
+  { value: '0', label: 'Bloc entier' },
+]
+
+export const songLinesValue = ({ contentOverride }: StageConfig) => String(contentOverride?.songLines ?? '')
+
+export const songLinesPatch = ({ contentOverride }: StageConfig, value: string): Partial<StageConfig> => ({
+  contentOverride: { ...contentOverride, songLines: value === '' ? null : Number(value) },
+})
 
 export const versesValue = ({ contentOverride }: StageConfig) =>
   contentOverride?.verses === 'hide' ? HIDDEN_VERSES : (contentOverride?.translation ?? '')

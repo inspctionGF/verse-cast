@@ -1,6 +1,7 @@
 import { buildSongSlides, slideStarts, type AutoplayState, type ProgramState } from '@verse-cast/shared'
 import { pushDisplay, type DisplayContext } from '../display/push.js'
 import { getSong } from '../songs/store.js'
+import { getSongLimits } from '../settings/stages.js'
 
 export interface AutoplayOptions {
   songId: string
@@ -65,7 +66,7 @@ export class Autoplay {
 
   private readSong() {
     const song = this.options && getSong(this.options.songId)
-    return { slides: song ? buildSongSlides(song) : [], timings: song?.timings ?? [] }
+    return { slides: song ? buildSongSlides(song, getSongLimits()) : [], timings: song?.timings ?? [] }
   }
 
   private duration(slide: number): number {

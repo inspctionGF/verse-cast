@@ -1,5 +1,6 @@
 import {
   buildSongSlides,
+  type SongLimits,
   parseReference,
   songCueReference,
   songCuesMatch,
@@ -109,8 +110,8 @@ export interface SongSlideResult extends VerseResult {
 }
 
 /** Diapositives d'un chant au format des versets, pour la grille et l'aperçu. */
-export function songToSlides(song: Song): SongSlideResult[] {
-  return buildSongSlides(song).map((slide, index) => ({
+export function songToSlides(song: Song, limits: SongLimits): SongSlideResult[] {
+  return buildSongSlides(song, limits).map((slide, index) => ({
     id: index + 1,
     bookId: 0,
     chapter: 0,

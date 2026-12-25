@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { isVerseInQueue, MAX_ITEM_MINUTES, MAX_QUEUE_ITEMS, mergeLiveOrder, normalizeThemeConfig } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import { broadcastSession, pushDisplay, releaseTimer, playNextInQueue } from '../display/push.js'
-import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
+import { missingTargetMessage, resolveSongVerses, resolveTarget, songForStage } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
@@ -27,7 +27,7 @@ import {
   setActiveThemeId,
   updateCustomTheme,
 } from '../settings/themes.js'
-import { getPreviewStageId, saveStageThemeDraft, setStageThemeId } from '../settings/stages.js'
+import { getPreviewStageId, getStageById, saveStageThemeDraft, setStageThemeId } from '../settings/stages.js'
 import { deleteMedia, listMedia, saveAsset } from '../assets.js'
 import { listGoogleFontFamilies } from '../fonts/google-fonts.js'
 import {
@@ -54,6 +54,9 @@ import { registerCompanionRoutes } from './companion.js'
 import { findServiceProblems } from '../services/service-check.js'
 import { bundleAgenda, importAgendaBundle } from '../songs/agenda-bundle.js'
 import { registerSongRoutes } from './songs.js'
+import { registerSongbookRoutes } from './songbooks.js'
+import { registerBibleRoutes } from './bibles.js'
+import { registerCatalogRoutes } from './catalog.js'
 import { songCueSchema, stageIdsBody, themeConfigSchema, transitionSchema, slideCardSchema } from './schemas.js'
 
 const translationQuery = z.object({
@@ -86,6 +89,8 @@ const versePreviewQuery = z.object({
     .optional()
     .transform((value) => value === true || value === 'true'),
   secondaryTranslation: z.string().optional(),
+  /** Sortie suivie : son nombre de lignes s'applique au chant. */
+  stage: z.string().optional(),
   /** Annonce ou média, en JSON. */
   card: z.string().max(5000).optional(),
 })
@@ -235,6 +240,9 @@ export async function registerApiRoutes(
   registerStageRoutes(app, programManager, stageManager, wsHub)
   await registerCompanionRoutes(app, programManager, stageManager, sessionManager, wsHub)
   registerSongRoutes(app)
+  registerSongbookRoutes(app)
+  registerBibleRoutes(app)
+  registerCatalogRoutes(app)
   initNdiFromPreferences()
   const context = { programManager, stageManager, sessionManager, wsHub }
 
@@ -294,11 +302,14 @@ export async function registerApiRoutes(
   })
 
   app.get('/api/verse/preview', async (request, reply) => {
-    const { ref, song, slide, card, ...options } = versePreviewQuery.parse(request.query)
+    const { ref, song, slide, card, stage, ...options } = versePreviewQuery.parse(request.query)
     const target = { ...options, reference: ref, song: song ? { id: song, slide } : undefined, card: card ? slideCardSchema.parse(JSON.parse(card)) : undefined }
     const resolved = resolveTarget(target)
     if (!resolved) {
       return reply.status(404).send({ error: missingTargetMessage(target) })
+    }
+    if (resolved.song && stage) {
+      return resolveSongVerses(songForStage(resolved.song, getStageById(stage)?.contentOverride?.songLines), resolved.reference, options.dual)
     }
     return { verses: resolved.verses, layout: resolved.layout }
   })

@@ -20,6 +20,7 @@ data/cache/
 data/settings.json
 data/agendas/
 data/songs.sqlite*
+data/bibles-imported.sqlite*
 data/timer.json*
 data/session.json*
 data/assets/
@@ -36,3 +37,7 @@ apps/desktop/release/
 *.njsproj
 *.sln
 *.sw?
+
+# Catalogue téléversé sur le site (généré par scripts/build-catalog.mjs)
+catalogue/
+catalogue.zip

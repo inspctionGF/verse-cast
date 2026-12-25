@@ -11,6 +11,8 @@ const SEARCH_DELAY_MS = 220
 export interface SongActions {
   token: string
   disabled: boolean
+  /** Change avec le nombre de lignes des sorties : les diapositives sont relues. */
+  cut: string
   previewSong?: SongCue
   liveSong?: SongCue
   /** Paroles et traduction ensemble. */
@@ -26,7 +28,7 @@ interface CompanionSongSlidesProps extends SongActions {
 }
 
 /** Toutes les diapositives du chant : on saute au refrain d'un seul geste. */
-export function CompanionSongSlides({ token, songId, disabled, previewSong, liveSong, dual, onDualChange, onPick, onBack, onQueue }: CompanionSongSlidesProps) {
+export function CompanionSongSlides({ token, songId, cut, disabled, previewSong, liveSong, dual, onDualChange, onPick, onBack, onQueue }: CompanionSongSlidesProps) {
   const [song, setSong] = useState<{ id: string; title: string; slides: SongSlide[] } | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -43,7 +45,7 @@ export function CompanionSongSlides({ token, songId, disabled, previewSong, live
     return () => {
       cancelled = true
     }
-  }, [token, songId])
+  }, [token, songId, cut])
 
   const loaded = song?.id === songId ? song : null
   const bilingual = loaded?.slides.some((slide) => slide.translation)

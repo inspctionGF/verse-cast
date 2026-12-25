@@ -52,7 +52,7 @@ export function useVerseCrossfade(
   const hidden =
     state.mode === 'black' || state.mode === 'empty' || state.verses.length === 0
   const verseKey = state.verses
-    .map((verse) => `${verse.translationCode}-${verse.reference}${verse.song ? `-${verse.song.slide}-${verse.text}` : verse.card ? `-${verse.text}` : ''}`)
+    .map((verse) => `${verse.translationCode}-${verse.reference}${verse.song ? `-${verse.song.screen ?? verse.song.slide}-${verse.text}` : verse.card ? `-${verse.text}` : ''}`)
     .join('|')
   const stateRef = useRef(state)
   stateRef.current = state

@@ -3,6 +3,7 @@ import { getVersesByReference } from '../db.js'
 import { playNextInQueue, pushDisplay, releaseTimer, type DisplayContext } from '../display/push.js'
 import { publishTimer } from '../routes/timer.js'
 import { getSong } from '../songs/store.js'
+import { getSongLimits } from '../settings/stages.js'
 import { broadcastLiveStages } from '../stage/broadcast.js'
 import type { TimerManager } from '../timer/manager.js'
 import { Autoplay } from './autoplay.js'
@@ -82,7 +83,7 @@ export class Controller {
     const { song, dual } = this.context.programManager.getProgram()
     const stored = song && getSong(song.cue.id)
     if (!song || !stored) return 'Aucun chant à l’antenne.'
-    const labels = buildSongSlides(stored).map((slide) => slide.label)
+    const labels = buildSongSlides(stored, getSongLimits()).map((slide) => slide.label)
     const slide = choose(labels, song.cue.slide)
     if (labels[slide] === undefined) return 'Cette partie n’existe pas dans le chant.'
     pushDisplay(this.context, { reference: '', translation: '', dual, song: { id: stored.id, slide } }, { stageIds: this.context.stageManager.activeTargets() })

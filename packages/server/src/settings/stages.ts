@@ -1,3 +1,4 @@
+import { songLimitsOf, type SongLimits } from '@verse-cast/shared'
 import type { ProgramState, StageConfig, StageRegistry, StageRole, StageThemeDraft, ThemeConfig } from '@verse-cast/shared'
 import {
   DEFAULT_STAGE_ID,
@@ -55,7 +56,21 @@ export function saveStageRegistry(registry: StageRegistry): StageRegistry {
     previewStageId: registry.previewStageId,
     liveStageIds: registry.liveStageIds,
   })
+  const [before, after] = [knownLimits, getSongLimits()]
+  knownLimits = after
+  if (JSON.stringify(before) !== JSON.stringify(after)) limitsListener?.(before, after)
   return registry
+}
+
+let limitsListener: ((before: SongLimits, after: SongLimits) => void) | null = null
+let knownLimits: SongLimits = []
+
+export const getSongLimits = (): SongLimits => songLimitsOf(getStageRegistry())
+
+/** Prévenu quand le découpage des chants change : les diapositives déjà désignées sont à retrouver. */
+export function onSongLimitsChange(listener: NonNullable<typeof limitsListener>): void {
+  limitsListener = listener
+  knownLimits = getSongLimits()
 }
 
 function validateStageRegistry(registry: StageRegistry): void {

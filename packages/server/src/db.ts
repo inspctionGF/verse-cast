@@ -12,8 +12,16 @@ import {
   type VerseResult,
 } from '@verse-cast/shared'
 import { getDatabasePath } from './paths.js'
+import { getExtraBibleDb } from './bibles/extra.js'
 
 const DB_PATH = getDatabasePath()
+/** Les identifiants de la base complémentaire ne doivent pas entrer en collision avec ceux de la base livrée. */
+const EXTRA_ID_OFFSET = 10_000_000
+
+interface BibleDb {
+  db: Database.Database
+  extra: boolean
+}
 
 let dbInstance: Database.Database | null = null
 
@@ -43,14 +51,29 @@ export function getDb(): Database.Database {
 
 export function listTranslations(): Translation[] {
   const db = getDb()
-  return db
-    .prepare('SELECT id, code, name, language FROM translations ORDER BY code')
-    .all() as Translation[]
+  const base = db.prepare('SELECT id, code, name, language FROM translations ORDER BY code').all() as Translation[]
+  const extra = getExtraBibleDb()
+  if (!extra) return base
+  const known = new Set(base.map((translation) => translation.code))
+  const added = (extra.prepare('SELECT id, code, name, language FROM translations ORDER BY code').all() as Translation[])
+    .filter((translation) => !known.has(translation.code))
+    .map((translation) => ({ ...translation, id: EXTRA_ID_OFFSET + translation.id, imported: true }))
+  return [...base, ...added].sort((a, b) => a.code.localeCompare(b.code))
+}
+
+/** La base (livrée ou complémentaire) qui contient une traduction donnée. */
+function dbForTranslation(code: string): BibleDb | null {
+  const base = getDb()
+  if (base.prepare('SELECT 1 FROM translations WHERE code = ?').get(code)) return { db: base, extra: false }
+  const extra = getExtraBibleDb()
+  if (extra && extra.prepare('SELECT 1 FROM translations WHERE code = ?').get(code)) return { db: extra, extra: true }
+  return null
 }
 
 export function listBooks(translationCode: string): BookTreeItem[] {
-  const db = getDb()
-  return db
+  const target = dbForTranslation(translationCode)
+  if (!target) return []
+  const rows = target.db
     .prepare(
       `
       SELECT
@@ -70,12 +93,14 @@ export function listBooks(translationCode: string): BookTreeItem[] {
     `,
     )
     .all(translationCode) as BookTreeItem[]
+  return target.extra ? rows.map((book) => ({ ...book, id: EXTRA_ID_OFFSET + book.id })) : rows
 }
 
-function mapVerseRow(row: Record<string, unknown>): VerseResult {
+function mapVerseRow(row: Record<string, unknown>, extra = false): VerseResult {
+  const offset = extra ? EXTRA_ID_OFFSET : 0
   return {
-    id: Number(row.id),
-    bookId: Number(row.bookId),
+    id: offset + Number(row.id),
+    bookId: offset + Number(row.bookId),
     chapter: Number(row.chapter),
     verse: Number(row.verse),
     text: normalizeVerseText(String(row.text)),
@@ -90,8 +115,9 @@ export function getChapterVerses(
   bookOrder: number,
   chapter: number,
 ): VerseResult[] {
-  const db = getDb()
-  const rows = db
+  const target = dbForTranslation(translationCode)
+  if (!target) return []
+  const rows = target.db
     .prepare(
       `
       SELECT
@@ -112,15 +138,16 @@ export function getChapterVerses(
     )
     .all(translationCode, bookOrder, chapter) as Record<string, unknown>[]
 
-  return rows.map(mapVerseRow)
+  return rows.map((row) => mapVerseRow(row, target.extra))
 }
 
 export function getVersesByReference(
   translationCode: string,
   parsed: ParsedReference,
 ): VerseResult[] {
-  const db = getDb()
-  const rows = db
+  const target = dbForTranslation(translationCode)
+  if (!target) return []
+  const rows = target.db
     .prepare(
       `
       SELECT
@@ -150,7 +177,7 @@ export function getVersesByReference(
       parsed.verseEnd,
     ) as Record<string, unknown>[]
 
-  return rows.map(mapVerseRow)
+  return rows.map((row) => mapVerseRow(row, target.extra))
 }
 
 export function resolveReference(
@@ -162,26 +189,7 @@ export function resolveReference(
   return getVersesByReference(translationCode, parsed)
 }
 
-export function searchVerses(
-  translationCode: string,
-  query: string,
-  limit = 30,
-): SearchResult[] {
-  const db = getDb()
-  const trimmed = query.trim()
-  if (!trimmed) return []
-
-  if (parseReference(trimmed)) {
-    const byRef = resolveReference(translationCode, trimmed) ?? []
-    return byRef.map((verse) => ({
-      ...verse,
-      snippet: verse.text,
-    }))
-  }
-
-  const ftsQuery = buildFtsQuery(trimmed)
-  if (!ftsQuery) return []
-
+function searchInDb(db: Database.Database, ftsQuery: string, translationCode: string, limit: number, extra: boolean): SearchResult[] {
   const rows = db
     .prepare(
       `
@@ -208,9 +216,32 @@ export function searchVerses(
     .all(ftsQuery, translationCode, limit) as Record<string, unknown>[]
 
   return rows.map((row) => ({
-    ...mapVerseRow(row),
+    ...mapVerseRow(row, extra),
     snippet: String(row.snippet ?? row.text),
   }))
+}
+
+export function searchVerses(
+  translationCode: string,
+  query: string,
+  limit = 30,
+): SearchResult[] {
+  const trimmed = query.trim()
+  if (!trimmed) return []
+
+  if (parseReference(trimmed)) {
+    const byRef = resolveReference(translationCode, trimmed) ?? []
+    return byRef.map((verse) => ({
+      ...verse,
+      snippet: verse.text,
+    }))
+  }
+
+  const ftsQuery = buildFtsQuery(trimmed)
+  if (!ftsQuery) return []
+  const target = dbForTranslation(translationCode)
+  if (!target) return []
+  return searchInDb(target.db, ftsQuery, translationCode, limit, target.extra)
 }
 
 function buildFtsQuery(query: string): string | null {
@@ -240,35 +271,44 @@ export function searchVersesAll(query: string, limit = 30): SearchResult[] {
   const ftsQuery = buildFtsQuery(trimmed)
   if (!ftsQuery) return []
 
-  const db = getDb()
-  const rows = db
-    .prepare(
-      `
-      SELECT
-        v.id,
-        v.book_id AS bookId,
-        v.chapter,
-        v.verse,
-        v.text,
-        printf('%s %d:%d', b.name_fr, v.chapter, v.verse) AS reference,
-        t.code AS translationCode,
-        b.name_fr AS bookName,
-        v.text AS snippet
-      FROM verses_fts
-      JOIN verses v ON v.id = verses_fts.rowid
-      JOIN books b ON b.id = v.book_id
-      JOIN translations t ON t.id = b.translation_id
-      WHERE verses_fts MATCH ?
-      ORDER BY rank
-      LIMIT ?
-    `,
-    )
-    .all(ftsQuery, limit) as Record<string, unknown>[]
+  const searchAll = (db: Database.Database) =>
+    db
+      .prepare(
+        `
+        SELECT
+          v.id,
+          v.book_id AS bookId,
+          v.chapter,
+          v.verse,
+          v.text,
+          printf('%s %d:%d', b.name_fr, v.chapter, v.verse) AS reference,
+          t.code AS translationCode,
+          b.name_fr AS bookName,
+          v.text AS snippet
+        FROM verses_fts
+        JOIN verses v ON v.id = verses_fts.rowid
+        JOIN books b ON b.id = v.book_id
+        JOIN translations t ON t.id = b.translation_id
+        WHERE verses_fts MATCH ?
+        ORDER BY rank
+        LIMIT ?
+      `,
+      )
+      .all(ftsQuery, limit) as Record<string, unknown>[]
 
-  return rows.map((row) => ({
-    ...mapVerseRow(row),
+  const baseRows = searchAll(getDb())
+  const extraDb = getExtraBibleDb()
+  const extraRows = extraDb ? searchAll(extraDb) : []
+  const toResult = (row: Record<string, unknown>, extra: boolean): SearchResult => ({
+    ...mapVerseRow(row, extra),
     snippet: String(row.snippet ?? row.text),
-  }))
+  })
+  const merged: SearchResult[] = []
+  for (let index = 0; index < Math.max(baseRows.length, extraRows.length) && merged.length < limit; index += 1) {
+    if (baseRows[index]) merged.push(toResult(baseRows[index], false))
+    if (extraRows[index] && merged.length < limit) merged.push(toResult(extraRows[index], true))
+  }
+  return merged
 }
 
 export function toVersePayload(verse: VerseResult) {

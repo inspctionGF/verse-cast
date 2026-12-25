@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, CalendarDays, ChevronRight, History, Music, Search } from 'lucide-react'
+import { BookOpen, BookPlus, CalendarDays, ChevronRight, History, Music, Search } from 'lucide-react'
 import type { BookTreeItem } from '@verse-cast/shared'
 
 export type NavigatorTab = 'library' | 'songs' | 'agendas' | 'history'
@@ -14,6 +14,7 @@ interface NavigatorProps {
   history: ReactNode
   songs: ReactNode
   agendas: ReactNode
+  onImportBibles: () => void
 }
 
 const TABS = [
@@ -40,7 +41,8 @@ function Library({
   openBook,
   openChapter,
   onOpenChapter,
-}: Pick<NavigatorProps, 'books' | 'openBook' | 'openChapter' | 'onOpenChapter'>) {
+  onImportBibles,
+}: Pick<NavigatorProps, 'books' | 'openBook' | 'openChapter' | 'onOpenChapter' | 'onImportBibles'>) {
   const [filter, setFilter] = useState('')
   const [testament, setTestament] = useState<(typeof TESTAMENTS)[number]['id']>('all')
   const [expanded, setExpanded] = useState<number | null>(openBook)
@@ -82,6 +84,10 @@ function Library({
             </button>
           ))}
         </div>
+        <button type="button" className="rg-btn" title="Importer des Bibles depuis le catalogue ou des fichiers .vpc" onClick={onImportBibles}>
+          <BookPlus className="rg-icon-sm" aria-hidden="true" />
+          Importer une Bible
+        </button>
       </div>
       {visible.length === 0 ? (
         <p className="rg-empty">
@@ -128,7 +134,7 @@ function Library({
   )
 }
 
-export function Navigator({ tab, onTabChange, history, songs, agendas, ...library }: NavigatorProps) {
+export function Navigator({ tab, onTabChange, history, songs, agendas, onImportBibles, ...library }: NavigatorProps) {
   return (
     <div className="rg-panel">
       <div className="rg-tabs" role="tablist" aria-label="Navigateur">
@@ -140,7 +146,7 @@ export function Navigator({ tab, onTabChange, history, songs, agendas, ...librar
         ))}
       </div>
       <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'library'}>
-        <Library {...library} />
+        <Library {...library} onImportBibles={onImportBibles} />
       </div>
       <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'songs'}>
         {songs}

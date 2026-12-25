@@ -1,9 +1,9 @@
-import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState } from '@verse-cast/shared'
+import type { ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState } from '@verse-cast/shared'
 import { activeOverlay, applyScreenBackground, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, stageRole, themeShowsTimer } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
-import { resolveCardVerses, resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
+import { resolveCardVerses, resolveDisplayVerses, resolveSongVerses, songForStage } from '../display/resolve.js'
 import {
   getLiveStageIds,
   getStageById,
@@ -36,6 +36,12 @@ export class StageManager {
     }
     for (const stageId of stageIds) {
       this.stageModeOverrides.delete(stageId)
+    }
+  }
+
+  moveSongs(move: (cue: SongCue) => SongCue): void {
+    for (const [id, program] of this.heldPrograms) {
+      if (program.song) this.heldPrograms.set(id, { ...program, song: { ...program.song, cue: move(program.song.cue) } })
     }
   }
 
@@ -150,7 +156,7 @@ export class StageManager {
     const content = resolveStageContentOverride(program, own)
     const resolved = program.song
       ? selectSongVerses(
-          resolveSongVerses(program.song, program.reference, true).verses,
+          resolveSongVerses(songForStage(program.song, own?.songLines), program.reference, true).verses,
           resolveSongContent(program.dual, own),
         )
       : own?.verses === 'hide'

@@ -1,4 +1,4 @@
-import type { DisplayTransition, ProgramState } from '@verse-cast/shared'
+import type { DisplayTransition, ProgramState, SongCue } from '@verse-cast/shared'
 import { createDefaultProgramState } from '@verse-cast/shared'
 
 type ProgramContent = Omit<ProgramState, 'mode' | 'transition'>
@@ -49,6 +49,15 @@ export class ProgramManager {
     this.program = createDefaultProgramState()
     this.lastContent = null
     return this.changed()
+  }
+
+  /** Le chant à l'antenne garde ses paroles ; seul le numéro de sa diapositive change. */
+  moveSongs(move: (cue: SongCue) => SongCue): void {
+    const moved = <T extends ProgramContent>(content: T): T => (content.song ? { ...content, song: { ...content.song, cue: move(content.song.cue) } } : content)
+    if (this.lastContent) this.lastContent = moved(this.lastContent)
+    if (!this.program.song) return
+    this.program = moved(this.program)
+    this.changed()
   }
 
   private changed(): ProgramState {

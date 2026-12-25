@@ -8,6 +8,7 @@ import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
 import { searchVerses } from '../db.js'
+import { getSongLimits } from '../settings/stages.js'
 import { getSong, listSongs } from '../songs/store.js'
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import {
@@ -151,7 +152,7 @@ export async function registerCompanionRoutes(
     if (!requireCompanionAuth(request, reply)) return
     const song = getSong((request.params as { id: string }).id)
     if (!song) return reply.status(404).send({ error: 'Chant introuvable.' })
-    return { title: song.title, slides: buildSongSlides(song) }
+    return { title: song.title, slides: buildSongSlides(song, getSongLimits()) }
   })
 
   app.post('/api/companion/preview', async (request, reply) => {
