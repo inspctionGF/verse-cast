@@ -1055,6 +1055,7 @@ function ControlDeck() {
                   query={songs.query}
                   openSongId={openSongId}
                   busy={busy || !connected}
+                  theme={state.theme}
                   onQueryChange={songs.setQuery}
                   onOpen={handleOpenSong}
                   onQueue={handleQueueSong}

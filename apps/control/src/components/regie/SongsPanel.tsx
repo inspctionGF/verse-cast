@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
-import type { Song, SongInput, SongSummary } from '@verse-cast/shared'
+import type { Song, SongInput, SongSummary, ThemeConfig } from '@verse-cast/shared'
 import { SongEditor } from './SongEditor'
 
 interface SongsPanelProps {
@@ -8,6 +8,7 @@ interface SongsPanelProps {
   query: string
   openSongId: string | null
   busy: boolean
+  theme: ThemeConfig
   onQueryChange: (query: string) => void
   onOpen: (id: string) => void
   onQueue: (id: string) => void
@@ -22,6 +23,7 @@ export function SongsPanel({
   query,
   openSongId,
   busy,
+  theme,
   onQueryChange,
   onOpen,
   onQueue,
@@ -55,7 +57,7 @@ export function SongsPanel({
             type="button"
             className="rg-btn"
             disabled={busy}
-            title="Importer des fichiers .txt ou .ldsong"
+            title="Importer des fichiers Word, RTF, texte, LRC ou .ldsong"
             onClick={() => fileRef.current?.click()}
           >
             <Upload className="rg-icon-sm" aria-hidden="true" />
@@ -64,7 +66,7 @@ export function SongsPanel({
           <input
             ref={fileRef}
             type="file"
-            accept=".txt,.ldsong,text/plain"
+            accept=".docx,.rtf,.txt,.lrc,.ldsong"
             multiple
             hidden
             onChange={(event) => {
@@ -80,7 +82,7 @@ export function SongsPanel({
         <p className="rg-empty">
           {query.trim()
             ? `Aucun chant ne contient « ${query.trim()} ».`
-            : 'La bibliothèque est vide. Créez un chant ou importez vos fichiers .txt.'}
+            : 'La bibliothèque est vide. Créez un chant ou importez vos fichiers Word ou texte.'}
         </p>
       ) : (
         <ul className="rg-books vc-scroll">
@@ -124,6 +126,7 @@ export function SongsPanel({
       {editing ? (
         <SongEditor
           song={editing === 'new' ? null : editing}
+          theme={theme}
           onSave={onSave}
           onDelete={onDelete}
           onClose={() => setEditing(null)}

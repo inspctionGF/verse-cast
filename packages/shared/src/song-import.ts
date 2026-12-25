@@ -1,4 +1,5 @@
 import { parseArrangement, parseSectionHeading } from './song-lyrics.js'
+import { readLrc, readRtf, tidyLyrics } from './song-tidy.js'
 import { DEFAULT_LINES_PER_SLIDE, type SongInput } from './song-types.js'
 
 const SIGNATURE = /^#LDSONG\s+(\d+)\s*$/i
@@ -17,7 +18,7 @@ function protectPlainHeading(line: string): string {
   return !trimmed.startsWith('[') && parseSectionHeading(trimmed) ? `\\${trimmed}` : line
 }
 
-/** Lit un fichier .txt ou .ldsong (format texte ouvert à structure explicite). */
+/** Lit un fichier .txt, .rtf, .lrc ou .ldsong (format texte ouvert à structure explicite). */
 export function parseSongFile(filename: string, content: string): SongInput {
   const lines = content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
   const start = Math.max(
@@ -27,9 +28,13 @@ export function parseSongFile(filename: string, content: string): SongInput {
   const signature = SIGNATURE.exec(lines[start]!.trim())
 
   if (!signature && !/\.ldsong$/i.test(filename)) {
+    const timed = /\.lrc$/i.test(filename) ? readLrc(content) : null
+    const tidy = tidyLyrics(timed?.text ?? (/\.rtf$/i.test(filename) ? readRtf(content) : lines.join('\n')))
     return {
       title: titleFromFilename(filename),
-      lyrics: lines.join('\n').trim(),
+      ...tidy.details,
+      ...timed?.details,
+      lyrics: tidy.lyrics,
       arrangement: [],
       linesPerSlide: DEFAULT_LINES_PER_SLIDE,
     }

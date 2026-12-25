@@ -9,4 +9,5 @@
 - Pour tester sans toucher aux données réelles, lancer le serveur avec `PORT`, `SETTINGS_PATH`, `AGENDAS_PATH`, `SONGS_DB_PATH`, `CONTROL_DIST` et `RENDERER_DIST` pointant vers un dossier temporaire.
 - `VerseOverlay.tsx` et `useVerseCrossfade.ts` existent en double (`apps/control` et `apps/renderer`) : modifier les deux.
 - better-sqlite3 (v13 et plus) embarque un binaire commun à Node et Electron : aucune recompilation. Le paquet bureau ne garde que ceux du système courant (`scripts/prepare-desktop-pack.mjs`).
-- Chants : bibliothèque dans `songs.sqlite`, à côté de `settings.json`. Module natif écrit sans code de LyricDisplay (GPL-3.0) : ne rien en copier, la licence de VerseCast est MIT/Apache-2.0.
+- Chants : bibliothèque dans `songs.sqlite`, à côté de `settings.json`. Éditeur : `song-draft.ts` (modèle), `song-tidy.ts` (collage, RTF, LRC), `SongEditor.tsx`.
+- Licence MIT/Apache-2.0 : ne copier aucun code de LyricDisplay (GPL-3.0) et ne jamais fusionner la branche `gpl/lyricdisplay-editor`, qui en contient. La GPL est incompatible avec la bibliothèque NDI embarquée.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Song, SongInput, SongSummary } from '@verse-cast/shared'
 import { createSong, deleteSong, fetchSongs, importSongFiles, updateSong } from '../lib/api'
-import { readTextFile } from '../lib/read-text-file'
+import { readSongFile } from '../lib/read-text-file'
 
 interface UseSongsOptions {
   /** Exécute une action serveur, verrouille l'interface et affiche l'erreur éventuelle. */
@@ -63,7 +63,7 @@ export function useSongs({ run, notify, connection }: UseSongsOptions) {
     (files: File[]) =>
       run(async () => {
         const report = await importSongFiles(
-          await Promise.all(files.map(async (file) => ({ filename: file.name, content: await readTextFile(file) }))),
+          await Promise.all(files.map(async (file) => ({ filename: file.name, content: await readSongFile(file) }))),
         )
         reload()
         const parts = [

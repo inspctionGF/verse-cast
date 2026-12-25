@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseSongFile } from '../src/song-import.js'
-import { buildSongSlides, findUnknownSections } from '../src/song-lyrics.js'
+import { buildSongSlides } from '../src/song-lyrics.js'
 
 const slides = (lyrics: string, options: { arrangement?: string[]; linesPerSlide?: number } = {}) =>
   buildSongSlides({ lyrics, arrangement: [], linesPerSlide: 4, ...options })
@@ -32,13 +32,12 @@ test('un titre de section répété sans paroles rejoue la section', () => {
   )
 })
 
-test("l'ordre de passage remplace l'ordre d'écriture et signale les sections inconnues", () => {
+test("l'ordre de passage remplace l'ordre d'écriture et ignore les sections inconnues", () => {
   const song = { lyrics: '[Couplet 1]\nA\n\n[Refrain]\nB', arrangement: ['Refrain', 'couplet 1', 'Refrain', 'Pont'] }
   assert.deepEqual(
     slides(song.lyrics, song).map((slide) => slide.text),
     ['B', 'A', 'B'],
   )
-  assert.deepEqual(findUnknownSections(song), ['Pont'])
 })
 
 test('un bloc long est réparti sans séparer une ligne de sa traduction', () => {

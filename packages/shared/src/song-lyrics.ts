@@ -3,6 +3,7 @@ import type { SongInput, SongSlide } from './song-types.js'
 interface LyricLine {
   text: string
   translation: string[]
+  notes: string[]
 }
 
 interface SongSection {
@@ -56,10 +57,11 @@ export function parseSectionHeading(line: string): string | null {
   return PLAIN_HEADING.test(trimmed) ? trimmed.replace(/\s*[:.]$/, '') : null
 }
 
-function parseSections(lyrics: string): SongSection[] {
+export function parseSections(lyrics: string): SongSection[] {
   const sections: SongSection[] = []
   let current: SongSection = { name: '', blocks: [] }
   let block: LyricLine[] = []
+  let pendingNotes: string[] = []
 
   const endBlock = () => {
     if (block.length > 0) current.blocks.push(block)
@@ -79,13 +81,18 @@ function parseSections(lyrics: string): SongSection[] {
       current = { name: heading, blocks: [] }
       continue
     }
-    if (line.startsWith('//')) continue
+    if (line.startsWith('//')) {
+      const notes = block[block.length - 1]?.notes ?? pendingNotes
+      notes.push(line.slice(2).trim())
+      continue
+    }
     if (line.startsWith('>') && block.length > 0) {
       const translation = line.slice(1).trim()
       if (translation) block[block.length - 1]!.translation.push(translation)
       continue
     }
-    block.push({ text: line.startsWith('\\') ? line.slice(1) : line, translation: [] })
+    block.push({ text: line.startsWith('\\') ? line.slice(1) : line, translation: [], notes: pendingNotes })
+    pendingNotes = []
   }
   endBlock()
   if (current.name || current.blocks.length > 0) sections.push(current)
@@ -93,7 +100,7 @@ function parseSections(lyrics: string): SongSection[] {
 }
 
 /** Répartit les lignes en parts proches : 6 lignes pour 4 donnent 3 + 3, pas 4 + 2. */
-function splitBlock(block: LyricLine[], limit: number): LyricLine[][] {
+export function splitBlock(block: LyricLine[], limit: number): LyricLine[][] {
   if (limit <= 0 || block.length <= limit) return [block]
   const count = Math.ceil(block.length / limit)
   return Array.from({ length: count }, (_, index) =>
@@ -124,16 +131,6 @@ export function buildSongSlides(song: Pick<SongInput, 'lyrics' | 'arrangement' |
       }
     })
   })
-}
-
-/** Sections citées dans l'ordre de passage mais absentes des paroles. */
-export function findUnknownSections(song: Pick<SongInput, 'lyrics' | 'arrangement'>): string[] {
-  const known = new Set(
-    parseSections(song.lyrics)
-      .filter((section) => section.blocks.length > 0)
-      .map((section) => fold(section.name)),
-  )
-  return song.arrangement.filter((name) => !known.has(fold(name)))
 }
 
 export function parseArrangement(value: string): string[] {
