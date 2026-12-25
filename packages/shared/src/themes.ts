@@ -1,3 +1,4 @@
+import { createTemplateCanvas } from './canvas.js'
 import type { SongStyle, ThemeConfig } from './types.js'
 
 export interface ThemePreset {
@@ -180,6 +181,18 @@ export const BUILTIN_THEME_PRESETS: ThemePreset[] = [
     name: 'Lumière',
     builtin: true,
     theme: { ...DAYLIGHT, song: songStyle(DAYLIGHT, { fontSize: 74, secondaryColor: '#8a3b1f', secondaryScale: 0.8 }) },
+  },
+  {
+    id: 'retour-scene',
+    name: 'Retour scène',
+    builtin: true,
+    theme: { ...DEFAULT_THEME, transitionMs: 0, canvas: createTemplateCanvas('scene') },
+  },
+  {
+    id: 'horloge',
+    name: 'Horloge',
+    builtin: true,
+    theme: { ...DEFAULT_THEME, canvas: createTemplateCanvas('horloge') },
   },
 ]
 

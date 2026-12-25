@@ -43,7 +43,7 @@ export function Monitor({ kind, state, empty, reference, detail, actions, safeAr
         <div className="rg-monitor-screen">
           {stageState && !black ? <PreviewStage state={stageState} /> : null}
           {black ? <p className="rg-monitor-black">Écran noir</p> : null}
-          {!black && !tally ? <p className="rg-monitor-empty">{error ?? empty}</p> : null}
+          {!black && !tally && (!state?.theme.canvas || state.off || error) ? <p className="rg-monitor-empty">{error ?? empty}</p> : null}
           {safeArea ? <span className="rg-safe-area" aria-hidden="true" /> : null}
         </div>
       </div>

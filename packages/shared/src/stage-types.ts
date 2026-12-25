@@ -18,6 +18,18 @@ export interface StageContentOverride {
 
 export type SongContentMode = 'lyrics' | 'both' | 'translation' | 'hide'
 
+export type StageRole = 'public' | 'scene' | 'horloge'
+
+/** `themeId` : thème donné à une sortie de ce type quand on la crée. */
+export const STAGE_ROLES: ReadonlyArray<{ id: StageRole; label: string; description: string; themeId: string }> = [
+  { id: 'public', label: 'Public', description: 'Écran de la salle, OBS', themeId: 'default' },
+  { id: 'scene', label: 'Retour scène', description: 'Texte et suite, même en écran noir', themeId: 'retour-scene' },
+  { id: 'horloge', label: 'Horloge', description: 'Heure et minuteur seulement', themeId: 'horloge' },
+]
+
+export const stageRole = (stage: Pick<StageConfig, 'role'> | null | undefined) =>
+  STAGE_ROLES.find((role) => role.id === stage?.role) ?? STAGE_ROLES[0]!
+
 export interface StageOutputConfig {
   transparent: boolean
   width: number
@@ -37,6 +49,8 @@ export interface StageElectronConfig {
 export interface StageConfig {
   id: string
   name: string
+  /** Absent : écran public. */
+  role?: StageRole
   enabled: boolean
   themeId: string
   themeOverrides?: Partial<ThemeConfig>

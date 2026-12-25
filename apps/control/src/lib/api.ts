@@ -19,6 +19,7 @@ import type {
   StageConfig,
   StageDisplayState,
   StageRegistry,
+  StageRole,
   StageThemeDraft,
   StagesRuntimeResponse,
   ProgramState,
@@ -192,6 +193,23 @@ export function addToQueue(
   })
 }
 
+export interface QueueRequest {
+  reference: string
+  translation: string
+  dual: boolean
+  secondaryTranslation?: string
+  song?: SongCue
+}
+
+/** Ajoute plusieurs éléments d'un coup : tous, ou aucun si la place manque. */
+export function addAllToQueue(items: QueueRequest[]): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
+  return requestJson('/api/queue/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: items.map(({ reference, ...item }) => ({ ...item, ref: reference })) }),
+  })
+}
+
 export function removeFromQueue(id: string): Promise<{ ok: boolean; queue: QueuedVerse[] }> {
   return requestJson(`/api/queue/${id}`, { method: 'DELETE' })
 }
@@ -263,11 +281,12 @@ export function fetchMonitorState(stageId: string): Promise<MonitorStateResponse
 export function createStage(
   name: string,
   templateStageId?: string,
+  role?: StageRole,
 ): Promise<StagesRuntimeResponse & { ok: boolean; stage: StageConfig }> {
   return requestJson('/api/stages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, templateStageId }),
+    body: JSON.stringify({ name, templateStageId, role }),
   })
 }
 

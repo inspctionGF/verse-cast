@@ -49,6 +49,18 @@ export class SessionManager {
     return this.getQueue()
   }
 
+  /** Une seule écriture pour tout le lot : il entre en entier, sans enregistrement partiel. */
+  addAllToQueue(items: AgendaVerseItem[]): QueuedVerse[] {
+    const next = [...this.queue]
+    for (const item of items) {
+      if (isVerseInQueue(item.reference, next, item.song)) continue
+      next.push(verseToQueueItem(item.reference, item.translation, item.dual, item.secondaryTranslation, item.song))
+    }
+    this.queue = next
+    this.persist()
+    return this.getQueue()
+  }
+
   isQueueFull(): boolean {
     return this.queue.length >= MAX_QUEUE_ITEMS
   }

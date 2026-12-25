@@ -5,7 +5,11 @@ const KEYS = {
   dualMode: 'verse-cast:dual-mode',
   secondaryTranslation: 'verse-cast:secondary-translation',
   searchAll: 'verse-cast:search-all-translations',
+  versesPerScreen: 'verse-cast:verses-per-screen',
 } as const
+
+/** Versets d'une plage montrés ensemble ; 0 = toute la plage sur un écran. */
+export const VERSES_PER_SCREEN: readonly number[] = [1, 2, 3, 4, 5, 0]
 
 function readString(key: string, fallback: string): string {
   try {
@@ -54,6 +58,11 @@ export function useDeckSettings() {
     readBool(KEYS.searchAll, false),
   )
 
+  const [versesPerScreen, setVersesPerScreenState] = useState(() => {
+    const stored = Number(readString(KEYS.versesPerScreen, '1'))
+    return VERSES_PER_SCREEN.includes(stored) ? stored : 1
+  })
+
   const setTranslation = useCallback((value: string) => {
     setTranslationState(value)
     writeString(KEYS.translation, value)
@@ -74,6 +83,11 @@ export function useDeckSettings() {
     writeBool(KEYS.searchAll, value)
   }, [])
 
+  const setVersesPerScreen = useCallback((value: number) => {
+    setVersesPerScreenState(value)
+    writeString(KEYS.versesPerScreen, String(value))
+  }, [])
+
   return {
     translation,
     setTranslation,
@@ -83,5 +97,7 @@ export function useDeckSettings() {
     setSecondaryTranslation,
     searchAllTranslations,
     setSearchAllTranslations,
+    versesPerScreen,
+    setVersesPerScreen,
   }
 }

@@ -113,6 +113,8 @@ const queueBody = z.object({
   secondaryTranslation: z.string().optional(),
 })
 
+const queueBatchBody = z.object({ items: z.array(queueBody).min(1) })
+
 const themeBody = z.object({
   themeId: z.string().min(1),
 })
@@ -432,6 +434,29 @@ export async function registerApiRoutes(
         error: 'Cet élément est déjà dans le déroulé.',
       })
     }
+    broadcastSession(context)
+    return { ok: true, queue }
+  })
+
+  app.post('/api/queue/batch', async (request, reply) => {
+    const { items } = queueBatchBody.parse(request.body ?? {})
+    const current = sessionManager.getQueue()
+    const fresh = []
+    for (const item of items) {
+      const target = { ...item, reference: item.ref }
+      const resolved = resolveTarget(target)
+      if (!resolved) return reply.status(404).send({ ok: false, error: missingTargetMessage(target) })
+      const { reference } = resolved
+      if (!isVerseInQueue(reference, current, item.song)) fresh.push({ ...item, reference })
+    }
+    const room = MAX_QUEUE_ITEMS - current.length
+    if (fresh.length > room) {
+      return reply.status(409).send({
+        ok: false,
+        error: `Pas assez de place dans le déroulé : ${fresh.length} écrans à ajouter, ${room} place${room > 1 ? 's' : ''} sur ${MAX_QUEUE_ITEMS}.`,
+      })
+    }
+    const queue = sessionManager.addAllToQueue(fresh)
     broadcastSession(context)
     return { ok: true, queue }
   })

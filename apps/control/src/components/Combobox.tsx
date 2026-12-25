@@ -73,13 +73,14 @@ export function Combobox({
     const sliced = filteredOptions.slice(0, limit)
     if (
       selectedOption &&
+      !searchQuery.trim() &&
       !sliced.some((option) => option.value === selectedOption.value) &&
       !selectedOption.disabled
     ) {
       return [selectedOption, ...sliced].slice(0, limit)
     }
     return sliced
-  }, [filteredOptions, maxVisibleOptions, selectedOption])
+  }, [filteredOptions, maxVisibleOptions, searchQuery, selectedOption])
 
   const enabledOptions = visibleOptions.filter((option) => !option.disabled)
 

@@ -1,5 +1,6 @@
 import type { ProgramState, StageConfig, StageDisplayState, StageRegistry, ThemeConfig } from '@verse-cast/shared'
-import { createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, themeShowsTimer } from '@verse-cast/shared'
+import { createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, stageRole, themeShowsTimer } from '@verse-cast/shared'
+import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
 import { resolveDisplayVerses, resolveSongVerses } from '../display/resolve.js'
@@ -16,7 +17,10 @@ type StageModeOverride = 'black' | 'empty'
 export class StageManager {
   private stageModeOverrides = new Map<string, StageModeOverride>()
 
-  constructor(private readonly timer: TimerManager) {}
+  constructor(
+    private readonly timer: TimerManager,
+    private readonly session: SessionManager,
+  ) {}
 
   getRegistry(): StageRegistry {
     return getStageRegistry()
@@ -45,11 +49,24 @@ export class StageManager {
   }
 
   composeStageState(stageId: string, program: ProgramState): StageDisplayState {
-    const state = this.composeContent(stageId, program)
-    const live = Boolean(getStageById(stageId)?.enabled) && getLiveStageIds().includes(stageId)
+    const stage = getStageById(stageId)
+    const role = stageRole(stage).id
+    const live = Boolean(stage?.enabled) && getLiveStageIds().includes(stageId)
+    // L'écran noir cache le public : l'équipe garde ses paroles, et l'horloge son heure.
+    const publicBlack = role !== 'public' && program.mode === 'black'
+    const visible = publicBlack ? { ...program, mode: program.reference ? ('verse' as const) : ('empty' as const) } : program
+    const state = this.composeContent(stageId, role === 'horloge' ? { ...visible, mode: 'empty' } : visible)
+    const next = role === 'scene' && live ? this.session.peekQueue()?.reference : undefined
     const timer = live && state.mode !== 'black' ? this.timer.overlayFor(stageId, state.mode === 'verse') : undefined
     const clock = live && state.mode !== 'black' && themeShowsTimer(state.theme) ? this.timer.clock() : undefined
-    return { ...state, ...(timer ? { timer } : {}), ...(clock ? { clock } : {}) }
+    return {
+      ...state,
+      ...(timer ? { timer } : {}),
+      ...(clock ? { clock } : {}),
+      ...(next ? { next } : {}),
+      ...(publicBlack ? { publicBlack } : {}),
+      ...(live ? {} : { off: true }),
+    }
   }
 
   private composeContent(stageId: string, program: ProgramState): StageDisplayState {

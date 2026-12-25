@@ -320,6 +320,7 @@ Inspirée de ProPresenter : chaque verset est une carte au ratio 16:9.
   - en Aperçu : bordure verte 2 px et pastille « A » ;
   - au Programme : bordure rouge 2 px et pastille « P » ;
   - dans le Déroulé : pastille ambre avec le numéro d'ordre.
+- **Passage** : `Maj+clic` sélectionne une plage, projetée écran par écran (bordure claire). « Versets par écran » règle le découpage : 1 par défaut, jusqu'à 5, ou tout ensemble. Envoyer avance d'un écran ; ajouter au Déroulé crée une carte par écran.
 - Actions au survol : `ListPlus` (ajouter au Déroulé), `Send` (envoyer directement).
 - Taille réglable par un curseur dans l'en-tête de la Grille (de 4 à 10 colonnes), comme le zoom de ProPresenter.
 - Source : chapitre ouvert dans le Navigateur, **ou** résultats de recherche (en-tête « Résultats · 12 »).

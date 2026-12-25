@@ -20,6 +20,8 @@ interface InspectorProps {
   error: string | null
   content: InspectorContent
   inQueue: boolean
+  /** Passage découpé en plusieurs écrans, dont l'aperçu montre le numéro `page`. */
+  passage: { reference: string; page: number; pages: number } | null
   busy: boolean
   translations: Array<{ code: string; name: string }>
   stage: StageConfig | undefined
@@ -51,6 +53,7 @@ export function Inspector({
   error,
   content,
   inQueue,
+  passage,
   busy,
   translations,
   stage,
@@ -89,6 +92,11 @@ export function Inspector({
                 <X className="rg-icon-sm" />
               </button>
             </div>
+            {passage ? (
+              <p className="rg-hint">
+                Passage {passage.reference} · écran {passage.page} sur {passage.pages}
+              </p>
+            ) : null}
             {error ? <p className="rg-error-text">{error}</p> : null}
             <div className="rg-reading" data-song={isSong || undefined} data-loading={loading || undefined}>
               {verses.map((verse, index) => (
@@ -102,7 +110,7 @@ export function Inspector({
               onClick={onQueue}
             >
               <ListPlus className="rg-icon-sm" aria-hidden="true" />
-              {inQueue ? 'Déjà dans le déroulé' : 'Ajouter au déroulé'}
+              {inQueue ? 'Déjà dans le déroulé' : passage ? `Ajouter les ${passage.pages} écrans au déroulé` : 'Ajouter au déroulé'}
               {inQueue ? null : <kbd>Q</kbd>}
             </button>
           </div>

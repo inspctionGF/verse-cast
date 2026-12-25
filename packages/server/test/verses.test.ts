@@ -73,6 +73,21 @@ test('le déroulé refuse les doublons et avance dans l’ordre choisi', async (
   assert.equal((await live()).verses[0].text, 'Verset 17')
 })
 
+test('un passage entre dans le déroulé en plusieurs écrans, en entier ou pas du tout', async () => {
+  const item = (verse: number | string) => ({ ref: `Jean 3:${verse}`, translation: 'LSG' })
+  await server.call('POST', '/api/queue', item(17))
+  const added = await server.call('POST', '/api/queue/batch', { items: [item(16), item(17), item('18-20')] })
+  assert.deepEqual(
+    added.body.queue.map((entry: { reference: string }) => entry.reference),
+    ['Jean 3:17', 'Jean 3:16', 'Jean 3:18-20'],
+  )
+
+  assert.equal((await server.call('POST', '/api/queue/batch', { items: [item(21), item(99)] })).status, 404)
+  const tooMany = Array.from({ length: 38 }, (_, index) => item(`16-${17 + index}`))
+  assert.equal((await server.call('POST', '/api/queue/batch', { items: tooMany })).status, 409)
+  assert.equal((await server.call('GET', '/api/queue')).body.queue.length, 3)
+})
+
 test("l'historique garde une seule entrée par référence, la plus récente en tête", async () => {
   for (const ref of ['Jean 3:16', 'Jean 3:17', 'Jean 3:16']) {
     await server.call('POST', '/api/display', { ref, translation: 'LSG' })

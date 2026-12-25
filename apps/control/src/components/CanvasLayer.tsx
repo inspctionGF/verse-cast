@@ -22,7 +22,7 @@ import {
 
 /** Copie identique dans apps/control et apps/renderer. */
 
-type Shown = Pick<DisplayState, 'mode' | 'verses' | 'layout'>
+type Shown = Pick<DisplayState, 'mode' | 'verses' | 'layout' | 'next' | 'publicBlack'>
 
 const HOUR = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
 const DAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })

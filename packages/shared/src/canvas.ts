@@ -1,6 +1,5 @@
 import { getActiveBackgroundVariant } from './theme-background-variants.js'
 import { getTextShadowParams } from './theme-shadow.js'
-import { DEFAULT_THEME } from './themes.js'
 import { normalizeVerseText } from './verse-text.js'
 import type { DisplayState, ThemeConfig, VersePayload } from './types.js'
 
@@ -89,7 +88,7 @@ export const CANVAS_VARIABLES = [
   { name: 'texte', label: 'Texte principal', group: 'Contenu', hint: 'Verset ou paroles' },
   { name: 'texte2', label: 'Deuxième langue', group: 'Contenu', hint: 'Autre traduction du verset ou du chant' },
   { name: 'reference', label: 'Référence ou titre', group: 'Contenu', hint: 'Jean 3:16, ou le titre du chant' },
-  { name: 'suivant', label: 'Texte suivant', group: 'Contenu', hint: 'Prochaine diapositive du chant' },
+  { name: 'suivant', label: 'Texte suivant', group: 'Contenu', hint: 'Suite du chant ; sur un retour scène, aussi le prochain élément' },
   { name: 'livre', label: 'Livre', group: 'Bible', hint: 'Jean' },
   { name: 'chapitre', label: 'Chapitre', group: 'Bible', hint: '3' },
   { name: 'verset', label: 'Verset', group: 'Bible', hint: '16, ou 16-18' },
@@ -102,6 +101,7 @@ export const CANVAS_VARIABLES = [
   { name: 'ccli', label: 'Numéro CCLI', group: 'Chant', hint: '22025' },
   { name: 'diapo', label: 'Diapositive', group: 'Chant', hint: '2' },
   { name: 'diapos', label: 'Nombre de diapositives', group: 'Chant', hint: '6' },
+  { name: 'etat', label: 'État de la salle', group: 'Direct', hint: '« Écran noir », sinon vide' },
   { name: 'heure', label: 'Heure', group: 'Direct', hint: '10:30' },
   { name: 'date', label: 'Date', group: 'Direct', hint: 'dimanche 27 décembre' },
   { name: 'minuteur', label: 'Minuteur du culte', group: 'Direct', hint: '04:59' },
@@ -132,7 +132,7 @@ export const themeShowsTimer = (theme: ThemeConfig) =>
 const REFERENCE = /^(.*?)\s+(\d+)(?::([\d\s,–-]+))?$/
 
 export function buildCanvasValues(
-  { verses }: Pick<DisplayState, 'verses'>,
+  { verses, next, publicBlack }: Pick<DisplayState, 'verses' | 'next' | 'publicBlack'>,
   live: { heure?: string; date?: string; minuteur?: string; minuteur_nom?: string } = {},
 ): CanvasValues {
   const [first, second] = verses
@@ -146,7 +146,7 @@ export function buildCanvasValues(
     texte: bilingual || !second ? text(first) : verses.map(text).join(' '),
     texte2: bilingual ? text(second) : '',
     reference: first?.reference ?? '',
-    suivant: song?.next ?? '',
+    suivant: song?.next ?? next ?? '',
     livre: parts?.[1] ?? '',
     chapitre: parts?.[2] ?? '',
     verset: parts?.[3]?.trim() ?? '',
@@ -159,6 +159,7 @@ export function buildCanvasValues(
     ccli: song?.credits?.ccli ?? '',
     diapo: song ? String(song.slide + 1) : '',
     diapos: song?.credits?.total ? String(song.credits.total) : '',
+    etat: publicBlack ? 'Écran noir' : '',
     heure: live.heure ?? '',
     date: live.date ?? '',
     minuteur: live.minuteur ?? '',
@@ -367,21 +368,63 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
       ],
     }),
   },
+  {
+    id: 'scene',
+    name: 'Retour scène',
+    create: () => ({
+      background: solid('#000000'),
+      elements: [
+        label('Référence', '{{reference}}', [70, 50, 1000, 70], { size: 44, align: 'left', color: '#9fb0c8' }),
+        label('Partie', '{{section}}', [70, 125, 1000, 60], { size: 40, weight: 700, align: 'left', color: '#ffb84d' }),
+        label('État', '{{etat}}', [1110, 50, 380, 76], { size: 40, weight: 700, casing: 'upper' }, { when: 'always', radius: 8, fill: solid('#a3231a') }),
+        label('Heure', '{{heure}}', [1530, 40, 320, 100], { size: 84, weight: 700, align: 'right' }, { when: 'always' }),
+        label('Minuteur', '{{minuteur}}', [1530, 140, 320, 70], { size: 56, weight: 700, align: 'right', color: '#ffb84d' }, { when: 'always' }),
+        label('Texte', '{{texte}}', [70, 230, 1780, 500], { size: 120, weight: 800, align: 'left', lineHeight: 1.18 }),
+        createCanvasElement({ name: 'Filet', x: 70, y: 760, width: 1780, height: 3, when: 'always', fill: solid('#3a4250') }),
+        label('Ensuite', 'Ensuite : {{suivant}}', [70, 790, 1780, 240], { size: 68, weight: 500, align: 'left', valign: 'top', color: '#9fb0c8' }, { when: 'always' }),
+      ],
+    }),
+  },
+  {
+    id: 'horloge',
+    name: 'Horloge',
+    create: () => ({
+      background: solid('#000000'),
+      elements: [
+        label('Date', '{{date}}', [160, 90, 1600, 100], { size: 64, weight: 600, color: '#ffb84d' }, { when: 'always' }),
+        label('Heure', '{{heure}}', [110, 200, 1700, 520], { size: 520, weight: 800, lineHeight: 1 }, { when: 'always' }),
+        label('Étape', '{{minuteur_nom}}', [160, 750, 1600, 80], { size: 54, weight: 500, color: '#9fb0c8' }, { when: 'always' }),
+        label('Minuteur', '{{minuteur}}', [160, 835, 1600, 190], { size: 170, weight: 800, lineHeight: 1, color: '#ffb84d' }, { when: 'always' }),
+      ],
+    }),
+  },
 ]
 
+export const createTemplateCanvas = (id: string): CanvasDesign => CANVAS_TEMPLATES.find((template) => template.id === id)!.create()
+
 // --- Passage d'un thème classique au canevas ----------------------------------------------------
+
+/** Couleur au format des objets. Un ancien thème peut contenir « #fff » ou « rgba(…) ». */
+function hexColor(value: string | null | undefined, fallback: string): string {
+  const color = value?.trim() ?? ''
+  if (/^#[\da-f]{3,4}$/i.test(color)) return `#${[...color.slice(1, 4)].map((digit) => digit + digit).join('')}`
+  if (/^#[\da-f]{6}([\da-f]{2})?$/i.test(color)) return color.slice(0, 7)
+  const channels = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(color)
+  if (!channels) return fallback
+  return `#${channels.slice(1, 4).map((channel) => Math.min(255, Number(channel)).toString(16).padStart(2, '0')).join('')}`
+}
 
 const GRADIENT = /^linear-gradient\(\s*(-?[\d.]+)deg\s*,\s*(#[\da-f]{3,8})(?:\s+[\d.]+%)?\s*,\s*(#[\da-f]{3,8})(?:\s+[\d.]+%)?\s*\)$/i
 
 /** Reprend couleurs, police, position, cadres, textes et logo d'un thème classique en objets libres. */
 export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
-  const style = { ...DEFAULT_THEME, ...theme }
+  const style = theme
   const backdrop = getActiveBackgroundVariant(style)
   const parsed = GRADIENT.exec(backdrop.backgroundGradient ?? '')
   const elements: CanvasElement[] = []
   const background: CanvasFill = parsed
-    ? gradient(parsed[2]!, parsed[3]!, Number(parsed[1]))
-    : solid(backdrop.backgroundColor.slice(0, 7) || '#000000')
+    ? gradient(hexColor(parsed[2], '#000000'), hexColor(parsed[3], '#000000'), Number(parsed[1]))
+    : solid(hexColor(backdrop.backgroundColor, '#000000'))
 
   if (backdrop.backgroundImage) {
     const fit = backdrop.backgroundImageFit
@@ -418,7 +461,7 @@ export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
         y: 580,
         width: CANVAS_WIDTH,
         height: 500,
-        fill: solid(backdrop.lowerThirdBarColor ?? '#000000', backdrop.lowerThirdBarOpacity ?? 0.55),
+        fill: solid(hexColor(backdrop.lowerThirdBarColor, '#000000'), backdrop.lowerThirdBarOpacity ?? 0.55),
       }),
     )
   }
@@ -433,26 +476,26 @@ export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
         height: height + 40,
         radius: frame.borderRadius ?? 8,
         blur: frame.backdropBlur ?? 0,
-        fill: solid((frame.backgroundColor ?? '#000000').slice(0, 7), frame.backgroundOpacity ?? 0.65),
+        fill: solid(hexColor(frame.backgroundColor, '#000000'), frame.backgroundOpacity ?? 0.65),
       }),
     )
   }
 
   const params = getTextShadowParams(style)
   const shadow: CanvasShadow | null =
-    params.opacity > 0 ? { x: params.offsetX, y: params.offsetY, blur: params.blur, color: params.color, opacity: params.opacity } : null
+    params.opacity > 0 ? { x: params.offsetX, y: params.offsetY, blur: params.blur, color: hexColor(params.color, '#000000'), opacity: params.opacity } : null
   const base: Partial<CanvasText> = {
     fontFamily: style.fontFamily,
     weight: style.fontWeight,
     italic: Boolean(style.italic),
     casing: style.uppercase ? 'upper' : 'none',
-    color: style.textColor,
+    color: hexColor(style.textColor, '#ffffff'),
     align: style.textAlign ?? 'center',
     lineHeight: style.lineHeight,
     letterSpacing: style.letterSpacing ?? 0,
     fit: style.autoFit === false ? 'none' : 'shrink',
     outlineWidth: style.outlineWidth ?? 0,
-    outlineColor: style.outlineColor ?? '#000000',
+    outlineColor: hexColor(style.outlineColor, '#000000'),
     shadow,
   }
 
@@ -467,11 +510,11 @@ export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
       label('Référence', '{{reference}}', [x, top, width, referenceHeight], {
         ...base,
         casing: 'none',
-        color: style.referenceColor,
+        color: hexColor(style.referenceColor, '#ffffff'),
         size: referenceSize,
         weight: Math.min(800, style.fontWeight + 100),
         lineFill: badge?.enabled
-          ? { color: (badge.backgroundColor ?? '#000000').slice(0, 7), opacity: badge.backgroundOpacity ?? 0.92 }
+          ? { color: hexColor(badge.backgroundColor, '#000000'), opacity: badge.backgroundOpacity ?? 0.92 }
           : null,
       }),
     )
@@ -485,7 +528,7 @@ export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
       'Texte, langue 2',
       '{{texte2}}',
       [x, bodyTop + half + 12, width, half - 12],
-      { ...base, size: Math.round(dualSize * (style.secondaryScale ?? 1)), color: style.secondaryColor ?? style.textColor },
+      { ...base, size: Math.round(dualSize * (style.secondaryScale ?? 1)), color: hexColor(style.secondaryColor ?? style.textColor, '#ffffff') },
       { when: 'dual' },
     ),
   )

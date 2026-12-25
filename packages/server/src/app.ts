@@ -53,8 +53,8 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
 
   const programManager = new ProgramManager()
   const timerManager = new TimerManager()
-  const stageManager = new StageManager(timerManager)
   const sessionManager = new SessionManager()
+  const stageManager = new StageManager(timerManager, sessionManager)
   const wsHub = new WsHub()
   const app = Fastify({
     logger: options.logger ?? true,
@@ -62,7 +62,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   })
 
   app.setErrorHandler((error: { statusCode?: number; name?: string; message?: string; code?: string }, request, reply) => {
-    const statusCode = error.statusCode ?? 500
+    const statusCode = error.statusCode ?? (error.name === 'ZodError' ? 400 : 500)
     request.log.error(
       { err: error, route: request.url, method: request.method },
       'API error',
@@ -71,7 +71,9 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
     reply.status(statusCode).send({
       error: exposeDetails
         ? `${error.name || 'Error'}: ${error.message || 'Erreur interne du serveur.'}`
-        : error.message || 'Erreur interne du serveur.',
+        : error.name === 'ZodError'
+          ? 'Données invalides : rien n’a été modifié.'
+          : error.message || 'Erreur interne du serveur.',
       code: error.code,
       route: request.url,
     })

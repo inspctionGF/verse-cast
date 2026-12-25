@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react'
 import { Braces, Grid3x3, ImagePlus, Magnet, Minus, Plus, Ruler, Scan, Shapes, Type } from 'lucide-react'
 import {
   boundsOf,
@@ -88,8 +88,14 @@ const cursorFor = ({ x, y }: CanvasHandle, rotation: number) => {
   return CURSORS[((Math.round(angle / 45) % 4) + 4) % 4]
 }
 
+/** Champ où l'on écrit, ou menu ouvert : le clavier leur appartient. */
 const isField = (target: EventTarget | null) =>
-  target instanceof HTMLElement && target.closest('input, textarea, select, dialog, [role="listbox"], [role="combobox"]') !== null
+  target instanceof HTMLElement &&
+  target.closest('input:not([type="range"], [type="color"]), textarea, select, dialog, [role="listbox"], .vc-combobox-menu, [aria-haspopup="listbox"][aria-expanded="true"]') !== null
+
+/** Réglage qui garde le focus après usage : il ne lui faut que les flèches et Entrée. */
+const usesArrows = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.closest('input, [aria-haspopup="listbox"]') !== null
 
 export function CanvasEditor({
   kind,
@@ -131,7 +137,7 @@ export function CanvasEditor({
   const state = useMemo(() => {
     const sample = sampleState({ ...style, canvas: shown }, kind, length, alternate)
     const serverNow = Date.now()
-    return { ...sample, clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
+    return { ...sample, next: 'Philippiens 4:13', clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
   }, [style, shown, kind, length, alternate])
   const values = useMemo(() => buildCanvasValues(state, { heure: '10:30', date: 'dimanche', minuteur: '04:59', minuteur_nom: 'Louange' }), [state])
   const selected = shown.elements.filter((element) => selection.includes(element.id))
@@ -149,7 +155,21 @@ export function CanvasEditor({
     return () => observer.disconnect()
   }, [])
 
-  const changeZoom = useStableCallback((factor: number) => setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale * factor))))
+  /** Point de la page à garder au même endroit de l'écran pendant un zoom. */
+  const anchorRef = useRef<{ page: Point; clientX: number; clientY: number } | null>(null)
+  const changeZoom = useStableCallback((factor: number, at?: { clientX: number; clientY: number }) => {
+    const view = viewportRef.current!.getBoundingClientRect()
+    const client = at ?? { clientX: view.left + view.width / 2, clientY: view.top + view.height / 2 }
+    anchorRef.current = { page: toPage(client), clientX: client.clientX, clientY: client.clientY }
+    setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale * factor)))
+  })
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current
+    anchorRef.current = null
+    if (!anchor) return
+    const rect = pageRef.current!.getBoundingClientRect()
+    viewportRef.current!.scrollBy(rect.left + anchor.page.x * scale - anchor.clientX, rect.top + anchor.page.y * scale - anchor.clientY)
+  }, [scale])
   useEffect(() => {
     const viewport = viewportRef.current
     if (!viewport) return
@@ -157,11 +177,20 @@ export function CanvasEditor({
     const handleWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      changeZoom(event.deltaY < 0 ? 1.1 : 1 / 1.1)
+      changeZoom(event.deltaY < 0 ? 1.1 : 1 / 1.1, event)
     }
     viewport.addEventListener('wheel', handleWheel, { passive: false })
     return () => viewport.removeEventListener('wheel', handleWheel)
   }, [changeZoom])
+
+  useEffect(() => {
+    if (!menu) return
+    const handlePointerDown = (event: globalThis.PointerEvent) => {
+      if (!(event.target instanceof Element && event.target.closest('.rg-canvas-menu'))) setMenu(null)
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [menu])
 
   // --- Modifications -------------------------------------------------------------------------
 
@@ -344,6 +373,14 @@ export function CanvasEditor({
     const movable = selected.filter((element) => !element.locked).map((element) => element.id)
     let run: (() => void) | undefined
 
+    if (gestureRef.current) {
+      // Pendant un geste, le clavier ne sert qu'à l'abandonner : annuler en même temps mélangerait deux états.
+      if (['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) return
+      event.preventDefault()
+      if (key === 'Escape' || key === 'z') endGesture(false)
+      return
+    }
+
     if (event.ctrlKey || event.metaKey) {
       run = {
         a: () => setSelection(design.elements.filter((element) => !element.locked && visibleIds.has(element.id)).map((element) => element.id)),
@@ -372,19 +409,20 @@ export function CanvasEditor({
     } else if (!event.altKey) {
       const step = event.shiftKey ? 10 : 1
       const arrow = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[key]
-      if (arrow && movable.length > 0) {
+      if (arrow && movable.length > 0 && !usesArrows(event.target)) {
         run = () => updateElements(movable, (element) => ({ ...element, x: element.x + arrow[0]!, y: element.y + arrow[1]! }), 'fleches')
       } else if ((key === 'Delete' || key === 'Backspace') && ids.length > 0) run = () => remove(ids)
       else if (key === 'Enter' && single && event.target === document.body) run = () => editText(single.id)
-      else if (key === 'Escape') run = () => (gestureRef.current ? endGesture(false) : menu ? setMenu(null) : setSelection([]))
+      else if (key === 'Escape') run = () => (menu ? setMenu(null) : setSelection([]))
     }
     if (!run) return
     event.preventDefault()
     run()
   })
   useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    // En capture : le canevas décide avant les raccourcis de la page, quel que soit l'ordre d'affichage.
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [handleKeyDown])
 
   // --- Rendu ---------------------------------------------------------------------------------

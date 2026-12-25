@@ -80,7 +80,7 @@ export function DesignerPage() {
     <div className={`rg-app${integratedTitleBar ? ' rg-app-with-titlebar' : ''}`}>
       {integratedTitleBar ? <DesktopTitleBar /> : null}
 
-      <TransportBar space="design" black={state.mode === 'black'} onToggleBlack={() => void toggleBlackMode().catch(() => notify('Écran noir indisponible.', 'error'))}>
+      <TransportBar space="design" black={state.mode === 'black' || Boolean(state.publicBlack)} onToggleBlack={() => void toggleBlackMode().catch(() => notify('Écran noir indisponible.', 'error'))}>
         <span className="rg-label">Sortie</span>
         <div className="rg-segment" role="group" aria-label="Sortie à mettre en forme">
           {stages.map((item) => (

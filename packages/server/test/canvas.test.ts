@@ -151,5 +151,9 @@ test('un chant fournit auteur, partie et nombre de diapositives', async () => {
 
 test('un dessin invalide est refusé', async () => {
   const broken = createCanvasElement({ fill: { type: 'solid', color: 'url(evil)', opacity: 1 } })
-  assert.notEqual((await push({ ...DEFAULT_THEME, canvas: { background: { type: 'none' }, elements: [broken] } })).status, 200)
+  assert.equal((await push({ ...DEFAULT_THEME, canvas: { background: { type: 'none' }, elements: [broken] } })).status, 400)
+  // Un ancien thème aux couleurs écrites autrement doit pouvoir passer au canevas.
+  const canvas = canvasFromTheme({ ...DEFAULT_THEME, textColor: '#fff', referenceColor: 'rgba(10, 20, 30, 0.5)', backgroundColor: 'white' })
+  assert.equal(canvas.elements.find((element) => element.name === 'Référence')!.text!.color, '#0a141e')
+  assert.equal((await push({ ...DEFAULT_THEME, canvas })).status, 200)
 })

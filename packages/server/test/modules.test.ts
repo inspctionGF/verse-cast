@@ -104,6 +104,30 @@ test('un agenda signale les chants supprimés', async () => {
   assert.deepEqual((await server.call('GET', `/api/agendas/${agenda.id}`)).body.missingSongs, [gone])
 })
 
+test('le retour scène garde les paroles en écran noir et annonce la suite', async () => {
+  const add = async (role: string) => (await server.call('POST', '/api/stages', { name: role, role })).body.stage
+  const scene = await add('scene')
+  const clock = await add('horloge')
+  assert.deepEqual([scene.themeId, clock.themeId, scene.ndi.enabled], ['retour-scene', 'horloge', false])
+  assert.notEqual((await add('scene')).ndi.sourceName, scene.ndi.sourceName)
+
+  await sendSong(1)
+  assert.equal((await live(scene.id)).next, undefined)
+  await server.call('POST', '/api/queue', { ref: 'Jean 3:16', translation: 'LSG' })
+  assert.equal((await live(scene.id)).next, 'Jean 3:16')
+  assert.equal((await live('main')).next, undefined)
+
+  await server.call('POST', '/api/clear', {})
+  assert.equal((await live('main')).mode, 'black')
+  assert.deepEqual(await texts(scene.id), ['Gloire'])
+  assert.equal((await live(scene.id)).publicBlack, true)
+  assert.equal((await live(clock.id)).mode, 'empty')
+
+  await server.call('PATCH', `/api/stages/${scene.id}`, { enabled: false })
+  assert.equal((await live(scene.id)).off, true)
+  assert.deepEqual(await texts(scene.id), [])
+})
+
 test('deux sorties ne peuvent pas partager un nom NDI', async () => {
   const rename = (sourceName: string) => server.call('PATCH', '/api/stages/stream', { ndi: { sourceName } })
   assert.equal((await rename('versecast-main')).status, 409)

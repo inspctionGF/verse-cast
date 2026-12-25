@@ -6,6 +6,8 @@ const NDI_ENABLED = process.env.NDI_ENABLED !== '0'
 const POLL_MS = 2000
 const FRAME_MS = 40
 const TELEMETRY_MS = 3000
+/** Une image fixe est répétée à ce rythme : un récepteur ouvert après coup la reçoit aussitôt. */
+const REPEAT_MS = 500
 const START_TIMEOUT_MS = 12000
 const FRAME_HISTORY = 120
 const OFFSCREEN_FRAME_RATE = Math.round(1000 / FRAME_MS)
@@ -42,6 +44,9 @@ function formatNdiError(error: unknown): string {
 export class NdiFrameSender {
   private pollTimer: NodeJS.Timeout | null = null
   private frameTimer: NodeJS.Timeout | null = null
+  private repeatTimer: NodeJS.Timeout | null = null
+  private lastImage: NativeImage | null = null
+  private lastSentAt = 0
   private sender: NdiSender | null = null
   private serverEnabled = false
   private frameIndex = 0
@@ -202,6 +207,7 @@ export class NdiFrameSender {
 
     this.outputWindow.webContents.setFrameRate(OFFSCREEN_FRAME_RATE)
     this.paintHandler = (_event, _dirty, image) => {
+      this.lastImage = image
       if (!this.sender || !this.serverEnabled || this.paintInFlight) return
       this.paintInFlight = true
       void this.sendNativeImage(grandiose, image).finally(() => {
@@ -209,9 +215,27 @@ export class NdiFrameSender {
       })
     }
     this.outputWindow.webContents.on('paint', this.paintHandler)
+    this.repeatTimer = setInterval(() => this.repeatFrame(grandiose), REPEAT_MS)
+  }
+
+  /** Le rendu hors écran ne peint que les changements : sans cela, une image fixe ne part qu'une fois. */
+  private repeatFrame(grandiose: ReturnType<typeof loadGrandiose>): void {
+    if (!this.sender || this.paintInFlight || this.outputWindow.isDestroyed()) return
+    if (Date.now() - this.lastSentAt < REPEAT_MS - FRAME_MS) return
+    if (!this.lastImage) {
+      this.outputWindow.webContents.invalidate()
+      return
+    }
+    this.paintInFlight = true
+    void this.sendNativeImage(grandiose, this.lastImage).finally(() => {
+      this.paintInFlight = false
+    })
   }
 
   private detachPaintCapture(): void {
+    if (this.repeatTimer) clearInterval(this.repeatTimer)
+    this.repeatTimer = null
+    this.lastImage = null
     if (!this.paintHandler || this.outputWindow.isDestroyed()) {
       this.paintHandler = null
       return
@@ -335,6 +359,7 @@ export class NdiFrameSender {
 
       this.frameIndex += 1
       this.sendSuccesses += 1
+      this.lastSentAt = Date.now()
 
       const durationMs = performance.now() - startedAt
       this.recordFrameDuration(durationMs)

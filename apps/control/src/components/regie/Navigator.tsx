@@ -133,7 +133,7 @@ export function Navigator({ tab, onTabChange, history, songs, agendas, ...librar
     <div className="rg-panel">
       <div className="rg-tabs" role="tablist" aria-label="Navigateur">
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTabChange(id)}>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} title={label} onClick={() => onTabChange(id)}>
             <Icon className="rg-icon-sm" aria-hidden="true" />
             <span>{label}</span>
           </button>

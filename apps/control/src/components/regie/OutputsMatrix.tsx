@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Copy, ExternalLink, MonitorPlay, Palette, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import {
   buildStageOutputUrl,
   MAX_STAGES,
+  STAGE_ROLES,
+  stageRole,
   verseCastRendererUrl,
   type NdiRuntimeState,
   type StageConfig,
   type StageContentOverride,
   type StageDisplayState,
+  type StageRole,
   type ThemePreset,
 } from '@verse-cast/shared'
 import { useDesktopDisplays } from '../../hooks/useDesktopDisplays'
@@ -16,6 +19,8 @@ import { syncStage } from '../../lib/api'
 import { Combobox } from '../Combobox'
 import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
+import { SegmentField } from '../design/fields'
+import { OutputsPreview } from './OutputsPreview'
 import { Switch } from './Switch'
 
 interface OutputsMatrixProps {
@@ -28,7 +33,7 @@ interface OutputsMatrixProps {
   translations: Array<{ code: string; name: string }>
   onToggleLive: (stageId: string, enabled: boolean) => void
   onUpdateStage: (stageId: string, patch: Partial<StageConfig>) => void
-  onCreateStage: (name: string) => void
+  onCreateStage: (name: string, role: StageRole) => void
   onDeleteStage: (stageId: string) => void
   onCustomizeStage: (stageId: string) => void
   onOpenProjection: (stageId: string) => void
@@ -78,6 +83,8 @@ function InlineText({ value, label, mono = false, onSave }: InlineTextProps) {
 /** Valeur du menu, jamais un code de traduction. */
 const HIDDEN = '__masque'
 
+const ROLE_OPTIONS = STAGE_ROLES.map((role) => ({ value: role.id, label: role.label, description: role.description }))
+
 const SONG_OPTIONS: Array<{ value: NonNullable<StageContentOverride['songs']>; label: string }> = [
   { value: 'program', label: "Comme l'opérateur" },
   { value: 'lyrics', label: 'Paroles' },
@@ -110,9 +117,16 @@ export function OutputsMatrix({
   notify,
 }: OutputsMatrixProps) {
   const { isDesktop, displays } = useDesktopDisplays()
-  const { ndiStates } = useNdiState()
+  const { ndiStates, refreshNdiState } = useNdiState()
   const [newName, setNewName] = useState('')
+  const [view, setView] = useState<'table' | 'preview'>('table')
   const full = stages.length >= MAX_STAGES
+
+  // Une sortie qui vient d'être créée n'a pas encore d'état NDI.
+  const missingNdi = stages.filter((stage) => !ndiStates[stage.id]).map((stage) => stage.id).join()
+  useEffect(() => {
+    if (missingNdi) refreshNdiState().catch(console.error)
+  }, [missingNdi, refreshNdiState])
 
   const themeOptions = themePresets.map((preset) => ({ value: preset.id, label: preset.name }))
   const translationOptions = [
@@ -120,6 +134,14 @@ export function OutputsMatrix({
     ...translations.map((item) => ({ value: item.code, label: item.code, description: item.name })),
     { value: HIDDEN, label: 'Ne pas afficher' },
   ]
+
+  const reception = (stage: StageConfig) =>
+    receptionOf(stage.enabled && liveStageIds.includes(stage.id), receivers[stage.id] ?? 0, ndiStates[stage.id] ?? null)
+
+  function addSpecial(role: StageRole, label: string) {
+    const count = stages.filter((stage) => stage.role === role).length
+    onCreateStage(count > 0 ? `${label} ${count + 1}` : label, role)
+  }
 
   async function resync(stage: StageConfig) {
     try {
@@ -148,13 +170,34 @@ export function OutputsMatrix({
           <span className="rg-count">
             {stages.length} / {MAX_STAGES}
           </span>
+          <span className="rg-spacer" />
+          <SegmentField
+            label="Présentation des sorties"
+            value={view}
+            options={[
+              { value: 'table', label: 'Réglages' },
+              { value: 'preview', label: 'Aperçus' },
+            ]}
+            onChange={setView}
+          />
         </header>
+        {view === 'preview' ? (
+          <OutputsPreview
+            stages={stages}
+            stageStates={stageStates}
+            receptionOf={reception}
+            outputUrl={outputUrl}
+            onUpdateStage={onUpdateStage}
+            onCustomizeStage={onCustomizeStage}
+          />
+        ) : (
         <div className="rg-matrix-scroll">
           <table className="rg-matrix">
             <thead>
               <tr>
                 <th scope="col">Sortie</th>
                 <th scope="col">Diffusion</th>
+                <th scope="col">Type</th>
                 <th scope="col">Versets</th>
                 <th scope="col">Chants</th>
                 <th scope="col">Thème</th>
@@ -169,7 +212,8 @@ export function OutputsMatrix({
                 const live = stage.enabled && liveStageIds.includes(stage.id)
                 const state = stageStates[stage.id]
                 const ndi = ndiStates[stage.id] ?? null
-                const reception = receptionOf(live, receivers[stage.id] ?? 0, ndi)
+                const received = reception(stage)
+                const role = stageRole(stage)
                 const display = displays.find((item) => item.id === stage.electron?.displayId)
                 return (
                   <tr key={stage.id}>
@@ -180,7 +224,7 @@ export function OutputsMatrix({
                         </span>
                         <div className="rg-matrix-title">
                           <InlineText value={stage.name} label={`Nom de la sortie ${stage.name}`} onSave={(name) => onUpdateStage(stage.id, { name })} />
-                          <small data-warning={!reception.ok || undefined}>{reception.label}</small>
+                          <small data-warning={!received.ok || undefined}>{received.label}</small>
                         </div>
                       </div>
                     </th>
@@ -195,6 +239,19 @@ export function OutputsMatrix({
                     <td>
                       <Combobox
                         fullWidth
+                        value={role.id}
+                        options={ROLE_OPTIONS}
+                        ariaLabel={`Type de ${stage.name}`}
+                        onChange={(value) => {
+                          const next = STAGE_ROLES.find((item) => item.id === value)!
+                          if (next.id !== role.id) onUpdateStage(stage.id, { role: next.id, themeId: next.themeId })
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <Combobox
+                        fullWidth
+                        disabled={role.id === 'horloge'}
                         value={stage.contentOverride?.verses === 'hide' ? HIDDEN : (stage.contentOverride?.translation ?? '')}
                         options={translationOptions}
                         ariaLabel={`Versets sur ${stage.name}`}
@@ -212,6 +269,7 @@ export function OutputsMatrix({
                     <td>
                       <Combobox
                         fullWidth
+                        disabled={role.id === 'horloge'}
                         value={stage.contentOverride?.songs ?? 'program'}
                         options={SONG_OPTIONS}
                         ariaLabel={`Chants sur ${stage.name}`}
@@ -327,13 +385,14 @@ export function OutputsMatrix({
             </tbody>
           </table>
         </div>
+        )}
         <form
           className="rg-matrix-add"
           onSubmit={(event) => {
             event.preventDefault()
             const name = newName.trim()
             if (!name) return
-            onCreateStage(name)
+            onCreateStage(name, 'public')
             setNewName('')
           }}
         >
@@ -351,6 +410,12 @@ export function OutputsMatrix({
             <Plus className="rg-icon-sm" aria-hidden="true" />
             Ajouter une sortie
           </button>
+          {STAGE_ROLES.filter((role) => role.id !== 'public').map((role) => (
+            <button key={role.id} type="button" className="rg-btn" disabled={full} title={role.description} onClick={() => addSpecial(role.id, role.label)}>
+              <Plus className="rg-icon-sm" aria-hidden="true" />
+              {role.label}
+            </button>
+          ))}
         </form>
       </div>
     </main>

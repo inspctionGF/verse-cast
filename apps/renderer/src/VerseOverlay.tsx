@@ -36,6 +36,9 @@ import {
   usesVerseContentBoxLayout,
   usesVerseContainerFreeLayout,
   isVerseContainerEnabled,
+  buildCanvasValues,
+  isElementShown,
+  variablesIn,
   type CanvasDesign,
   type ContentPane,
   type VersePaneContext,
@@ -640,7 +643,15 @@ function CanvasScene({ state, theme, design, forceTransparent = false }: Overlay
   const durationMs = state.transition === 'cut' ? 0 : theme.transitionMs
   const { hidden, active, incoming, incomingOpacity } = useVerseCrossfade(state, durationMs)
   const transparent = forceTransparent || Boolean(theme.outputTransparent)
-  const nothing = { mode: state.mode, verses: [], layout: 'single' as const }
+  const around = { next: state.next, publicBlack: state.publicBlack }
+  const nothing = { mode: state.mode, verses: [], layout: 'single' as const, ...around }
+  const current = hidden ? nothing : { mode: 'verse' as const, verses: active.verses, layout: active.layout, ...around }
+  const drawn = state.off ? { ...design, elements: [] } : design
+  // Un canevas qui montre déjà le minuteur n'a pas besoin de celui de la sortie.
+  const values = buildCanvasValues(current, { minuteur: '00:00' })
+  const ownTimer = drawn.elements.some(
+    (element) => element.text && variablesIn(element.text.content).includes('minuteur') && isElementShown(element, current, values),
+  )
 
   return (
     <div className="verse-overlay-root" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
@@ -648,16 +659,16 @@ function CanvasScene({ state, theme, design, forceTransparent = false }: Overlay
         transparent ? null : <div style={{ position: 'absolute', inset: 0, background: '#000' }} />
       ) : (
         <CanvasLayer
-          design={design}
-          active={hidden ? nothing : { mode: 'verse', verses: active.verses, layout: active.layout }}
-          incoming={!hidden && incoming ? { mode: 'verse', verses: incoming.verses, layout: incoming.layout } : null}
+          design={drawn}
+          active={current}
+          incoming={!hidden && incoming ? { mode: 'verse', verses: incoming.verses, layout: incoming.layout, ...around } : null}
           incomingOpacity={incomingOpacity}
           transition={{ type: theme.transitionType ?? 'fade', durationMs }}
           transparent={transparent}
           clock={state.clock}
         />
       )}
-      {state.timer && state.mode !== 'black' ? <TimerOverlay timer={state.timer} theme={theme} /> : null}
+      {state.timer && state.mode !== 'black' && !ownTimer ? <TimerOverlay timer={state.timer} theme={theme} /> : null}
     </div>
   )
 }

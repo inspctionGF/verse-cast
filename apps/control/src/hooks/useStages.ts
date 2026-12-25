@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { StageConfig } from '@verse-cast/shared'
+import type { StageConfig, StageRole } from '@verse-cast/shared'
 import {
   createStage,
   deleteStage,
@@ -19,8 +19,8 @@ export function useStageActions(onReload: () => Promise<unknown>) {
   }, [])
 
   const addStage = useCallback(
-    async (name: string, templateStageId?: string) => {
-      await createStage(name, templateStageId)
+    async (name: string, templateStageId?: string, role?: StageRole) => {
+      await createStage(name, templateStageId, role)
       await reload()
     },
     [reload],

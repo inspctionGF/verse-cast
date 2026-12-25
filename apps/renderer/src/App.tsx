@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DisplayState, StageRegistry, WsMessage } from '@verse-cast/shared'
 import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
   DEFAULT_STAGE_ID,
   createEmptyDisplayState,
   parseWsMessage,
@@ -41,7 +43,21 @@ function isStageMessage(
   return false
 }
 
+/** Agrandit ou réduit l'image 1920 × 1080 pour tenir en entier dans l'écran. */
+function useFitScale(): number {
+  const measure = () => Math.min(window.innerWidth / CANVAS_WIDTH, window.innerHeight / CANVAS_HEIGHT) || 1
+  const [scale, setScale] = useState(measure)
+  useEffect(() => {
+    const update = () => setScale(measure())
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  return scale
+}
+
 export default function App() {
+  const scale = useFitScale()
   const stageId = useMemo(() => readStageIdFromUrl(), [])
   const [state, setState] = useState<DisplayState>(createEmptyDisplayState())
   const forceTransparent = isTransparentOutput()
@@ -121,10 +137,9 @@ export default function App() {
 
   return (
     <div className={`renderer-shell${shellTransparent ? ' renderer-shell-transparent' : ''}`}>
-      <VerseOverlay
-        state={state}
-        forceTransparent={overlayTransparent}
-      />
+      <div style={{ transform: scale === 1 ? undefined : `scale(${scale})` }}>
+        <VerseOverlay state={state} forceTransparent={overlayTransparent} />
+      </div>
     </div>
   )
 }

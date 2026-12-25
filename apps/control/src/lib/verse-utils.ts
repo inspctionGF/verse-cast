@@ -136,6 +136,14 @@ export function mergeVerses(verses: VerseResult[]): VerseResult | null {
   }
 }
 
+/** Découpe un passage en écrans de `perScreen` versets ; 0 garde tout sur un seul écran. */
+export function paginateVerses(verses: VerseResult[], perScreen: number): VerseResult[] {
+  const size = perScreen || Math.max(1, verses.length)
+  return Array.from({ length: Math.ceil(verses.length / size) }, (_, page) =>
+    mergeVerses(verses.slice(page * size, (page + 1) * size))!,
+  )
+}
+
 export type QueryIntent =
   | { kind: 'reference'; target: ParsedReference }
   | { kind: 'chapter'; target: ParsedReference }

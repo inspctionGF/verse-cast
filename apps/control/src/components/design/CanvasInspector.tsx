@@ -122,7 +122,7 @@ export function CanvasInspector(props: CanvasInspectorProps) {
   const { selected } = props
   return (
     <aside className="rg-panel rg-design-style" aria-label="Réglages">
-      {selected.length === 0 ? <PagePanel {...props} /> : <ObjectPanel {...props} />}
+      {selected.length === 0 ? <PagePanel {...props} /> : <ObjectPanel key={selected[0]!.text ? 'texte' : 'forme'} {...props} />}
     </aside>
   )
 }
@@ -178,7 +178,7 @@ function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTempla
 const TemplateThumbnail = memo(function TemplateThumbnail({ id, kind }: { id: string; kind: ContentKind }) {
   const state = useMemo(() => {
     const canvas = CANVAS_TEMPLATES.find((template) => template.id === id)!.create()
-    return sampleState({ ...DEFAULT_THEME, canvas }, kind, id === 'accueil' ? 'empty' : id === 'colonnes' ? 'dual' : 'short')
+    return sampleState({ ...DEFAULT_THEME, canvas }, kind, id === 'accueil' || id === 'horloge' ? 'empty' : id === 'colonnes' ? 'dual' : 'short')
   }, [id, kind])
   return (
     <span className="rg-tile-screen" aria-hidden="true">

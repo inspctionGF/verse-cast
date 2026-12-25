@@ -192,6 +192,12 @@ export interface DisplayState {
   theme: ThemeConfig
   transition?: DisplayTransition
   timer?: TimerOverlayState
+  /** Ce qui vient après, sur un retour scène : élément suivant du déroulé. */
+  next?: string
+  /** L'écran noir est mis pour le public, mais cette sortie continue. */
+  publicBlack?: boolean
+  /** Sortie désactivée : aucun objet du canevas ne doit s'afficher. */
+  off?: boolean
   /** Minuteur en cours, pour un canevas qui l'affiche lui-même. */
   clock?: Pick<TimerOverlayState, 'run' | 'serverNow'>
 }

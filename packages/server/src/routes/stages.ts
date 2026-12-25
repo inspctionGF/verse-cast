@@ -27,13 +27,17 @@ const stageIdsBody = z.object({
   stageIds: z.array(z.string().min(1)).optional(),
 })
 
+const stageRoleSchema = z.enum(['public', 'scene', 'horloge'])
+
 const createStageBody = z.object({
   name: z.string().min(1),
   templateStageId: z.string().optional(),
+  role: stageRoleSchema.default('public'),
 })
 
 const updateStageBody = z.object({
   name: z.string().min(1).optional(),
+  role: stageRoleSchema.optional(),
   enabled: z.boolean().optional(),
   themeId: z.string().optional(),
   themeOverrides: themeConfigSchema.partial().optional(),
@@ -50,8 +54,8 @@ const updateStageBody = z.object({
   output: z
     .object({
       transparent: z.boolean().optional(),
-      width: z.number().optional(),
-      height: z.number().optional(),
+      width: z.number().int().min(320).max(7680).optional(),
+      height: z.number().int().min(240).max(4320).optional(),
     })
     .optional(),
   ndi: z
@@ -93,6 +97,7 @@ const stageNdiBody = z.object({
 function patchAffectsDisplay(body: z.infer<typeof updateStageBody>): boolean {
   return (
     body.enabled !== undefined ||
+    body.role !== undefined ||
     body.themeId !== undefined ||
     body.themeOverrides !== undefined ||
     body.contentOverride !== undefined ||
@@ -125,7 +130,7 @@ export function registerStageRoutes(
   app.post('/api/stages', async (request, reply) => {
     try {
       const body = createStageBody.parse(request.body ?? {})
-      const stage = createStage(body.name, body.templateStageId)
+      const stage = createStage(body.name, body.templateStageId, body.role)
       broadcastStageRegistry(wsHub)
       return { ok: true, stage, ...getRuntimeStageResponse(programManager, stageManager) }
     } catch (error) {

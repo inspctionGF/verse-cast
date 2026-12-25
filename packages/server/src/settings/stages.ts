@@ -1,8 +1,9 @@
-import type { ProgramState, StageConfig, StageRegistry, StageThemeDraft, ThemeConfig } from '@verse-cast/shared'
+import type { ProgramState, StageConfig, StageRegistry, StageRole, StageThemeDraft, ThemeConfig } from '@verse-cast/shared'
 import {
   DEFAULT_STAGE_ID,
   DEFAULT_THEME,
   MAX_STAGES,
+  STAGE_ROLES,
   createDefaultStageRegistry,
   createDefaultStages,
   getThemePreset,
@@ -81,7 +82,14 @@ function validateStageRegistry(registry: StageRegistry): void {
   }
 }
 
-export function createStage(name: string, templateStageId?: string): StageConfig {
+function freeNdiName(base: string, stages: StageConfig[]): string {
+  const taken = new Set(stages.map((stage) => stage.ndi.sourceName.toLowerCase()))
+  let name = base
+  for (let index = 2; taken.has(name.toLowerCase()); index += 1) name = `${base}-${index}`
+  return name
+}
+
+export function createStage(name: string, templateStageId?: string, role: StageRole = 'public'): StageConfig {
   const registry = getStageRegistry()
   if (registry.stages.length >= MAX_STAGES) {
     throw new Error(`Maximum ${MAX_STAGES} sorties autorisées.`)
@@ -93,15 +101,24 @@ export function createStage(name: string, templateStageId?: string): StageConfig
     createDefaultStages()[0]!
 
   const id = `stage-${Date.now()}`
-  const stage: StageConfig = {
-    ...structuredClone(template),
-    id,
-    name: name.trim() || 'Nouvelle sortie',
-    ndi: {
-      ...template.ndi,
-      sourceName: `VerseCast-${id.slice(-6)}`,
-    },
-  }
+  const fresh = createDefaultStages()[0]!
+  const stage: StageConfig =
+    role === 'public'
+      ? {
+          ...structuredClone(template),
+          role,
+          ndi: { ...template.ndi, sourceName: `VerseCast-${id.slice(-6)}` },
+        }
+      : {
+          ...fresh,
+          role,
+          themeId: STAGE_ROLES.find((item) => item.id === role)!.themeId,
+          ndi: { enabled: false, sourceName: freeNdiName(role === 'scene' ? 'VerseCast-Scene' : 'VerseCast-Horloge', registry.stages) },
+        }
+  stage.id = id
+  stage.name = name.trim() || 'Nouvelle sortie'
+  // Deux sorties ne doivent pas se disputer le même projecteur.
+  stage.electron = { openOnStart: false, displayId: null }
 
   registry.stages.push(stage)
   if (stage.enabled) {

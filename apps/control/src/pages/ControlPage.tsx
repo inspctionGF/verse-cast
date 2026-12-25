@@ -67,6 +67,7 @@ import { useStableCallback } from '../hooks/useStableCallback'
 import { useStageActions } from '../hooks/useStages'
 import { useIntegratedTitleBar } from '../hooks/useVerseCastDesktop'
 import {
+  addAllToQueue,
   addToQueue,
   clearHistory,
   clearQueue,
@@ -89,6 +90,7 @@ import {
 import {
   liveReferenceLabel,
   mergeVerses,
+  paginateVerses,
   parseQuery,
   queueItemToSearchResult,
   referenceCovers,
@@ -98,7 +100,10 @@ import {
 } from '../lib/verse-utils'
 
 interface Selection {
+  /** Ce que montre l'aperçu : un verset, une diapositive, ou un écran du passage. */
   verse: Slide
+  /** Versets du passage sélectionné, quand il en compte plusieurs. */
+  range?: VerseResult[]
   /** Traductions propres à l'élément (déroulé, historique) ; sinon réglages de l'opérateur. */
   options: VerseSelectionOptions | null
   queueId: string | null
@@ -119,6 +124,16 @@ const WORKSPACES: readonly StudioWorkspaceId[] = ['direct', 'preparation', 'sort
 const SEARCH_DELAY_MS = 220
 const OFFLINE_GRACE_MS = 1500
 const OVERLAY_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .vc-combobox-menu'
+
+/** Écrans successifs d'une sélection, et rang de celui qui est en aperçu. */
+function paginate(item: Selection, perScreen: number): { pages: Slide[]; index: number } {
+  if (!item.range) return { pages: [item.verse], index: 0 }
+  const pages = paginateVerses(item.range, perScreen).map((page) => ({
+    ...page,
+    translationCode: item.verse.translationCode,
+  }))
+  return { pages, index: Math.max(0, pages.findLastIndex((page) => page.verse <= item.verse.verse)) }
+}
 
 const fromQueue = (item: QueuedVerse): Selection => ({
   verse: queueItemToSearchResult(item),
@@ -284,6 +299,12 @@ function ControlDeck() {
 
   // --- Grille : chapitre ouvert ou résultats de recherche ----------------------------------
 
+  const toRangeSelection = useStableCallback((verses: VerseResult[]): Selection | null => {
+    const [verse] = paginateVerses(verses, deck.versesPerScreen)
+    if (!verse) return null
+    return { verse, range: verses.length > 1 ? verses : undefined, options: null, queueId: null, origin: 'chapter' }
+  })
+
   const settleSearch = useStableCallback((found: Selection | null) => {
     setSearching(false)
     if (!submitWhenReadyRef.current) return
@@ -304,13 +325,12 @@ function ControlDeck() {
           settleSearch(null)
           return
         }
-        const verse = mergeVerses(verses.filter((item) => item.verse >= jump.start && item.verse <= jump.end))
-        if (!verse) {
+        const found = toRangeSelection(verses.filter((item) => item.verse >= jump.start && item.verse <= jump.end))
+        if (!found) {
           setSearchError('Cette référence n’existe pas dans cette traduction.')
           settleSearch(null)
           return
         }
-        const found: Selection = { verse, options: null, queueId: null, origin: 'chapter' }
         setSelection(found)
         settleSearch(found)
       })
@@ -323,7 +343,7 @@ function ControlDeck() {
     return () => {
       cancelled = true
     }
-  }, [passage, translation, connection, setSelection, settleSearch])
+  }, [passage, translation, connection, setSelection, settleSearch, toRangeSelection])
 
   const openSong = loadedSong?.id === openSongId ? loadedSong : null
   const songSlides = useMemo(() => (openSong ? songToSlides(openSong) : []), [openSong])
@@ -441,6 +461,23 @@ function ControlDeck() {
     }
   }
 
+  const screens = selection ? paginate(selection, deck.versesPerScreen) : null
+  const screenRequests = selection && screens ? screens.pages.map((verse) => toRequest({ ...selection, verse })) : []
+  const range = selection?.range ? mergeVerses(selection.range) : null
+
+  const siblingScreen = (item: Selection, step: number): Selection | null => {
+    const { pages, index } = paginate(item, deck.versesPerScreen)
+    const verse = pages[index + step]
+    return verse ? { ...item, verse } : null
+  }
+
+  const handleVersesPerScreenChange = (count: number) => {
+    deck.setVersesPerScreen(count)
+    if (!selection?.range) return
+    const { pages, index } = paginate(selection, count)
+    setSelection({ ...selection, verse: pages[index]! })
+  }
+
   // L'aperçu applique la traduction imposée par la sortie suivie, comme le fera le programme.
   const request = selection ? toRequest(selection) : null
   const stageContent = previewStage?.contentOverride
@@ -510,6 +547,11 @@ function ControlDeck() {
         return
       }
     }
+    const nextScreen = siblingScreen(sent, 1)
+    if (nextScreen) {
+      setSelection(nextScreen)
+      return
+    }
     if (sent.origin === 'chapter') {
       const last = chapterVerses.findLastIndex((verse) => referenceCovers(sent.verse.reference, verse.reference))
       const following = last >= 0 ? chapterVerses[last + 1] : undefined
@@ -565,7 +607,8 @@ function ControlDeck() {
   const choose = (item: Selection) => {
     setSelection(item)
     setConfirming(null)
-    if (directMode && connected) void send(item, false)
+    // Un passage est lu à la suite : son écran suivant passe aussitôt en aperçu.
+    if (directMode && connected) void send(item, siblingScreen(item, 1) !== null)
   }
 
   const toSlideSelection = (slide: Slide): Selection => ({
@@ -577,11 +620,11 @@ function ControlDeck() {
 
   const handleSlideSelect = useStableCallback((slide: Slide, extend: boolean) => {
     if (extend && source === 'chapter' && !slide.song && selection?.origin === 'chapter') {
-      const anchor = chapterVerses.findIndex((verse) => verse.verse === selection.verse.verse)
+      const anchor = chapterVerses.findIndex((verse) => verse.verse === (selection.range?.[0] ?? selection.verse).verse)
       const target = chapterVerses.findIndex((verse) => verse.id === slide.id)
       if (anchor >= 0 && target >= 0) {
-        const range = mergeVerses(chapterVerses.slice(Math.min(anchor, target), Math.max(anchor, target) + 1))
-        if (range) choose(toSlideSelection(range))
+        const extended = toRangeSelection(chapterVerses.slice(Math.min(anchor, target), Math.max(anchor, target) + 1))
+        if (extended) choose(extended)
         return
       }
     }
@@ -595,6 +638,21 @@ function ControlDeck() {
   })
 
   const queueSelection = useStableCallback((item: Selection) => {
+    const { pages } = paginate(item, deck.versesPerScreen)
+    if (pages.length > 1) {
+      const fresh = pages
+        .map((verse) => toRequest({ ...item, verse }))
+        .filter(({ reference }) => !isVerseInQueue(reference, queue))
+      if (fresh.length === 0) {
+        notify('Ce passage est déjà dans le déroulé.')
+        return
+      }
+      void run(async () => {
+        setQueue((await addAllToQueue(fresh)).queue)
+        notify(`${fresh.length} écran${fresh.length > 1 ? 's ajoutés' : ' ajouté'} au déroulé.`)
+      })
+      return
+    }
     const { reference, translation: code, dual, secondaryTranslation, song } = toRequest(item)
     if (isVerseInQueue(reference, queue, song)) {
       notify(`${reference} est déjà dans le déroulé.`)
@@ -605,7 +663,10 @@ function ControlDeck() {
     })
   })
 
-  const handleSlideQueue = useStableCallback((slide: Slide) => queueSelection(toSlideSelection(slide)))
+  const handleSlideQueue = useStableCallback((slide: Slide) => {
+    const inRange = source === 'chapter' && selection?.range && targetCovers(range, slide)
+    queueSelection(inRange ? selection : toSlideSelection(slide))
+  })
 
   const toggleBlack = useStableCallback(() => {
     // Hors du verrou `run` : l'écran noir doit répondre même pendant un envoi.
@@ -727,9 +788,16 @@ function ControlDeck() {
   const gridColumns = layoutMode === 'compact' ? 2 : layoutMode === 'split' ? Math.min(columns, 3) : columns
 
   const moveInGrid = (key: string) => {
+    const screenStep = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0
+    const sibling = selection && screenStep ? siblingScreen(selection, screenStep) : null
+    if (sibling) {
+      setSelection(sibling)
+      return
+    }
     if (slides.length === 0) return
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -gridColumns, ArrowDown: gridColumns }[key]!
-    const current = slides.findIndex((slide) => targetCovers(selection?.verse, slide))
+    const covers = (slide: Slide) => targetCovers(selection?.verse, slide)
+    const current = step > 0 ? slides.findLastIndex(covers) : slides.findIndex(covers)
     const target = current < 0 ? 0 : current + step
     const slide = slides[target]
     if (slide) setSelection(toSlideSelection(slide))
@@ -916,7 +984,7 @@ function ControlDeck() {
       onClick={releaseFocus}
     >
       <DesktopTitleBar />
-      <TransportBar space={workspace} black={state.mode === 'black'} onToggleBlack={toggleBlack}>
+      <TransportBar space={workspace} black={state.mode === 'black' || Boolean(state.publicBlack)} onToggleBlack={toggleBlack}>
         <Omnibox
           value={query}
           error={searchError}
@@ -1012,7 +1080,7 @@ function ControlDeck() {
           translations={translations}
           onToggleLive={handleToggleLive}
           onUpdateStage={handleUpdateStage}
-          onCreateStage={(name) => void run(() => addStage(name, previewStageId))}
+          onCreateStage={(name, role) => void run(() => addStage(name, previewStage?.role ? undefined : previewStageId, role))}
           onDeleteStage={(stageId) => void run(() => removeStage(stageId))}
           onCustomizeStage={openDesign}
           onOpenProjection={setProjectionStageId}
@@ -1050,6 +1118,9 @@ function ControlDeck() {
               columns={gridColumns}
               preview={selection?.verse ?? null}
               previewTranslation={content.translation}
+              range={range}
+              versesPerScreen={deck.versesPerScreen}
+              onVersesPerScreenChange={handleVersesPerScreenChange}
               program={programTarget}
               programTranslation={state.verses[0]?.translationCode ?? null}
               queue={queue}
@@ -1102,7 +1173,7 @@ function ControlDeck() {
                   agendas={agendas.agendas}
                   selectedAgenda={agendas.selectedAgenda}
                   missingSongs={agendas.missingSongs}
-                  candidate={request && { ...request, reference: request.reference }}
+                  candidates={screenRequests}
                   onPreviewItem={(item) => choose({ ...fromQueue({ ...item, id: '', addedAt: 0 }), queueId: null })}
                   queue={queue}
                   busy={busy}
@@ -1127,7 +1198,15 @@ function ControlDeck() {
                 loading={previewLoading}
                 error={previewError}
                 content={content}
-                inQueue={Boolean(previewReference && isVerseInQueue(previewReference, queue, selection?.verse.song))}
+                inQueue={
+                  screenRequests.length > 0 &&
+                  screenRequests.every(({ reference, song }) => isVerseInQueue(reference, queue, song))
+                }
+                passage={
+                  range && screens && screens.pages.length > 1
+                    ? { reference: range.reference, page: screens.index + 1, pages: screens.pages.length }
+                    : null
+                }
                 busy={busy}
                 translations={translations}
                 stage={previewStage}

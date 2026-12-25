@@ -151,7 +151,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
   }
 
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || naming) return
+    if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || naming) return
     const key = event.key.toLowerCase()
     const typing = event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLInputElement && event.target.type !== 'range' && event.target.type !== 'color')
     const run = key === 's' ? save : typing ? null : key === 'z' ? (event.shiftKey ? draft.redo : draft.undo) : key === 'y' ? draft.redo : null

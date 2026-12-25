@@ -21,8 +21,8 @@ interface AgendaPanelProps {
   selectedAgenda: ServiceAgenda | null
   queue: QueuedVerse[]
   missingSongs: string[]
-  /** Élément en aperçu, qui peut rejoindre l'agenda ouvert. */
-  candidate: AgendaVerseItem | null
+  /** Écrans en aperçu, qui peuvent rejoindre l'agenda ouvert. */
+  candidates: AgendaVerseItem[]
   busy: boolean
   onPreviewItem: (item: AgendaVerseItem) => void
   onRefresh: () => void
@@ -59,7 +59,7 @@ export function AgendaPanel({
   selectedAgenda,
   queue,
   missingSongs,
-  candidate,
+  candidates,
   busy,
   onPreviewItem,
   onRefresh,
@@ -287,7 +287,7 @@ export function AgendaPanel({
               <AgendaItems
                 agenda={selectedAgenda}
                 missingSongs={missingSongs}
-                candidate={candidate}
+                candidates={candidates}
                 busy={busy}
                 onPreview={onPreviewItem}
                 onChange={(items) => void onUpdate(selectedAgenda.id, { items })}

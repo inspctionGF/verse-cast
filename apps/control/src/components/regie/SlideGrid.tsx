@@ -9,7 +9,9 @@ import {
   type ThemeConfig,
   type VerseResult,
 } from '@verse-cast/shared'
+import { VERSES_PER_SCREEN } from '../../hooks/useDeckSettings'
 import { targetCovers, type SlideTarget } from '../../lib/verse-utils'
+import { Combobox } from '../Combobox'
 
 export type Slide = (SearchResult | VerseResult) & { label?: string }
 
@@ -26,16 +28,25 @@ interface SlideGridProps {
   columns: number
   preview: SlideTarget | null
   previewTranslation: string | null
+  /** Plage sélectionnée, projetée écran par écran. */
+  range: SlideTarget | null
+  versesPerScreen: number
   program: SlideTarget | null
   programTranslation: string | null
   queue: QueuedVerse[]
   canSend: boolean
   onSourceChange: (source: 'chapter' | 'results') => void
   onColumnsChange: (columns: number) => void
+  onVersesPerScreenChange: (count: number) => void
   onSelect: (slide: Slide, extend: boolean) => void
   onQueue: (slide: Slide) => void
   onSend: (slide: Slide) => void
 }
+
+const PER_SCREEN_OPTIONS = VERSES_PER_SCREEN.map((count) => ({
+  value: String(count),
+  label: count === 0 ? 'Tout ensemble' : `${count} par écran`,
+}))
 
 export const GRID_COLUMNS = { min: 2, max: 10 } as const
 
@@ -44,6 +55,7 @@ interface SlideCardProps {
   label: string
   isPreview: boolean
   isProgram: boolean
+  inRange: boolean
   queueIndex: number
   canSend: boolean
   onSelect: SlideGridProps['onSelect']
@@ -56,16 +68,18 @@ const SlideCard = memo(function SlideCard({
   label,
   isPreview,
   isProgram,
+  inRange,
   queueIndex,
   canSend,
   onSelect,
   onQueue,
   onSend,
 }: SlideCardProps) {
-  const states = [isProgram ? 'au programme' : '', isPreview ? 'en aperçu' : ''].filter(Boolean).join(', ')
+  const queueLabel = inRange ? 'Ajouter la sélection au déroulé' : 'Ajouter au déroulé'
+  const states = [isProgram ? 'au programme' : '', isPreview ? 'en aperçu' : '', inRange ? 'dans la sélection' : ''].filter(Boolean).join(', ')
 
   return (
-    <li className="rg-slide" data-preview={isPreview || undefined} data-program={isProgram || undefined}>
+    <li className="rg-slide" data-range={inRange || undefined} data-preview={isPreview || undefined} data-program={isProgram || undefined}>
       <button
         type="button"
         className="rg-slide-main"
@@ -75,6 +89,7 @@ const SlideCard = memo(function SlideCard({
         onClick={(event) => onSelect(slide, event.shiftKey)}
         onContextMenu={(event) => {
           event.preventDefault()
+          event.currentTarget.blur()
           onQueue(slide)
         }}
       >
@@ -93,8 +108,8 @@ const SlideCard = memo(function SlideCard({
       <span className="rg-slide-actions">
         <button
           type="button"
-          title="Ajouter au déroulé"
-          aria-label={`Ajouter ${slide.reference} au déroulé`}
+          title={queueLabel}
+          aria-label={inRange ? queueLabel : `Ajouter ${slide.reference} au déroulé`}
           onClick={() => onQueue(slide)}
         >
           <ListPlus className="rg-icon-sm" />
@@ -126,12 +141,15 @@ export function SlideGrid({
   columns,
   preview,
   previewTranslation,
+  range,
+  versesPerScreen,
   program,
   programTranslation,
   queue,
   canSend,
   onSourceChange,
   onColumnsChange,
+  onVersesPerScreenChange,
   onSelect,
   onQueue,
   onSend,
@@ -180,7 +198,17 @@ export function SlideGrid({
         ) : null}
         <span className="rg-spacer" />
         {source === 'chapter' && !isSong && slides.length > 0 ? (
-          <span className="rg-hint rg-hint-optional">Maj+clic pour une plage</span>
+          <>
+            <span className="rg-hint rg-hint-optional">Maj+clic pour une plage</span>
+            <span className="rg-per-screen" title="Versets d'une plage affichés ensemble">
+              <Combobox
+                value={String(versesPerScreen)}
+                options={PER_SCREEN_OPTIONS}
+                ariaLabel="Versets par écran"
+                onChange={(value) => onVersesPerScreenChange(Number(value))}
+              />
+            </span>
+          </>
         ) : null}
         <label className="rg-zoom" title="Nombre de colonnes">
           <ZoomIn className="rg-icon-sm" aria-hidden="true" />
@@ -206,6 +234,7 @@ export function SlideGrid({
               label={slide.label ? slide.label : source === 'chapter' ? String(slide.verse) : `${slide.reference}${manyTranslations ? ` · ${slide.translationCode}` : ''}`}
               isPreview={matches(slide, preview, previewTranslation)}
               isProgram={matches(slide, program, programTranslation)}
+              inRange={source === 'chapter' && targetCovers(range, slide)}
               queueIndex={queue.findIndex((item) => targetCovers(item, slide))}
               canSend={canSend}
               onSelect={onSelect}

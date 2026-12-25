@@ -6,23 +6,32 @@ interface AgendaItemsProps {
   agenda: ServiceAgenda
   /** Chants cités par l'agenda mais absents de la bibliothèque. */
   missingSongs: string[]
-  /** Élément en aperçu, prêt à être ajouté. */
-  candidate: AgendaVerseItem | null
+  /** Élément en aperçu, prêt à être ajouté ; un passage donne un élément par écran. */
+  candidates: AgendaVerseItem[]
   busy: boolean
   onPreview: (item: AgendaVerseItem) => void
   onChange: (items: AgendaVerseItem[]) => void
 }
 
 /** Contenu d'un agenda : versets et chants se préparent ici sans toucher au déroulé en cours. */
-export function AgendaItems({ agenda, missingSongs, candidate, busy, onPreview, onChange }: AgendaItemsProps) {
+export function AgendaItems({ agenda, missingSongs, candidates, busy, onPreview, onChange }: AgendaItemsProps) {
   const { items } = agenda
-  const present =
-    candidate !== null &&
-    items.some((item) =>
-      item.song || candidate.song
-        ? songCuesMatch(item.song, candidate.song)
-        : item.reference === candidate.reference && item.translation === candidate.translation,
-    )
+  const fresh = candidates.filter(
+    (candidate) =>
+      !items.some((item) =>
+        item.song || candidate.song
+          ? songCuesMatch(item.song, candidate.song)
+          : item.reference === candidate.reference && item.translation === candidate.translation,
+      ),
+  )
+  const [first] = candidates
+  const label = !first
+    ? 'Mettez un élément en aperçu pour l’ajouter'
+    : fresh.length === 0
+      ? `${candidates.length > 1 ? 'Le passage' : first.reference} est déjà ici`
+      : candidates.length > 1
+        ? `Ajouter le passage (${fresh.length} écran${fresh.length > 1 ? 's' : ''})`
+        : `Ajouter ${first.reference}`
 
   const move = (index: number, step: 1 | -1) => {
     const next = [...items]
@@ -35,13 +44,11 @@ export function AgendaItems({ agenda, missingSongs, candidate, busy, onPreview, 
       <button
         type="button"
         className="rg-btn rg-agenda-add"
-        disabled={busy || !candidate || present}
-        onClick={() => candidate && onChange([...items, candidate])}
+        disabled={busy || fresh.length === 0}
+        onClick={() => onChange([...items, ...fresh])}
       >
         <Plus className="rg-icon-sm" aria-hidden="true" />
-        <span>
-          {!candidate ? 'Mettez un élément en aperçu pour l’ajouter' : present ? `${candidate.reference} est déjà ici` : `Ajouter ${candidate.reference}`}
-        </span>
+        <span>{label}</span>
       </button>
       {items.length === 0 ? (
         <p className="vc-agenda-detail-empty">Cet agenda est vide.</p>
