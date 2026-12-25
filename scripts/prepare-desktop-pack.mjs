@@ -1,5 +1,5 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -67,6 +67,14 @@ function collectTransitiveDeps(seedNames) {
   return collected
 }
 
+/** better-sqlite3 livre les sources SQLite et les binaires de tous les systèmes : seul le nôtre est utile. */
+function isNeeded(name, path) {
+  if (name !== 'better-sqlite3') return true
+  const [folder, file] = path.split(sep)
+  if (folder === 'prebuilds' && file) return file.startsWith(`${process.platform}-`)
+  return folder !== 'deps' && folder !== 'src'
+}
+
 function copyModule(name, targetRoot) {
   const source = resolveModulePath(name)
   if (!source) {
@@ -75,7 +83,7 @@ function copyModule(name, targetRoot) {
   }
   const target = join(targetRoot, name)
   mkdirSync(dirname(target), { recursive: true })
-  cpSync(source, target, { recursive: true })
+  cpSync(source, target, { recursive: true, filter: (path) => isNeeded(name, relative(source, path)) })
 }
 
 rmSync(PACK_DIR, { recursive: true, force: true })
@@ -83,6 +91,7 @@ mkdirSync(SERVER_DIR, { recursive: true })
 mkdirSync(NODE_MODULES, { recursive: true })
 
 cpSync(join(ROOT, 'packages/server/dist'), SERVER_DIR, { recursive: true })
+writeFileSync(join(SERVER_DIR, 'package.json'), JSON.stringify({ type: 'module' }, null, 2))
 
 mkdirSync(join(NODE_MODULES, '@verse-cast/shared'), { recursive: true })
 writeFileSync(

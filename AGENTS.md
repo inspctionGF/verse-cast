@@ -8,5 +8,5 @@
 - `npm run dev` libère les ports 3847 à 3849 en arrêtant les processus qui les occupent.
 - Pour tester sans toucher aux données réelles, lancer le serveur avec `PORT`, `SETTINGS_PATH`, `AGENDAS_PATH`, `SONGS_DB_PATH`, `CONTROL_DIST` et `RENDERER_DIST` pointant vers un dossier temporaire.
 - `VerseOverlay.tsx` et `useVerseCrossfade.ts` existent en double (`apps/control` et `apps/renderer`) : modifier les deux.
-- better-sqlite3 : electron-builder écrase le binaire de `node_modules` avec la version Electron. Le serveur charge une copie par ABI de Node (`node_modules/.cache/verse-cast`), préparée par `npm run rebuild:sqlite`.
+- better-sqlite3 (v13 et plus) embarque un binaire commun à Node et Electron : aucune recompilation. Le paquet bureau ne garde que ceux du système courant (`scripts/prepare-desktop-pack.mjs`).
 - Chants : bibliothèque dans `songs.sqlite`, à côté de `settings.json`. Module natif écrit sans code de LyricDisplay (GPL-3.0) : ne rien en copier, la licence de VerseCast est MIT/Apache-2.0.

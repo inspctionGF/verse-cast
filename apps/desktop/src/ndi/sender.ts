@@ -307,7 +307,7 @@ export class NdiFrameSender {
         return
       }
 
-      const buffer = image.getBitmap()
+      const buffer = image.toBitmap()
       const lineStrideBytes = width * 4
 
       await this.sender.video({

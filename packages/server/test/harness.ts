@@ -9,7 +9,6 @@ import {
   insertTranslation,
   insertVerses,
 } from '../../bible-data/src/schema.js'
-import { resolveSqliteBinding } from '../src/native-binding.js'
 
 const VERSES = [
   { code: 'LSG', name: 'Louis Segond', language: 'fr', prefix: 'Verset' },
@@ -17,7 +16,7 @@ const VERSES = [
 ]
 
 function createBible(path: string): void {
-  const db = new Database(path, { nativeBinding: resolveSqliteBinding() })
+  const db = new Database(path)
   createSchema(db)
   const john = getBookByOrder(43)!
   for (const { code, name, language, prefix } of VERSES) {

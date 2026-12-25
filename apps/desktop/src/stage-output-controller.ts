@@ -24,6 +24,11 @@ function buildStageSyncKey(stage: StageConfig): string {
 }
 
 const OFFSCREEN_POSITION = -32000
+/**
+ * Une fenêtre de rendu hors écran n'est jamais visible. Placée à l'origine et sans cadre épais, elle
+ * garde sa taille exacte en 1920 × 1080 même quand Windows agrandit l'affichage (125 %, 150 %).
+ */
+const OFFSCREEN_RENDER_POSITION = 0
 
 type StageWindowMode = 'background' | 'projection' | 'preview'
 
@@ -448,19 +453,20 @@ export class StageOutputController {
       win.setFullScreen(false)
     }
 
+    const position = win.webContents.isOffscreen() ? OFFSCREEN_RENDER_POSITION : OFFSCREEN_POSITION
     const current = win.getBounds()
     const targetWidth = stage.output.width
     const targetHeight = stage.output.height
     if (
-      current.x !== OFFSCREEN_POSITION ||
-      current.y !== OFFSCREEN_POSITION ||
+      current.x !== position ||
+      current.y !== position ||
       current.width !== targetWidth ||
       current.height !== targetHeight
     ) {
       win.setBounds(
         {
-          x: OFFSCREEN_POSITION,
-          y: OFFSCREEN_POSITION,
+          x: position,
+          y: position,
           width: targetWidth,
           height: targetHeight,
         },
@@ -590,13 +596,15 @@ export class StageOutputController {
 
     const isBackground = nextMode === 'background'
     const displayBounds = nextMode === 'projection' ? resolveDisplayBounds(stage) : null
+    const hiddenPosition = isBackground ? OFFSCREEN_RENDER_POSITION : OFFSCREEN_POSITION
 
     const created = new ElectronBrowserWindow({
       width: stage.output.width,
       height: stage.output.height,
-      x: displayBounds?.x ?? OFFSCREEN_POSITION,
-      y: displayBounds?.y ?? OFFSCREEN_POSITION,
+      x: displayBounds?.x ?? hiddenPosition,
+      y: displayBounds?.y ?? hiddenPosition,
       frame: false,
+      thickFrame: !isBackground,
       resizable: !isBackground,
       fullscreenable: nextMode !== 'background',
       transparent: stage.output.transparent,

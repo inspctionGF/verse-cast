@@ -9,27 +9,23 @@
     "apps/*"
   ],
   "scripts": {
-    "predev": "node scripts/free-dev-ports.mjs && npm run rebuild:sqlite && npm run build -w @verse-cast/shared",
+    "predev": "node scripts/free-dev-ports.mjs && npm run build -w @verse-cast/shared",
     "ports:free": "node scripts/free-dev-ports.mjs",
-    "predev:all": "node scripts/free-dev-ports.mjs && npm run rebuild:sqlite && npm run build -w @verse-cast/shared",
+    "predev:all": "node scripts/free-dev-ports.mjs && npm run build -w @verse-cast/shared",
     "dev": "cross-env PORT=3847 VERSE_CAST_MULTI_DEV=1 concurrently -n server,control,renderer -c blue,green,magenta \"npm run dev -w @verse-cast/server\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/control\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/renderer\"",
     "dev:all": "cross-env PORT=3847 VERSE_CAST_MULTI_DEV=1 concurrently -n server,control,renderer,desktop -c blue,green,magenta,cyan \"npm run dev -w @verse-cast/server\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/control\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/renderer\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health http-get://127.0.0.1:3848 http-get://127.0.0.1:3849/output/ && npm run dev -w @verse-cast/desktop\"",
     "build": "npm run build -w @verse-cast/shared && npm run build -w @verse-cast/control && npm run build -w @verse-cast/renderer && npm run build -w @verse-cast/server && npm run build -w @verse-cast/desktop",
-    "predb:import": "npm run rebuild:sqlite",
     "db:import": "npm run import -w @verse-cast/bible-data",
-    "prestart": "npm run rebuild:sqlite",
     "start": "npm run start -w @verse-cast/server",
     "dev:desktop": "node scripts/free-dev-ports.mjs && cross-env PORT=3847 VERSE_CAST_MULTI_DEV=1 concurrently -n server,control,renderer,desktop -c blue,green,magenta,cyan \"npm run dev -w @verse-cast/server\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/control\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health && npm run dev -w @verse-cast/renderer\" \"wait-on -t 120000 http-get://127.0.0.1:3847/api/health http-get://127.0.0.1:3848 http-get://127.0.0.1:3849/output/ && npm run dev -w @verse-cast/desktop\"",
-    "predev:desktop": "node scripts/free-dev-ports.mjs && npm run rebuild:sqlite && npm run build -w @verse-cast/shared && npm run build -w @verse-cast/desktop",
+    "predev:desktop": "node scripts/free-dev-ports.mjs && npm run build -w @verse-cast/shared && npm run build -w @verse-cast/desktop",
     "dist:desktop": "node scripts/dist-desktop.mjs",
     "dist:desktop:publish": "node scripts/dist-desktop.mjs --publish",
     "icons:generate": "node scripts/generate-app-icons.mjs",
-    "bench:search": "npm run rebuild:sqlite && tsx scripts/bench-search.mjs",
+    "bench:search": "tsx scripts/bench-search.mjs",
     "lint": "eslint .",
-    "pretest": "npm run rebuild:sqlite && npm run build -w @verse-cast/shared",
-    "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\"",
-    "postinstall": "node scripts/rebuild-better-sqlite3.mjs",
-    "rebuild:sqlite": "node scripts/rebuild-better-sqlite3.mjs"
+    "pretest": "npm run build -w @verse-cast/shared",
+    "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\""
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

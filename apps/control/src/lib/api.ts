@@ -1,4 +1,5 @@
 import type {
+  AgendaExport,
   DisplayState,
   DisplayTransition,
   HistoryEntry,
@@ -489,12 +490,14 @@ export function loadAgendaIntoQueue(id: string): Promise<{
   return requestJson(`/api/agendas/${encodeURIComponent(id)}/load`, { method: 'POST' })
 }
 
-export function downloadAgendaFile(agenda: ServiceAgenda, filename?: string): void {
+/** Télécharge l'agenda avec les paroles des chants qu'il contient. */
+export async function downloadAgendaFile(id: string): Promise<void> {
+  const agenda = await requestJson<AgendaExport>(`/api/agendas/${encodeURIComponent(id)}/export`)
   const blob = new Blob([JSON.stringify(agenda, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = filename ?? `${agenda.name.replace(/[^\w\-]+/g, '_')}.versecast-agenda.json`
+  anchor.download = `${agenda.name.replace(/[^\w\-]+/g, '_')}.versecast-agenda.json`
   anchor.click()
   URL.revokeObjectURL(url)
 }

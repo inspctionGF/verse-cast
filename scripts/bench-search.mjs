@@ -2,7 +2,6 @@ import Database from 'better-sqlite3'
 import { existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveSqliteBinding } from '../packages/server/src/native-binding.ts'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DB_PATH = join(__dirname, '..', 'data', 'bible.sqlite')
@@ -25,7 +24,7 @@ if (!existsSync(DB_PATH)) {
   process.exit(1)
 }
 
-const db = new Database(DB_PATH, { readonly: true, nativeBinding: resolveSqliteBinding() })
+const db = new Database(DB_PATH, { readonly: true })
 
 function benchSearch(query, translation = 'LSG') {
   const ftsQuery = query

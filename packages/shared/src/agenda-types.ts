@@ -1,5 +1,5 @@
 import type { QueuedVerse } from './session-types.js'
-import type { SongCue } from './song-types.js'
+import type { Song, SongCue } from './song-types.js'
 
 export const AGENDA_FORMAT = 'versecast-agenda' as const
 export const AGENDA_VERSION = 1
@@ -22,6 +22,11 @@ export interface ServiceAgenda {
   items: AgendaVerseItem[]
   createdAt: string
   updatedAt: string
+}
+
+/** Fichier d'agenda exporté : il emporte les chants cités pour être lisible sur un autre poste. */
+export interface AgendaExport extends ServiceAgenda {
+  songs?: Song[]
 }
 
 export interface ServiceAgendaSummary {

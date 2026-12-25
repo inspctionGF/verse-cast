@@ -92,11 +92,12 @@ export function useAgendas({ run, notify, onQueueLoaded }: UseAgendasOptions) {
   )
 
   const exportFile = useCallback(
-    (agenda: ServiceAgenda) => {
-      downloadAgendaFile(agenda)
-      notify(`Agenda « ${agenda.name} » exporté.`, 'success')
-    },
-    [notify],
+    (agenda: ServiceAgenda) =>
+      void run(async () => {
+        await downloadAgendaFile(agenda.id)
+        notify(`Agenda « ${agenda.name} » exporté.`, 'success')
+      }),
+    [run, notify],
   )
 
   return { agendas, selectedAgenda, refresh, select, saveNew, update, remove, load, importFile, exportFile }

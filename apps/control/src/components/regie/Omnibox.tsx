@@ -1,6 +1,7 @@
-import { useMemo, useState, type KeyboardEvent, type RefObject } from 'react'
-import { BookOpen, CalendarDays, Search, X, Zap, type LucideIcon } from 'lucide-react'
-import { suggestBooks, type ServiceAgendaSummary } from '@verse-cast/shared'
+import { useEffect, useMemo, useState, type KeyboardEvent, type RefObject } from 'react'
+import { BookOpen, CalendarDays, Music, Search, X, Zap, type LucideIcon } from 'lucide-react'
+import { suggestBooks, type ServiceAgendaSummary, type SongSummary } from '@verse-cast/shared'
+import { fetchSongs } from '../../lib/api'
 
 export interface OmniboxCommand {
   id: string
@@ -20,6 +21,7 @@ interface OmniboxProps {
   onSubmit: () => void
   onQueue: () => void
   onLoadAgenda: (id: string) => void
+  onOpenSong: (id: string) => void
 }
 
 interface OmniboxItem {
@@ -30,6 +32,8 @@ interface OmniboxItem {
   icon: LucideIcon
   run: () => void
 }
+
+const SONG_SEARCH_DELAY_MS = 180
 
 const normalize = (value: string) =>
   value
@@ -54,12 +58,36 @@ export function Omnibox({
   onSubmit,
   onQueue,
   onLoadAgenda,
+  onOpenSong,
 }: OmniboxProps) {
   const [open, setOpen] = useState(false)
   const [moved, setMoved] = useState<number | null>(null)
 
   const commandMode = value.startsWith('>')
   const query = normalize(commandMode ? value.slice(1) : value)
+
+  const [songs, setSongs] = useState<SongSummary[]>([])
+
+  useEffect(() => {
+    if (commandMode || query.length < 2) {
+      setSongs([])
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      fetchSongs(query)
+        .then((data) => {
+          if (!cancelled) setSongs(data.songs.slice(0, 5))
+        })
+        .catch(() => {
+          if (!cancelled) setSongs([])
+        })
+    }, SONG_SEARCH_DELAY_MS)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [query, commandMode])
 
   const items = useMemo<OmniboxItem[]>(() => {
     const matching = commands.filter((command) => (commandMode && !query) || matchesWords(command.label, query))
@@ -101,14 +129,27 @@ export function Omnibox({
           onLoadAgenda(agenda.id)
         },
       }))
-    return [...books, ...agendaItems, ...commandItems.slice(0, 5)]
-  }, [query, commandMode, commands, agendas, onChange, onLoadAgenda])
+    const songItems = songs.map((song) => ({
+      id: song.id,
+      group: 'Chants',
+      label: song.title,
+      hint: song.author,
+      icon: Music,
+      run: () => {
+        onChange('')
+        onOpenSong(song.id)
+      },
+    }))
+    return [...books, ...songItems, ...agendaItems, ...commandItems.slice(0, 5)]
+  }, [query, commandMode, commands, agendas, songs, onChange, onLoadAgenda, onOpenSong])
 
   // Un nom de livre déjà complété (« Jean ») n'a plus rien à proposer.
   const complete = items.length === 1 && normalize(items[0]!.label) === query
   const visible = open && items.length > 0 && !complete
   // Une commande ne s'exécute jamais par défaut pendant une recherche de mot-clé.
-  const defaultIndex = commandMode || items[0]?.group === 'Livres' ? 0 : -1
+  // Sans verset trouvé, Entrée ouvre le premier chant.
+  const fallback = error ? items.findIndex((item) => item.group === 'Chants') : -1
+  const defaultIndex = commandMode || items[0]?.group === 'Livres' ? 0 : fallback
   const activeIndex = Math.min(moved ?? defaultIndex, items.length - 1)
 
   function handleChange(next: string) {
@@ -163,8 +204,8 @@ export function Omnibox({
           autoComplete="off"
           spellCheck={false}
           value={value}
-          placeholder="Jean 3:16, un mot, ou > pour une commande"
-          aria-label="Rechercher une référence, un mot ou une commande"
+          placeholder="Jean 3:16, un chant, un mot, ou > pour une commande"
+          aria-label="Rechercher une référence, un chant, un mot ou une commande"
           aria-expanded={visible}
           aria-controls="rg-omnibox-list"
           aria-activedescendant={visible && activeIndex >= 0 ? items[activeIndex]!.id : undefined}

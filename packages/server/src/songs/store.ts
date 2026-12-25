@@ -11,7 +11,6 @@ import {
   type SongInput,
   type SongSummary,
 } from '@verse-cast/shared'
-import { resolveSqliteBinding } from '../native-binding.js'
 import { getSongsDatabasePath } from '../paths.js'
 
 interface SongRow {
@@ -38,7 +37,7 @@ function getSongsDb(): Database.Database {
   if (dbInstance) return dbInstance
   const path = getSongsDatabasePath()
   mkdirSync(dirname(path), { recursive: true })
-  const db = new Database(path, { nativeBinding: resolveSqliteBinding() })
+  const db = new Database(path)
   db.exec(`
     CREATE TABLE IF NOT EXISTS songs (
       id TEXT PRIMARY KEY,
@@ -193,6 +192,22 @@ export function updateSong(id: string, input: SongInput): Song | null {
     createdAt: current.createdAt,
     updatedAt: new Date().toISOString(),
   })
+}
+
+/**
+ * Ajoute un chant venu d'un autre poste et renvoie son identifiant local.
+ * Un chant déjà présent n'est jamais écrasé.
+ */
+export function adoptSong(id: string, input: SongInput): string {
+  if (getSong(id)) return id
+  const song = normalizeInput(input)
+  const twin = getSongsDb()
+    .prepare('SELECT id FROM songs WHERE title = ? AND lyrics = ?')
+    .get(song.title, song.lyrics) as { id: string } | undefined
+  if (twin) return twin.id
+  const now = new Date().toISOString()
+  writeSong({ ...song, id, createdAt: now, updatedAt: now })
+  return id
 }
 
 export function deleteSong(id: string): boolean {

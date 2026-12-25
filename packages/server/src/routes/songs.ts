@@ -12,7 +12,7 @@ import {
   updateSong,
 } from '../songs/store.js'
 
-const songBody = z.object({
+export const songBody = z.object({
   title: z.string().max(200),
   author: z.string().max(300).optional(),
   copyright: z.string().max(500).optional(),

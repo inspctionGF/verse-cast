@@ -42,7 +42,6 @@ import { getAppPreferences, persistNdiEnabled, setAppPreferences } from '../sett
 import {
   deleteAgenda,
   getAgenda,
-  importAgenda,
   listAgendas,
   saveAgenda,
   updateAgenda,
@@ -50,6 +49,7 @@ import {
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import { registerStageRoutes } from './stages.js'
 import { registerCompanionRoutes } from './companion.js'
+import { bundleAgenda, importAgendaBundle } from '../songs/agenda-bundle.js'
 import { registerSongRoutes } from './songs.js'
 import { songCueSchema, stageIdsBody, themeConfigSchema, transitionSchema } from './schemas.js'
 
@@ -468,6 +468,15 @@ export async function registerApiRoutes(
     return { agenda }
   })
 
+  app.get('/api/agendas/:id/export', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const agenda = getAgenda(id)
+    if (!agenda) {
+      return reply.status(404).send({ error: 'Agenda introuvable.' })
+    }
+    return bundleAgenda(agenda)
+  })
+
   app.post('/api/agendas', async (request, reply) => {
     try {
       const body = saveAgendaBody.parse(request.body ?? {})
@@ -515,7 +524,7 @@ export async function registerApiRoutes(
 
   app.post('/api/agendas/import', async (request, reply) => {
     try {
-      const agenda = importAgenda(request.body ?? {})
+      const agenda = importAgendaBundle(request.body ?? {})
       return { ok: true, agenda }
     } catch (error) {
       if (error instanceof Error && error.name === 'AgendaInvalidError') {

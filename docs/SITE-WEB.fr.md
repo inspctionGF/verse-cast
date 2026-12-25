@@ -199,7 +199,7 @@ Bouton doré : **« Télécharger pour Windows »** + lien secondaire « Lire le
 - Bouton principal : **`VerseCast-NDI-1.0.x-Setup.exe`** (récupérer la dernière version, cf. `RELEASE_NOTES.md`).
 - Lien vers les **releases GitHub** (`github.com/inspctionGF/verse-cast`).
 - **Prérequis** (depuis le PRD) :
-  - Windows 10/11 (macOS 12+ envisagé).
+  - Windows 10/11 (macOS 13+ envisagé).
   - CPU Intel Core i3 8ᵉ gén. ou équivalent.
   - ≥ 400 Mo de RAM disponible.
   - Réseau Ethernet 100 Mbps ou Wi-Fi 5 (pas d'IP statique requise).

@@ -27,8 +27,6 @@ run('npm', ['run', 'build'])
 if (hasBibleDatabase(ROOT)) {
   console.log('\n[verse-cast] data/bible.sqlite déjà présente — import ignoré.')
 } else {
-  console.log('\n[verse-cast] Compilation de better-sqlite3 pour Node.js…')
-  run('npm', ['run', 'rebuild:sqlite'])
   run('npm', ['run', 'db:import'])
 }
 

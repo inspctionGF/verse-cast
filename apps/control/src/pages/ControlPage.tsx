@@ -903,6 +903,7 @@ function ControlDeck() {
           onSubmit={handleSubmit}
           onQueue={() => selection && queueSelection(selection)}
           onLoadAgenda={(id) => void agendas.load(id)}
+          onOpenSong={handleOpenSong}
         />
         <div className="rg-segment rg-mode" role="group" aria-label="Mode d'envoi">
           <button

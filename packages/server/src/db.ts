@@ -11,7 +11,6 @@ import {
   type Translation,
   type VerseResult,
 } from '@verse-cast/shared'
-import { resolveSqliteBinding } from './native-binding.js'
 import { getDatabasePath } from './paths.js'
 
 const DB_PATH = getDatabasePath()
@@ -28,7 +27,6 @@ export function getDb(): Database.Database {
     dbInstance = new Database(DB_PATH, {
       readonly: true,
       fileMustExist: true,
-      nativeBinding: resolveSqliteBinding(),
     })
     // La base biblique est en lecture seule (souvent dans Program Files, non
     // inscriptible). Le mode WAL exigerait d'y créer des fichiers -wal/-shm et

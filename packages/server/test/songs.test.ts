@@ -103,3 +103,45 @@ test('l’import signale les doublons et les fichiers sans paroles', async () =>
   assert.deepEqual(body.duplicates, ['Nouveau'])
   assert.equal(body.errors[0].filename, 'Vide.txt')
 })
+
+test('un agenda exporté emporte ses chants et se rejoue sur un autre poste', async () => {
+  const { queue } = (await server.call('POST', '/api/queue', { song: { id, slide: 1 } })).body
+  const { agenda } = (await server.call('POST', '/api/agendas', { name: 'Voyage', items: queue })).body
+  const bundle = (await server.call('GET', `/api/agendas/${agenda.id}/export`)).body
+  assert.equal(bundle.songs[0].title, 'Grand Dieu')
+  // Le nouvel ordinateur : ni agenda, ni chant portant ce titre et ces paroles.
+  for (const song of (await server.call('GET', '/api/songs')).body.songs) await server.call('DELETE', `/api/songs/${song.id}`)
+  await server.call('DELETE', `/api/agendas/${agenda.id}`)
+
+  const imported = await server.call('POST', '/api/agendas/import', bundle)
+  assert.equal(imported.status, 200)
+  await server.call('POST', `/api/agendas/${imported.body.agenda.id}/load`)
+  await server.call('POST', '/api/queue/next', {})
+  assert.equal((await live()).verses[0].text, 'Nous te bénissons')
+})
+
+test('l’import d’un agenda n’écrase pas un chant local et retrouve son jumeau', async () => {
+  const song = (await server.call('GET', `/api/songs/${id}`)).body.song
+  const items = [{ reference: 'Grand Dieu', translation: '', dual: false, song: { id, slide: 0 } }]
+  await server.call('POST', '/api/agendas/import', { name: 'A', items, songs: [{ ...song, lyrics: 'Écrasé' }] })
+  assert.equal((await server.call('GET', `/api/songs/${id}`)).body.song.lyrics, song.lyrics)
+
+  const count = (await server.call('GET', '/api/songs')).body.songs.length
+  const twin = { ...song, id: 'autre-poste' }
+  const { agenda } = (
+    await server.call('POST', '/api/agendas/import', {
+      name: 'B',
+      items: [{ ...items[0], song: { id: 'autre-poste', slide: 0 } }],
+      songs: [twin],
+    })
+  ).body
+  assert.notEqual(agenda.items[0].song.id, 'autre-poste')
+  assert.equal((await server.call('GET', '/api/songs')).body.songs.length, count)
+})
+
+test('un agenda aux chants invalides est refusé sans rien ajouter', async () => {
+  const count = (await server.call('GET', '/api/songs')).body.songs.length
+  const response = await server.call('POST', '/api/agendas/import', { name: 'C', items: [], songs: [{ id: 'x' }] })
+  assert.equal(response.status, 400)
+  assert.equal((await server.call('GET', '/api/songs')).body.songs.length, count)
+})
