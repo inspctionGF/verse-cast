@@ -71,7 +71,7 @@ npx vite build
 npm test
 ```
 
-`npx vite build` doit être lancé dans `apps/control`. `npm run lint` existe mais la configuration ESLint actuelle cible `**/*.{js,jsx}` ; la vérification TypeScript reste nécessaire.
+`npx vite build` doit être lancé dans `apps/control`. Le script `npm run lint` est déclaré dans `package.json`, mais ESLint n’est pas présent dans les dépendances du paquet racine : la commande échoue dans un clone propre (`eslint n’est pas reconnu`). De plus, `eslint.config.js` ne cible que `**/*.{js,jsx}`. Utilisez les vérifications TypeScript ci-dessus en attendant la correction de l’outillage.
 
 Pour la documentation :
 
