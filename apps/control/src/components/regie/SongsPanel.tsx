@@ -14,7 +14,7 @@ import {
 } from '@verse-cast/shared'
 import { detectEasyWorship } from '../../lib/api'
 import { formatRelativeTime } from '../../lib/companion-verse-utils'
-import { NO_SONGBOOK } from '../../hooks/useSongs'
+import { NO_SONGBOOK } from '../../lib/songbooks'
 import { useDialogs } from '../dialogs/DialogsProvider'
 import { AddSongsToSongbookDialog } from './AddSongsToSongbookDialog'
 import { SongbooksDialog } from './SongbooksDialog'

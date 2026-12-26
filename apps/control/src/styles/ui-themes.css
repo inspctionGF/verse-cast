@@ -1,0 +1,178 @@
+/* Palettes d'interface (voir lib/uiThemes.ts). Appliquées par [data-ui-theme] sur <html>.
+   Les couleurs Programme / Aperçu / Suivant (--rg-program, --rg-preview, --rg-cue) ne changent jamais. */
+
+/* ——— Minéral : monochrome net ——— */
+
+[data-ui-theme='mineral'][data-theme='dark'] {
+  --rg-void: #0a0a0b;
+  --rg-chassis: #101013;
+  --rg-header: #131318;
+  --rg-raised: #17181c;
+  --rg-well: #060607;
+  --rg-field: #0d0d10;
+  --rg-hover: #1f2025;
+  --rg-line: #232327;
+  --rg-line-strong: #35363d;
+  --rg-ink: #f2f2f3;
+  --rg-ink-2: #b9bac0;
+  --rg-ink-3: #8b8c94;
+  --rg-focus: #f2f2f3;
+  --rg-select: #e8e8ea;
+  --rg-select-hover: #ffffff;
+  --rg-select-wash: rgb(255 255 255 / 0.12);
+  --rg-select-line: rgb(255 255 255 / 0.4);
+  --rg-select-ink: #ffffff;
+  --rg-on-accent: #0a0a0b;
+  --rg-signal: #8ab8ff;
+  --rg-halo-1: rgb(255 255 255 / 0.11);
+  --rg-halo-2: rgb(255 255 255 / 0.06);
+}
+
+[data-ui-theme='mineral'][data-theme='light'] {
+  --rg-void: #ececee;
+  --rg-chassis: #f4f4f6;
+  --rg-header: #efeff2;
+  --rg-raised: #fdfdfe;
+  --rg-well: #111113;
+  --rg-field: #fdfdfe;
+  --rg-hover: #e3e3e7;
+  --rg-line: #d8d8dd;
+  --rg-line-strong: #bdbdc5;
+  --rg-ink: #111113;
+  --rg-ink-2: #3f3f46;
+  --rg-ink-3: #61616a;
+  --rg-focus: #111113;
+  --rg-select: #18181b;
+  --rg-select-hover: #000000;
+  --rg-select-wash: rgb(24 24 27 / 0.08);
+  --rg-select-line: rgb(24 24 27 / 0.35);
+  --rg-select-ink: #111113;
+  --rg-on-accent: #fafafa;
+  --rg-signal: #1a68ad;
+  --rg-halo-1: rgb(255 255 255 / 0.9);
+  --rg-halo-2: rgb(24 24 27 / 0.09);
+  --vc-scrim: rgb(17 17 19 / 0.38);
+  --vc-preview-stage-transparent-bg: #1a1a1e;
+  --vc-preview-stage-ring: rgb(17 17 19 / 0.08);
+  --vc-fill-subtle: rgb(17 17 19 / 0.03);
+  --vc-fill-muted: rgb(17 17 19 / 0.05);
+  --vc-fill-hover: rgb(17 17 19 / 0.07);
+  --vc-fill-active: rgb(17 17 19 / 0.1);
+  --rg-float: 0 18px 48px rgb(17 17 19 / 0.16), 0 0 0 1px var(--rg-hairline), var(--rg-bevel);
+  --rg-dots: radial-gradient(circle, rgb(17 17 19 / 0.06) 1px, transparent 1.2px);
+}
+
+/* ——— Solaris : crème et bleu-vert, façon Solarized ——— */
+
+[data-ui-theme='solaris'][data-theme='dark'] {
+  --rg-void: #002b36;
+  --rg-chassis: #073642;
+  --rg-header: #0a3d4b;
+  --rg-raised: #0d4657;
+  --rg-well: #001f27;
+  --rg-field: #02232c;
+  --rg-hover: #11536a;
+  --rg-line: #16495c;
+  --rg-line-strong: #2b6076;
+  --rg-ink: #eee8d5;
+  --rg-ink-2: #b9c6c5;
+  --rg-ink-3: #9db0b3;
+  --rg-focus: #eee8d5;
+  --rg-select: #1f76b5;
+  --rg-select-hover: #2582c6;
+  --rg-select-wash: rgb(38 139 210 / 0.18);
+  --rg-select-line: rgb(38 139 210 / 0.5);
+  --rg-select-ink: #e8f4ff;
+  --rg-on-accent: #ffffff;
+  --rg-signal: #7dbcf0;
+}
+
+[data-ui-theme='solaris'][data-theme='light'] {
+  --rg-void: #eee8d0;
+  --rg-chassis: #fdf6e3;
+  --rg-header: #f5eed7;
+  --rg-raised: #fffbe9;
+  --rg-well: #002b36;
+  --rg-field: #fffdf0;
+  --rg-hover: #efe6c8;
+  --rg-line: #ddd3b3;
+  --rg-line-strong: #c1b48d;
+  --rg-ink: #073642;
+  --rg-ink-2: #3f5a63;
+  --rg-ink-3: #52676e;
+  --rg-focus: #073642;
+  --rg-select: #1f76b5;
+  --rg-select-hover: #19659c;
+  --rg-select-wash: rgb(38 139 210 / 0.12);
+  --rg-select-line: rgb(38 139 210 / 0.42);
+  --rg-select-ink: #073642;
+  --rg-on-accent: #ffffff;
+  --rg-signal: #1a68ad;
+  --vc-scrim: rgb(7 54 66 / 0.38);
+  --vc-preview-stage-transparent-bg: #03303d;
+  --vc-preview-stage-ring: rgb(7 54 66 / 0.08);
+  --vc-fill-subtle: rgb(7 54 66 / 0.03);
+  --vc-fill-muted: rgb(7 54 66 / 0.05);
+  --vc-fill-hover: rgb(7 54 66 / 0.07);
+  --vc-fill-active: rgb(7 54 66 / 0.1);
+  --rg-float: 0 18px 48px rgb(7 54 66 / 0.16), 0 0 0 1px var(--rg-hairline), var(--rg-bevel);
+  --rg-dots: radial-gradient(circle, rgb(7 54 66 / 0.06) 1px, transparent 1.2px);
+}
+
+/* ——— Lavande : prune profonde et violet doux ——— */
+
+[data-ui-theme='lavande'][data-theme='dark'] {
+  --rg-void: #17121f;
+  --rg-chassis: #1d1728;
+  --rg-header: #221b30;
+  --rg-raised: #28203a;
+  --rg-well: #120d1a;
+  --rg-field: #1a1426;
+  --rg-hover: #322847;
+  --rg-line: #332a48;
+  --rg-line-strong: #463a63;
+  --rg-ink: #efeaf8;
+  --rg-ink-2: #bfb3d6;
+  --rg-ink-3: #9788b3;
+  --rg-focus: #efeaf8;
+  --rg-select: #7c4df0;
+  --rg-select-hover: #8b5cf6;
+  --rg-select-wash: rgb(139 92 246 / 0.16);
+  --rg-select-line: rgb(167 139 250 / 0.5);
+  --rg-select-ink: #f5f1ff;
+  --rg-on-accent: #ffffff;
+  --rg-signal: #a78bfa;
+}
+
+[data-ui-theme='lavande'][data-theme='light'] {
+  --rg-void: #eeecf5;
+  --rg-chassis: #f6f4fb;
+  --rg-header: #f1eef8;
+  --rg-raised: #fdfcff;
+  --rg-well: #241b38;
+  --rg-field: #fdfdff;
+  --rg-hover: #e6e1f2;
+  --rg-line: #d9d3e8;
+  --rg-line-strong: #bcb2d4;
+  --rg-ink: #241b38;
+  --rg-ink-2: #4c3f6b;
+  --rg-ink-3: #6f618c;
+  --rg-focus: #241b38;
+  --rg-select: #7c3aed;
+  --rg-select-hover: #6d28d9;
+  --rg-select-wash: rgb(124 58 237 / 0.1);
+  --rg-select-line: rgb(124 58 237 / 0.42);
+  --rg-select-ink: #2c1a54;
+  --rg-on-accent: #ffffff;
+  --rg-signal: #6d28d9;
+  --rg-halo-1: color-mix(in srgb, var(--rg-select) 18%, transparent);
+  --vc-scrim: rgb(36 27 56 / 0.38);
+  --vc-preview-stage-transparent-bg: #2c2344;
+  --vc-preview-stage-ring: rgb(36 27 56 / 0.08);
+  --vc-fill-subtle: rgb(36 27 56 / 0.03);
+  --vc-fill-muted: rgb(36 27 56 / 0.05);
+  --vc-fill-hover: rgb(36 27 56 / 0.07);
+  --vc-fill-active: rgb(36 27 56 / 0.1);
+  --rg-float: 0 18px 48px rgb(36 27 56 / 0.16), 0 0 0 1px var(--rg-hairline), var(--rg-bevel);
+  --rg-dots: radial-gradient(circle, rgb(36 27 56 / 0.06) 1px, transparent 1.2px);
+}

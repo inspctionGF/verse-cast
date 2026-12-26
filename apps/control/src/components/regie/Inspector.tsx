@@ -2,6 +2,7 @@ import { ChevronRight, ListPlus, Palette, SlidersHorizontal, X } from 'lucide-re
 import type { ReactNode } from 'react'
 import type { StageConfig, ThemePreset, VersePayload } from '@verse-cast/shared'
 import { Combobox } from '../Combobox'
+import { ShortcutKeys } from './ShortcutKeys'
 import { Switch } from './Switch'
 import { SHORTCUTS } from './shortcuts'
 
@@ -189,10 +190,10 @@ export function Inspector({
           <Section title="Raccourcis">
             <dl className="rg-shortcuts">
               {SHORTCUTS.slice(0, 7).map((item) => (
-                <div key={item.keys}>
+                <div key={item.label}>
                   <dt>{item.label}</dt>
                   <dd>
-                    <kbd>{item.keys}</kbd>
+                    <ShortcutKeys keys={item.keys} />
                   </dd>
                 </div>
               ))}

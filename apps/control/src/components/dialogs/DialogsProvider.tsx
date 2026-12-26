@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { MediaLibrary } from './MediaLibrary'
+import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+
+const MediaLibrary = lazy(() => import('./MediaLibrary').then((module) => ({ default: module.MediaLibrary })))
 
 export interface ConfirmOptions {
   title: string
@@ -56,12 +57,14 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
     <DialogsContext.Provider value={value}>
       {children}
       {picking ? (
-        <MediaLibrary
-          onClose={(url) => {
-            picking.resolve(url)
-            setPicking(null)
-          }}
-        />
+        <Suspense fallback={null}>
+          <MediaLibrary
+            onClose={(url) => {
+              picking.resolve(url)
+              setPicking(null)
+            }}
+          />
+        </Suspense>
       ) : null}
       {asked ? (
         <ConfirmPopover

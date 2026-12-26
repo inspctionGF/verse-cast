@@ -46,7 +46,7 @@ VerseCast devient un **instrument**, pas une page. Le modèle mental est celui d
 
 - La complexité des scènes et sources d'OBS : VerseCast n'est pas un logiciel de composition.
 - Les menus profonds de ProPresenter : tout réglage de direct est à un clic maximum.
-- Les effets de verre, le flou d'arrière-plan et les animations décoratives : coût en performance et en lisibilité pendant le direct.
+- Les animations décoratives, et le flou sur les surfaces permanentes : coût en performance et en lisibilité pendant le direct.
 
 ---
 
@@ -229,7 +229,7 @@ Pour les répétitions en salle éclairée. Mêmes rôles, même famille bleue :
 | Rôle | Police | Graisse | Pourquoi |
 | --- | --- | --- | --- |
 | Interface | **Instrument Sans** | 400, 500, 600 | Grotesque nette, bien dessinée en petites tailles, accents français soignés |
-| Libellés de console | **Barlow Semi Condensed** | 600, capitales, interlettrage 0,06 em | L'esprit des sérigraphies de matériel broadcast ; gain de place horizontal |
+| Libellés de console | **Instrument Sans** | 600, casse normale | Une seule famille pour les libellés et les commandes |
 | Données | **JetBrains Mono** (déjà chargée) | 500, chiffres tabulaires | Références, horloges, compteurs : rien ne bouge quand les chiffres changent |
 
 Polices chargées depuis `fonts.bunny.net` (comme aujourd'hui), avec repli `system-ui`. DM Sans, Space Grotesk et Playfair Display sont retirées de l'interface opérateur ; elles restent disponibles pour les thèmes d'affichage.
@@ -238,7 +238,7 @@ Polices chargées depuis `fonts.bunny.net` (comme aujourd'hui), avec repli `syst
 
 | Jeton | Taille / interligne | Usage |
 | --- | --- | --- |
-| `--rg-text-label` | 10 / 12, Barlow capitales | En-têtes de panneau, libellés tally |
+| `--rg-text-label` | 10 / 12 | En-têtes de panneau, libellés tally |
 | `--rg-text-xs` | 11 / 14 | Métadonnées, barre d'état |
 | `--rg-text-sm` | 12 / 16 | Texte de base en mode Dense |
 | `--rg-text-md` | 13 / 18 | Texte de base en mode Confort, champs |
@@ -252,9 +252,10 @@ Alignement : texte aligné à gauche partout, justifié dans les blocs de lectur
 
 - **Grille de 4 px.** Pas autorisés : 2, 4, 6, 8, 12, 16, 24.
 - **Hauteurs :** rangée 28 px (Dense) ou 36 px (Confort) ; contrôle 26 / 32 px ; en-tête de panneau 28 px ; Transport 48 px ; barre d'état 24 px.
-- **Rayons :** 2 px pour les contrôles, 4 px pour les panneaux, 0 px pour les moniteurs (une image broadcast a des angles droits).
-- **Élévation :** pas d'ombres portées ni de flou. Un panneau se distingue par sa couleur `--rg-chassis` sur `--rg-void`, un filet de 1 px et un biseau interne `inset 0 1px 0 rgb(255 255 255 / 0.03)`.
-- **Gouttières :** 4 px entre panneaux. Ce sont les poignées de redimensionnement elles-mêmes.
+- **Rayons :** pilule (`--rg-radius-control`) pour tout ce qui tient sur une ligne : boutons, champs, onglets, pastilles. 12 px (`--rg-radius-item`) pour rangées, cartes, menus déroulants et zones de texte. 20 px (`--rg-radius-panel`) pour panneaux et modaux. 12 px (`--rg-radius-screen`) pour moniteurs, vignettes et diapositives dans la régie seulement : l'image diffusée garde ses angles droits.
+- **Verre :** un halo fixe (`--rg-ambient`) couvre toute la fenêtre. Les panneaux sont translucides (`--rg-glass`), avec un filet et un reflet en haut, sans flou : le halo est déjà lisse. Le vrai flou (`--rg-glass-blur`) est réservé à ce qui flotte : menus, infobulles, volets, modaux.
+- **Sélection :** dans un groupe, l'élément choisi est une pastille en relief (`--rg-thumb`), jamais un soulignement.
+- **Gouttières :** 10 px entre panneaux. Ce sont les poignées de redimensionnement elles-mêmes.
 
 ### 5.5 Iconographie
 
@@ -420,6 +421,7 @@ Règles de disposition :
 
 - **Moniteur pasteur** (`/monitor`, `styles/monitor.css`) : lu debout, de loin. Le texte est composé pour lui, à la plus grande taille qui tient (`useFittedText`), aligné à gauche ; ce n'est pas une copie de la sortie. En bas : Ensuite, minuteur, heure. L'écran noir ne lui retire pas son texte. Les commandes disparaissent après 3,5 s sans mouvement.
 - **Compagnon** (`/companion`, `styles/companion.css`) : un opérateur complet, tenu d'une main. Bible (livre, chapitre, verset, passage, version), Chants, Déroulé et agendas : tout se prépare et se projette sans la régie, avec ses règles (aperçu puis envoi, la suite se prépare seule, « Direct » saute l'aperçu). L'aperçu reste au-dessus du bouton, quel que soit l'onglet. Le grand bouton du bas nomme toujours ce qui va partir (« Envoyer » ou « Suivant »). Le bouton plein écran, à côté d'Écran noir, bascule la page en plein écran ; l'écran reste allumé pendant la session (Wake Lock, ou vidéo invisible quand le réseau local n’est pas en HTTPS). Cibles de 44 px au moins, champs de 16 px au moins.
+- **Verre du pupitre et du compagnon :** mêmes jetons que la régie, posés sur `--rg-ambient`. Pupitre : une barre d’état et des tuiles en bas, le texte reste sans cadre pour garder sa taille. Compagnon : barre d’état en pilule, listes en cartes, commandes dans un bloc de rayon 28 px. Pas de flou sur le téléphone : la recherche, sous laquelle la liste défile, est pleine. « À l’antenne » et « En aperçu » sont des pastilles pleines, jamais du texte coloré sur un fond de la même teinte.
 - **Préférences** (`PreferencesDialog.tsx`, `styles/preferences.css`) : un grand modal par-dessus l'écran en cours, jamais une page (`useAppPanels().openPreferences`). Une ligne par réglage, libellé à gauche, commande à droite (`SettingGroup`, `SettingRow`). Pas de carte ni de bandeau d'accueil. L'aide ne dit que ce que le libellé ne dit pas.
 - **Mise à jour** (`UpdateDialog.tsx`) : un modal annonce la version et ses nouveautés, une fois par lancement. Rien n'est téléchargé sans accord. Le téléchargement continue modal fermé, suivi par un bouton de la barre du haut ; quand il finit, rien ne s'ouvre tout seul.
 
@@ -431,7 +433,8 @@ Règles de disposition :
 | --- | --- | --- |
 | `Entrée` | Envoyer l'Aperçu au Programme | Direct |
 | `Maj+Entrée` ou `Q` | Ajouter la sélection au Déroulé | Tous |
-| `Espace` ou `N` | Envoyer l'élément SUIVANT du Déroulé | Direct |
+| `Espace` ou `N` | SUIVANT : diapositive suivante du chant au Programme, puis élément suivant du Déroulé | Direct |
+| Double-clic | Envoyer une diapositive de la Grille au Programme (en mode direct, un clic suffit) | Direct |
 | `B` ou `Échap` | Écran noir (bascule) | Tous |
 | `C` / `F` | Transition Coupe / Fondu | Direct |
 | `←` `→` `↑` `↓` | Naviguer dans la Grille | Direct, Préparation |
@@ -453,7 +456,7 @@ Les raccourcis à une lettre sont ignorés quand le focus est dans un champ de s
 - **Cibles :** 26 px minimum en mode Dense, 40 px en mode Confort, 40 px en permanence pour ENVOYER et ÉCRAN NOIR.
 - **Perte de connexion :** bandeau rouge plein sous le Transport, « Connexion au serveur perdue — l'antenne garde la dernière image ». Les commandes d'envoi sont désactivées et l'Écran noir reste actif via le serveur local.
 - **Confirmations :** vider le Déroulé, supprimer une sortie, envoyer depuis l'espace Préparation. Jamais pour Écran noir ni pour Envoyer en espace Direct.
-- **Performance :** aucun `backdrop-filter`, aucune ombre floue animée. Les moniteurs sont les seuls éléments lourds. Cible : 60 images par seconde pendant les redimensionnements.
+- **Performance :** `backdrop-filter` seulement sur les surfaces flottantes, jamais sur un panneau permanent ; aucune ombre floue animée. Les moniteurs sont les seuls éléments lourds. Cible : 60 images par seconde pendant les redimensionnements.
 
 ---
 
@@ -487,7 +490,7 @@ La feuille `index.css` fait plus de 12 000 lignes. On ne la réécrit pas d'un b
 - Créer `apps/control/src/styles/tokens.css` avec les jetons `--rg-*` des deux thèmes.
 - Redéfinir les anciennes variables `--vc-*` à partir des nouvelles (`--vc-bg: var(--rg-void)`, etc.) pour que toute l'application bascule d'un coup sur la nouvelle palette.
 - Charger Instrument Sans et Barlow Semi Condensed ; appliquer l'échelle typographique.
-- Supprimer `backdrop-filter`, les dégradés décoratifs et les ombres floues de `.vc-panel`.
+- (Remplacé par le verre, §5.4) Supprimer `backdrop-filter`, les dégradés décoratifs et les ombres floues de `.vc-panel`.
 
 ### Phase 2 — Régie Direct
 

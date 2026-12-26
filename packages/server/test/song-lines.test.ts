@@ -75,3 +75,50 @@ test('le dessin des chants vaut aussi pour un chant importé', async () => {
   await send(0)
   assert.equal((await live('main')).state.theme.song.fontSize, 91)
 })
+
+const addSong = async (title: string, count: number) =>
+  (await server.call('POST', '/api/songs', { title, lyrics: lines('b', count).join('\n'), linesPerSlide: 0 })).body.song.id as string
+
+test('chaque sortie remplit ses écrans dans l’ordre, sans équilibrer', async () => {
+  await setLines('main', 6)
+  await setLines('stream', 2)
+  const walk = async (song: string, steps: number) => {
+    await server.call('POST', '/api/display', { song: { id: song, slide: 0 } })
+    const seen: string[][] = []
+    for (let step = 0; step < steps; step += 1) {
+      if (step > 0) assert.equal((await next()).status, 200)
+      seen.push([await shown('main'), await shown('stream')])
+    }
+    return seen
+  }
+  assert.deepEqual(await walk(await addSong('Dix lignes', 10), 5), [
+    [text('b', 1, 6), text('b', 1, 2)],
+    [text('b', 1, 6), text('b', 3, 4)],
+    [text('b', 1, 6), text('b', 5, 6)],
+    [text('b', 7, 10), text('b', 7, 8)],
+    [text('b', 7, 10), text('b', 9, 10)],
+  ])
+  assert.deepEqual((await walk(await addSong('Cinq lignes', 5), 3)).map(([, stream]) => stream), [text('b', 1, 2), text('b', 3, 4), text('b', 5, 5)])
+})
+
+test('un envoi vers OBS seul, puis Suivant, laisse le Grand écran en place', async () => {
+  await send(0)
+  const before = await shown('main')
+  const song = await addSong('OBS seul', 4)
+  assert.equal((await server.call('POST', '/api/display', { song: { id: song, slide: 0 }, stageIds: ['stream'] })).status, 200)
+  assert.equal(await shown('stream'), text('b', 1, 2))
+  assert.equal((await next()).status, 200)
+  assert.equal(await shown('stream'), text('b', 3, 4))
+  assert.equal(await shown('main'), before)
+})
+
+test('la régie sait ce que Suivant enverra, et sa transition est respectée', async () => {
+  const { nextSongSlide } = await import('../src/display/resolve.js')
+  const song = await addSong('Suite', 4)
+  await server.call('POST', '/api/display', { song: { id: song, slide: 0 } })
+  assert.deepEqual(nextSongSlide({ id: song, slide: 0 }), { reference: 'Suite · Paroles (2/2)', song: { id: song, slide: 1 } })
+  assert.equal(nextSongSlide({ id: song, slide: 1 }), null)
+  assert.equal((await server.call('POST', '/api/command', { type: 'next', transition: 'cut' })).status, 200)
+  assert.equal((await live('stream')).state.transition, 'cut')
+  assert.equal(await shown('stream'), text('b', 3, 4))
+})

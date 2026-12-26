@@ -109,6 +109,13 @@ export function splitBlock<T>(block: T[], limit: number): T[][] {
   )
 }
 
+/** Une sortie qui impose son nombre de lignes le remplit dans l'ordre : 10 lignes à 6 donnent 6 + 4. Sans nombre, le chant décide. */
+function splitForStage<T>(block: T[], limit: number | null | undefined, songLimit: number): T[][] {
+  if (limit == null) return splitBlock(block, songLimit)
+  if (limit <= 0 || block.length <= limit) return [block]
+  return Array.from({ length: Math.ceil(block.length / limit) }, (_, index) => block.slice(index * limit, (index + 1) * limit))
+}
+
 /** Un titre sans paroles reprend la première section du même nom qui en contient. */
 function playOrder(sections: SongSection[], arrangement: string[]): SongSection[] {
   const filled = sections.filter((section) => section.blocks.length > 0)
@@ -132,11 +139,11 @@ const joinLines = (lines: SongPassage['lines']): Pick<SongSlide, 'text' | 'trans
 }
 
 /** Une diapositive commence partout où l'une des sorties change d'écran. */
-function cutBlock<T>(block: T[], limits: number[]): Array<{ from: number; lines: T[] }> {
+function cutBlock<T>(block: T[], limits: SongLimits, songLimit: number): Array<{ from: number; lines: T[] }> {
   const starts = new Set<number>()
   for (const limit of limits) {
     let from = 0
-    for (const part of splitBlock(block, limit)) {
+    for (const part of splitForStage(block, limit, songLimit)) {
       starts.add(from)
       from += part.length
     }
@@ -147,7 +154,7 @@ function cutBlock<T>(block: T[], limits: number[]): Array<{ from: number; lines:
 
 /** Diapositives avec le bloc dont elles viennent, pour le découpage de chaque sortie. */
 export function cutSong(song: SongBody, limits: SongLimits = OWN_LIMIT): Array<SongSlide & { section: string; passage: SongPassage }> {
-  const sizes = (limits.length > 0 ? limits : OWN_LIMIT).map((limit) => limit ?? song.linesPerSlide)
+  const sizes = limits.length > 0 ? limits : OWN_LIMIT
   const sections = playOrder(parseSections(song.lyrics), song.arrangement).map(({ name, blocks }) => ({
     name: name || 'Paroles',
     blocks: blocks.map((block) => block.map(({ text, translation }) => ({ text, translation }))),
@@ -158,7 +165,7 @@ export function cutSong(song: SongBody, limits: SongLimits = OWN_LIMIT): Array<S
     const parts = blocks.flatMap((lines) => {
       block += 1
       const place = { lines, block, lastBlock: block === all.length - 1, limit: song.linesPerSlide, nextLines: all[block + 1] }
-      return cutBlock(lines, sizes).map((part) => ({ lines: part.lines, passage: { ...place, from: part.from } }))
+      return cutBlock(lines, sizes, song.linesPerSlide).map((part) => ({ lines: part.lines, passage: { ...place, from: part.from } }))
     })
     return parts.map(({ lines, passage }, index) => ({
       label: `${name}${parts.length > 1 ? ` (${index + 1}/${parts.length})` : ''}`,
@@ -175,11 +182,10 @@ export function buildSongSlides(song: SongBody, limits?: SongLimits): SongSlide[
 
 /** Ce qu'une sortie montre du bloc, et ce qui suit sur cette même sortie. */
 export function songScreen(passage: SongPassage, limit?: number | null) {
-  const size = limit ?? passage.limit
-  const parts = splitBlock(passage.lines, size)
+  const parts = splitForStage(passage.lines, limit, passage.limit)
   let end = 0
   const index = parts.findIndex((part) => passage.from < (end += part.length))
-  const following = parts[index + 1] ?? (passage.nextLines && splitBlock(passage.nextLines, size)[0])
+  const following = parts[index + 1] ?? (passage.nextLines && splitForStage(passage.nextLines, limit, passage.limit)[0])
   const { text, translation } = joinLines(parts[index] ?? passage.lines)
   return {
     text,

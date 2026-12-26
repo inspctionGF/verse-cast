@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useDesktopUpdater } from '../hooks/useDesktopUpdater'
 import { useVerseCastDesktop } from '../hooks/useVerseCastDesktop'
-import { PreferencesDialog } from './preferences/PreferencesDialog'
 import { parseSection, type PreferencesSection } from './preferences/types'
-import { UpdateDialog } from './UpdateDialog'
+
+const PreferencesDialog = lazy(() => import('./preferences/PreferencesDialog').then((module) => ({ default: module.PreferencesDialog })))
+const UpdateDialog = lazy(() => import('./UpdateDialog').then((module) => ({ default: module.UpdateDialog })))
 
 interface AppPanels {
   openPreferences: (section: PreferencesSection) => void
@@ -49,8 +50,10 @@ export function AppPanelsProvider({ children }: { children: ReactNode }) {
   return (
     <AppPanelsContext.Provider value={value}>
       {children}
+      <Suspense fallback={null}>
       {section ? <PreferencesDialog section={section} onSectionChange={setSection} onClose={() => setSection(null)} /> : null}
       {updateOpen ? <UpdateDialog onClose={() => setUpdateOpen(false)} /> : null}
+      </Suspense>
     </AppPanelsContext.Provider>
   )
 }

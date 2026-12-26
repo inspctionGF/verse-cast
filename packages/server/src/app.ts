@@ -3,7 +3,9 @@ import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
 import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { DEFAULT_STAGE_ID, moveSongSlide, parseWsMessage, VERSE_CAST_UPLOADS_PREFIX, type SongCue } from '@verse-cast/shared'
+import { registerCompression } from './compression.js'
 import { ProgramManager } from './display/program-manager.js'
 import { StageManager } from './stage/manager.js'
 import { WsHub } from './ws/hub.js'
@@ -87,6 +89,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
     })
   })
 
+  registerCompression(app)
   await app.register(fastifyWebsocket)
   await registerApiRoutes(app, programManager, stageManager, sessionManager, wsHub, port)
   const context = { programManager, stageManager, sessionManager, wsHub }
@@ -186,6 +189,14 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   })
 
   if (existsSync(CONTROL_DIST) && existsSync(RENDERER_DIST)) {
+    // Le nom de ces fichiers change avec leur contenu : un téléphone ne les télécharge qu'une fois.
+    for (const [root, prefix] of [
+      [join(CONTROL_DIST, 'assets'), '/assets/'],
+      [join(RENDERER_DIST, 'assets'), '/output/assets/'],
+    ] as const) {
+      if (existsSync(root)) await app.register(fastifyStatic, { root, prefix, decorateReply: false, maxAge: '365d', immutable: true })
+    }
+
     await app.register(fastifyStatic, {
       root: RENDERER_DIST,
       prefix: '/output/',

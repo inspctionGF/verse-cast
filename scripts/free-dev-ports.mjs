@@ -1,7 +1,9 @@
 import { execSync } from 'node:child_process'
 import net from 'node:net'
 
+import { isInstalledAppRunning } from './installed-app.mjs'
 import { VERSE_CAST_DEV_PORTS } from './ports.mjs'
+
 const ownPid = process.pid
 const MAX_ROUNDS = 5
 
@@ -88,6 +90,12 @@ async function freePort(port) {
   }
 
   return false
+}
+
+if (isInstalledAppRunning()) {
+  console.error('VerseCast est ouvert sur cet ordinateur : le mode développement couperait ses sorties.')
+  console.error('Quittez VerseCast, puis relancez la commande.')
+  process.exit(1)
 }
 
 console.log('Libération des ports de développement VerseCast…')

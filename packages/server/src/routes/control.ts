@@ -19,7 +19,8 @@ import type { TimerManager } from '../timer/manager.js'
 import { stageIdsBody } from './schemas.js'
 
 const commandBody = z.union([
-  z.object({ type: z.enum(['next', 'previous', 'black', 'clear', 'rundown', 'autoplay', 'timer-toggle', 'timer-stop', 'timer-step']) }),
+  z.object({ type: z.literal('next'), transition: z.enum(['cut', 'fade']).optional() }),
+  z.object({ type: z.enum(['previous', 'black', 'clear', 'rundown', 'autoplay', 'timer-toggle', 'timer-stop', 'timer-step']) }),
   z.object({ type: z.literal('slide'), value: z.number().int().min(1) }),
   z.object({ type: z.literal('section'), value: z.enum(SONG_SECTIONS.map((item) => item.id) as [SongSectionId, ...SongSectionId[]]) }),
   z.object({ type: z.literal('timer-add'), value: z.number().min(-600).max(600) }),

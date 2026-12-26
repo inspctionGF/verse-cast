@@ -9,7 +9,8 @@ import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
 import { searchVerses } from '../db.js'
 import { getSongLimits } from '../settings/stages.js'
-import { getSong, listSongs } from '../songs/store.js'
+import { listSongbooks } from '../songs/songbooks.js'
+import { countUnfiledSongs, getSong, listSongs } from '../songs/store.js'
 import { broadcastLiveStages, getRuntimeStageResponse } from '../stage/broadcast.js'
 import {
   createCompanionSession,
@@ -144,8 +145,13 @@ export async function registerCompanionRoutes(
 
   app.get('/api/companion/songs', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
-    const { q } = z.object({ q: z.string().default('') }).parse(request.query)
-    return { songs: listSongs(q) }
+    const { q, songbook } = z.object({ q: z.string().default(''), songbook: z.string().optional() }).parse(request.query)
+    return { songs: q.trim() || songbook ? listSongs(q, songbook) : [] }
+  })
+
+  app.get('/api/companion/songbooks', async (request, reply) => {
+    if (!requireCompanionAuth(request, reply)) return
+    return { songbooks: listSongbooks().map(({ id, name, songCount }) => ({ id, name, songCount })), unfiled: countUnfiledSongs() }
   })
 
   app.get('/api/companion/songs/:id', async (request, reply) => {

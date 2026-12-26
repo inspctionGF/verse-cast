@@ -13,6 +13,8 @@ export interface PreviewStageProps {
   shellClassName?: string
   stageClassName?: string
   large?: boolean
+  /** Montre la première image des vidéos sans les lire ni les télécharger : pour un téléphone. */
+  still?: boolean
 }
 
 export function PreviewStage({
@@ -22,6 +24,7 @@ export function PreviewStage({
   shellClassName = '',
   stageClassName = '',
   large = false,
+  still = false,
 }: PreviewStageProps) {
   const transparent =
     forceTransparent || Boolean(state.theme?.outputTransparent)
@@ -70,7 +73,7 @@ export function PreviewStage({
               visibility: scale > 0 ? 'visible' : 'hidden',
             }}
           >
-            <PreviewVideoContext.Provider value>
+            <PreviewVideoContext.Provider value={still ? 'still' : 'shared'}>
               <VerseOverlay state={state} forceTransparent={forceTransparent} />
             </PreviewVideoContext.Provider>
           </div>

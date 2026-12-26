@@ -1,4 +1,4 @@
-import type { SlideCard, SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
+import type { NextSongSlide, SlideCard, SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
 import { cardLabel, cardVerses, cutSong, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference, songScreen } from '@verse-cast/shared'
 import { getVersesByReference, toVersePayload } from '../db.js'
 import { getSong } from '../songs/store.js'
@@ -142,6 +142,14 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
   }
   const reference = songCueReference(song.title, slide, target.song.slide)
   return { ...resolveSongVerses(program, reference, target.dual), reference, song: program }
+}
+
+/** Ce que « Suivant » enverra ; `null` à la fin du chant. */
+export function nextSongSlide(cue: SongCue): NextSongSlide | null {
+  const song = getSong(cue.id)
+  const slide = cue.slide + 1
+  const following = song && cutSong(song, getSongLimits())[slide]
+  return following ? { reference: songCueReference(song.title, following, slide), song: { id: cue.id, slide } } : null
 }
 
 export function missingTargetMessage(target: DisplayTarget): string {

@@ -49,6 +49,14 @@ test('un bloc long est réparti sans séparer une ligne de sa traduction', () =>
   assert.equal(slides(lyrics, { linesPerSlide: 0 }).length, 1)
 })
 
+test('un nombre de lignes imposé par une sortie se remplit dans l’ordre, celui du chant reste équilibré', () => {
+  const song = { lyrics: 'a\nb\nc\nd\ne\nf', arrangement: [], linesPerSlide: 4 }
+  const sizes = (limits: Array<number | null>) => buildSongSlides(song, limits).map(({ text }) => text.split('\n').length)
+  assert.deepEqual(sizes([null]), [3, 3])
+  assert.deepEqual(sizes([4]), [4, 2])
+  assert.deepEqual(sizes([0]), [6])
+})
+
 test('les notes sont masquées et la barre oblique inversée protège un caractère spécial', () => {
   assert.equal(slides('// Tenir l’accord\n\\[Amen]\n\\> Oui')[0]?.text, '[Amen]\n> Oui')
 })

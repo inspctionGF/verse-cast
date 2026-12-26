@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, ChevronLeft, ChevronRight, ChevronsRight, ListOrdered, ListPlus, LogOut, Maximize, Minimize, Music, Radio, Send, Square, X } from 'lucide-react'
 import {
   createEmptyDisplayState,
@@ -64,6 +64,9 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
   const { connected, queue, history, registry, stageStates, timer } = useDisplayState('companion')
   const deck = useDeckSettings()
   const [tab, setTab] = useSessionState<Tab>('companion-tab', 'live')
+  // Un onglet se charge à sa première ouverture, puis garde sa place.
+  const [visited, setVisited] = useState<readonly Tab[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
   const [direct, setDirect] = useSessionState('companion-direct', false)
   const [songDual, setSongDual] = useSessionState('companion-song-dual', true)
   const [acting, setActing] = useState(false)
@@ -91,7 +94,9 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
 
   const stageId = registry?.liveStageIds[0] ?? DEFAULT_STAGE_ID
   const stage = registry?.stages.find((item) => item.id === stageId)
-  const live = stageStates[stageId] ?? createEmptyDisplayState()
+  const liveState = stageStates[stageId]
+  const live = useMemo(() => liveState ?? createEmptyDisplayState(), [liveState])
+  const picture = useMemo(() => <PreviewStage state={live} still />, [live])
   const black = live.mode === 'black'
   const liveItem = itemFromLive(live)
   const base = prepared?.item ?? liveItem
@@ -198,7 +203,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
 
       <main className="cp-live">
         <div className="cp-screen" data-tally={liveItem ? 'program' : undefined}>
-          <PreviewStage state={live} />
+          {picture}
           {black ? <span>Écran noir</span> : null}
         </div>
         <div className="cp-steps">
@@ -222,7 +227,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
       </main>
 
       <div className="cp-list" hidden={tab !== 'bible'}>
-        <CompanionBible
+        {visited.includes('bible') ? <CompanionBible
           token={token}
           languages={languages}
           onLanguagesChange={changeLanguages}
@@ -233,10 +238,10 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
           liveReference={liveItem?.reference}
           onPick={([first, ...rest], translation = languages.translation) => first && void remote.choose({ ...toItem(first, { ...languages, translation }), rest })}
           onQueue={(references, translation = languages.translation) => enqueue(references.map((reference) => toItem(reference, { ...languages, translation })))}
-        />
+        /> : null}
       </div>
       <div className="cp-list" hidden={tab !== 'songs'}>
-        <CompanionSongs {...songActions} />
+        {visited.includes('songs') ? <CompanionSongs {...songActions} /> : null}
       </div>
       <div className="cp-list" hidden={tab !== 'queue' && tab !== 'live'} data-aside={tab === 'live' || undefined}>
         <CompanionQueue

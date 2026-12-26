@@ -5,7 +5,7 @@ import type {
   CompanionSetupResult,
   CompanionStatus,
   SearchResult,
-  SlideCard, SongCue, SongSlide, SongSummary,
+  SlideCard, Songbook, SongCue, SongSlide, SongSummary,
   StagesRuntimeResponse,
 } from '@verse-cast/shared'
 import { COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
@@ -76,8 +76,15 @@ export function searchCompanionVerses(
   return companionRequest(`/api/companion/search?${params}`, token)
 }
 
-export function searchCompanionSongs(token: string, query: string): Promise<{ songs: SongSummary[] }> {
-  return companionRequest(`/api/companion/songs?${new URLSearchParams({ q: query })}`, token)
+/** Chants d'un recueil, ou de toute la bibliothèque si `songbook` est absent et que `query` ne l'est pas. */
+export function searchCompanionSongs(token: string, query: string, songbook?: string | null): Promise<{ songs: SongSummary[] }> {
+  return companionRequest(`/api/companion/songs?${new URLSearchParams({ q: query, ...(songbook ? { songbook } : {}) })}`, token)
+}
+
+export type CompanionSongbook = Pick<Songbook, 'id' | 'name' | 'songCount'>
+
+export function fetchCompanionSongbooks(token: string): Promise<{ songbooks: CompanionSongbook[]; unfiled: number }> {
+  return companionRequest('/api/companion/songbooks', token)
 }
 
 export function fetchCompanionSong(token: string, id: string): Promise<{ title: string; slides: SongSlide[] }> {

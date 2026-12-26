@@ -58,7 +58,7 @@ export function TakeBlock({
         type="button"
         className="rg-take-next"
         disabled={!canNext}
-        title="Envoyer l'élément suivant du déroulé (N ou Espace)"
+        title="Avancer dans le chant, puis dans le déroulé (N ou Espace)"
         onClick={onNext}
       >
         <span className="rg-take-next-label">

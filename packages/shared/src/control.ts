@@ -1,6 +1,9 @@
+import type { DisplayTransition } from './types.js'
+
 /** Commandes acceptées par le serveur : clicker, MIDI, OSC et défilement passent tous par là. */
 export type ControlCommand =
-  | { type: 'next' | 'previous' | 'black' | 'clear' | 'rundown' | 'autoplay' | 'timer-toggle' | 'timer-stop' | 'timer-step' }
+  | { type: 'next'; transition?: DisplayTransition }
+  | { type: 'previous' | 'black' | 'clear' | 'rundown' | 'autoplay' | 'timer-toggle' | 'timer-stop' | 'timer-step' }
   /** Diapositive du chant à l'antenne, à partir de 1. */
   | { type: 'slide'; value: number }
   | { type: 'section'; value: SongSectionId }

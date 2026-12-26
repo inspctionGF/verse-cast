@@ -1,4 +1,4 @@
-import { buildSongSlides, findSectionSlide, formatReference, getBookByOrder, parseReference, type ControlCommand } from '@verse-cast/shared'
+import { buildSongSlides, findSectionSlide, formatReference, getBookByOrder, parseReference, type ControlCommand, type DisplayTransition } from '@verse-cast/shared'
 import { getVersesByReference } from '../db.js'
 import { playNextInQueue, pushDisplay, releaseTimer, type DisplayContext } from '../display/push.js'
 import { publishTimer } from '../routes/timer.js'
@@ -26,7 +26,7 @@ export class Controller {
     const { programManager, stageManager, wsHub } = this.context
     switch (command.type) {
       case 'next':
-        return this.step(1)
+        return this.step(1, command.transition)
       case 'previous':
         return this.step(-1)
       case 'rundown':
@@ -91,7 +91,7 @@ export class Controller {
   }
 
   /** Diapositive voisine du chant, puis déroulé ; pour un verset, déroulé puis verset voisin. */
-  private step(direction: 1 | -1): string | null {
+  private step(direction: 1 | -1, transition?: DisplayTransition): string | null {
     const { programManager, stageManager, sessionManager } = this.context
     const { song, reference, translation, dual, secondaryTranslation } = programManager.getProgram()
     const stageIds = stageManager.activeTargets()
@@ -99,11 +99,11 @@ export class Controller {
 
     if (song) {
       const slide = song.cue.slide + direction
-      if (slide >= 0 && pushDisplay(this.context, { reference: '', translation: '', dual, song: { id: song.cue.id, slide } }, { stageIds })) return null
-      if (direction > 0 && hasQueue) return playNextInQueue(this.context, { stageIds }).error ?? null
+      if (slide >= 0 && pushDisplay(this.context, { reference: '', translation: '', dual, song: { id: song.cue.id, slide } }, { stageIds, transition })) return null
+      if (direction > 0 && hasQueue) return playNextInQueue(this.context, { stageIds, transition }).error ?? null
       return direction > 0 ? 'C’est la dernière diapositive du chant.' : 'C’est la première diapositive du chant.'
     }
-    if (direction > 0 && hasQueue) return playNextInQueue(this.context, { stageIds }).error ?? null
+    if (direction > 0 && hasQueue) return playNextInQueue(this.context, { stageIds, transition }).error ?? null
 
     const parsed = reference ? parseReference(reference) : null
     const book = parsed && getBookByOrder(parsed.bookOrder)
@@ -114,7 +114,7 @@ export class Controller {
     const found = verseEnd < verseStart ? [] : getVersesByReference(translation, { ...parsed, verseStart, verseEnd })
     if (found.length === 0) return direction > 0 ? 'Fin du chapitre.' : 'Début du chapitre.'
     const target = formatReference(book, parsed.chapter, verseStart, found[found.length - 1]!.verse)
-    pushDisplay(this.context, { reference: target, translation, dual, secondaryTranslation }, { stageIds })
+    pushDisplay(this.context, { reference: target, translation, dual, secondaryTranslation }, { stageIds, transition })
     return null
   }
 }

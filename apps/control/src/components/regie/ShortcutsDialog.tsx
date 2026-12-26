@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+import { ShortcutKeys } from './ShortcutKeys'
 import { SHORTCUTS } from './shortcuts'
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
@@ -34,10 +35,10 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         </header>
         <dl className="rg-shortcuts">
           {SHORTCUTS.map((item) => (
-            <div key={item.keys}>
+            <div key={item.label}>
               <dt>{item.label}</dt>
               <dd>
-                <kbd>{item.keys}</kbd>
+                <ShortcutKeys keys={item.keys} />
               </dd>
             </div>
           ))}

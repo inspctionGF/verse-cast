@@ -15,6 +15,7 @@ import { hasExternalDisplay, listDesktopDisplays } from './displays.js'
 import { applyNdiAutoStart, getDesktopNdiInfo, reportNdiInfoToServer } from './ndi/desktop-api.js'
 import { installApplicationMenu, getDesktopMenuSections, runDesktopMenuAction } from './menu.js'
 import { resolveAppIconPath } from './app-icon.js'
+import { createServerWatchdog, type ServerWatchdog } from './server-watchdog.js'
 import { findServiceFile, ServiceFiles } from './service-files.js'
 import {
   initDesktopUpdater,
@@ -34,15 +35,15 @@ const APP_TITLE_BAR_THEMES = {
   dark: {
     backgroundColor: '#0b1529',
     overlay: {
-      color: '#0a1224',
+      color: '#00000000',
       symbolColor: '#e8ecf4',
     },
   },
   light: {
-    backgroundColor: '#e9eff8',
+    backgroundColor: '#ece7d9',
     overlay: {
-      color: '#eef3fb',
-      symbolColor: '#0b1529',
+      color: '#00000000',
+      symbolColor: '#201d15',
     },
   },
 } as const
@@ -64,12 +65,17 @@ const CONTROL_DEV_PORT = Number(process.env.VERSE_CAST_CONTROL_PORT ?? VERSE_CAS
 const RENDERER_DEV_PORT = Number(process.env.VERSE_CAST_RENDERER_PORT ?? VERSE_CAST_RENDERER_PORT)
 const openOutputWindow =
   process.env.VERSE_CAST_OUTPUT_ONLY === '1' || process.env.VERSE_CAST_OPEN_OUTPUT === '1'
+const SERVER_RESTART_DELAYS_MS = [1000, 2000, 4000]
+const SERVER_RESTART_HEALTH_ATTEMPTS = 20
+const SERVER_RESTART_HEALTH_INTERVAL_MS = 500
+const SERVER_STABLE_MS = 30_000
 
 let controlWindow: BrowserWindow | null = null
 let splashWindow: BrowserWindow | null = null
 let stageOutputs: StageOutputController | null = null
 let pastorMonitor: PastorMonitorController | null = null
 let serverProcess: ChildProcess | null = null
+let serverWatchdog: ServerWatchdog | null = null
 let isQuitting = false
 
 const serviceFiles = new ServiceFiles({
@@ -512,28 +518,25 @@ async function startEmbeddedServer(): Promise<void> {
     return
   }
 
-  const serverEntry = join(resourcesRoot, 'server', 'index.js')
-  serverProcess = spawn(process.execPath, [serverEntry], {
-    env: {
-      ...buildServerEnv(),
-      ELECTRON_RUN_AS_NODE: '1',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
+  serverWatchdog = createServerWatchdog({
+    delaysMs: SERVER_RESTART_DELAYS_MS,
+    healthAttempts: SERVER_RESTART_HEALTH_ATTEMPTS,
+    healthIntervalMs: SERVER_RESTART_HEALTH_INTERVAL_MS,
+    stableMs: SERVER_STABLE_MS,
+    spawn: spawnServerProcess,
+    kill: stopServerProcess,
+    isRunning: () => serverProcess !== null,
+    isHealthy: serverIsHealthy,
+    isQuitting: () => isQuitting,
+    onRecovered: () => void reportNdiInfoToServer(`http://localhost:${PORT}`),
+    onGiveUp: (attempts) =>
+      notifyServerFailure(
+        'Le serveur local VerseCast s\'est arrêté de façon inattendue.',
+        `Le redémarrage automatique a échoué après ${attempts} tentative${attempts > 1 ? 's' : ''}. Consultez le journal : ${getServerLogPath()}`,
+      ),
+    log: appendServerLog,
   })
-
-  pipeServerOutput(serverProcess.stdout, 'stdout')
-  pipeServerOutput(serverProcess.stderr, 'stderr')
-
-  serverProcess.on('exit', (code) => {
-    if (!code || isQuitting) return
-    console.error(`Serveur VerseCast arrêté (code ${code})`)
-    appendServerLog(`exit: code ${code}`)
-    void notifyServerFailure(
-      'Le serveur local VerseCast s\'est arrêté de façon inattendue.',
-      `Consultez le journal : ${getServerLogPath()}`,
-    )
-  })
+  spawnServerProcess()
 
   const ready = await waitForHealth()
   if (!ready) {
@@ -543,6 +546,51 @@ async function startEmbeddedServer(): Promise<void> {
       `Vérifiez que le port ${PORT} est libre. Journal : ${logPath}`,
     )
     throw new Error('Le serveur VerseCast n\'a pas démarré à temps.')
+  }
+}
+
+function spawnServerProcess(): void {
+  const resourcesRoot = getResourcesRoot()
+  const serverEntry = join(resourcesRoot, 'server', 'index.js')
+  const child = spawn(process.execPath, [serverEntry], {
+    env: {
+      ...buildServerEnv(),
+      ELECTRON_RUN_AS_NODE: '1',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  })
+  serverProcess = child
+  pipeServerOutput(child.stdout, 'stdout')
+  pipeServerOutput(child.stderr, 'stderr')
+
+  child.on('error', (error) => {
+    appendServerLog(`spawn: ${error.message}`)
+    if (child.pid !== undefined) return
+    if (serverProcess === child) serverProcess = null
+    serverWatchdog?.handleExit(null)
+  })
+
+  child.on('exit', (code) => {
+    if (serverProcess === child) serverProcess = null
+    if (isQuitting) return
+    console.error(`Serveur VerseCast arrêté (code ${code})`)
+    serverWatchdog?.handleExit(code)
+  })
+}
+
+function stopServerProcess(): void {
+  const child = serverProcess
+  serverProcess = null
+  child?.kill()
+}
+
+async function serverIsHealthy(): Promise<boolean> {
+  try {
+    const response = await fetch(`http://localhost:${PORT}/api/health`)
+    return response.ok
+  } catch {
+    return false
   }
 }
 
@@ -898,9 +946,8 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
-    if (serverProcess) {
-      serverProcess.kill()
-    }
+    serverWatchdog?.cancel()
+    stopServerProcess()
     if (!isQuitting) {
       isQuitting = true
     }
@@ -932,7 +979,6 @@ app.on('before-quit', (event) => {
     pastorMonitor.getWindow()?.destroy()
   }
   pastorMonitor = null
-  if (serverProcess) {
-    serverProcess.kill()
-  }
+  serverWatchdog?.cancel()
+  stopServerProcess()
 })

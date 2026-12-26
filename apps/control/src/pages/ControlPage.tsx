@@ -222,7 +222,7 @@ function ControlDeck() {
   const { theme: appTheme, toggleTheme } = useAppTheme()
   const integratedTitleBar = useIntegratedTitleBar()
   const desktop = useVerseCastDesktop()
-  const { state, connected, queue, played, service, history, timer, autoplay, proposals, receivers, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
+  const { state, connected, queue, played, service, history, songNext, timer, autoplay, proposals, receivers, setQueue, setHistory, registry, stageStates, refreshStages, previewStageId } =
     useDisplayState('control')
   const { updateStageConfig, addStage, removeStage, setPreview } = useStageActions(refreshStages)
   const deck = useDeckSettings()
@@ -271,7 +271,7 @@ function ControlDeck() {
   const [navigatorTab, setNavigatorTab] = useSessionState<NavigatorTab>('navigator-tab', 'library')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [confirming, setConfirming] = useState<'take' | 'next' | null>(null)
+  const [confirming, setConfirming] = useState<'take' | 'next' | 'rundown' | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [importTab, setImportTab] = useState<'songbooks' | 'bibles' | null>(null)
   const [projectionStageId, setProjectionStageId] = useState<string | null>(null)
@@ -839,10 +839,27 @@ function ControlDeck() {
     return item ? send(item, true) : run(() => sendMedia(pendingMedia!.layer, targets))
   })
 
+  /** Diapositive suivante du chant au programme ; à la fin du chant, le déroulé. */
   const next = useStableCallback((confirmed = false) => {
-    if (!connected || queue.length === 0) return
+    if (!songNext) return nextInRundown(confirmed)
+    if (!connected) return
     if (workspace !== 'direct' && !confirmed) {
       setConfirming('next')
+      return
+    }
+    setConfirming(null)
+    return run(async () => {
+      const cue = selection?.verse.song
+      const sent = !directMode && !selection?.queueId && cue?.id === songNext.song.id && cue.slide === songNext.song.slide ? selection : null
+      await runCommand({ type: 'next', transition })
+      if (sent) await cueAfter(sent, queue)
+    })
+  })
+
+  const nextInRundown = useStableCallback((confirmed = false) => {
+    if (!connected || queue.length === 0) return
+    if (workspace !== 'direct' && !confirmed) {
+      setConfirming('rundown')
       return
     }
     setConfirming(null)
@@ -1207,7 +1224,8 @@ function ControlDeck() {
       setNavigatorTab('media')
       showView('navigator')
     } },
-    { id: 'next', label: 'Suivant du déroulé', shortcut: 'N', run: () => void next() },
+    { id: 'next', label: 'Suivant', shortcut: 'N', run: () => void next() },
+    { id: 'rundown', label: 'Suivant du déroulé', run: () => void nextInRundown() },
     { id: 'studio', label: 'Mode studio', run: () => setLiveOutputEnabled(false) },
     { id: 'live', label: 'Mode direct', run: () => setLiveOutputEnabled(true) },
     { id: 'space-direct', label: 'Espace Direct', shortcut: 'Ctrl+1', run: () => navigate('/') },
@@ -1322,6 +1340,7 @@ function ControlDeck() {
       programTranslation={state.verses[0]?.translationCode ?? null}
       queue={queue}
       canSend={workspace === 'direct' && connected}
+      sendOnDoubleClick={workspace === 'direct' && connected && !directMode}
       onSourceChange={setSource}
       onColumnsChange={setColumns}
       onSelect={handleSlideSelect}
@@ -1394,8 +1413,8 @@ function ControlDeck() {
         transition={transition}
         busy={busy}
         canTake={canTake}
-        canNext={connected && !busy && queue.length > 0}
-        nextReference={queue[0]?.reference ?? null}
+        canNext={connected && !busy && (songNext !== null || queue.length > 0)}
+        nextReference={songNext?.reference ?? queue[0]?.reference ?? null}
         onTransitionChange={setTransition}
         onTake={() => void take()}
         onNext={() => void next()}
@@ -1548,13 +1567,13 @@ function ControlDeck() {
           <TriangleAlert className="rg-icon" aria-hidden="true" />
           <span>
             Vous n&apos;êtes pas en Direct. Envoyer{' '}
-            <strong className="rg-ref">{confirming === 'take' ? (previewReference ?? 'le média') : queue[0]?.reference}</strong> au
+            <strong className="rg-ref">{confirming === 'take' ? (previewReference ?? 'le média') : ((confirming === 'next' && songNext?.reference) || queue[0]?.reference)}</strong> au
             programme ?
           </span>
           <button
             type="button"
             className="rg-btn"
-            onClick={() => void (confirming === 'take' ? take(undefined, true) : next(true))}
+            onClick={() => void (confirming === 'take' ? take(undefined, true) : confirming === 'next' ? next(true) : nextInRundown(true))}
           >
             Envoyer quand même
           </button>

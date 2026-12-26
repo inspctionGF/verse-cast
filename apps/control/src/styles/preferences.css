@@ -14,22 +14,21 @@
 
 .pf > .pf-head {
   display: flex;
-  min-height: 3rem;
+  min-height: 3.25rem;
   align-items: center;
   grid-column: 1 / -1;
   gap: 0.75rem;
   margin: 0;
-  border-bottom: 1px solid var(--rg-line);
-  background: var(--rg-header);
-  padding: 0 0.5rem 0 1rem;
+  border-bottom: 1px solid var(--rg-hairline);
+  padding: 0 0.625rem 0 1.25rem;
 }
 
 .pf-nav {
   display: grid;
   align-content: start;
   gap: 2px;
-  border-right: 1px solid var(--rg-line);
-  background: var(--rg-chassis);
+  border-right: 1px solid var(--rg-hairline);
+  background: var(--rg-fill);
   padding: 0.5rem;
 }
 
@@ -38,7 +37,7 @@
   min-height: 2.25rem;
   align-items: center;
   gap: 0.625rem;
-  border-radius: var(--rg-radius-control);
+  border-radius: var(--rg-radius-item);
   padding: 0 0.625rem;
   color: var(--rg-ink-2);
   font-weight: 500;
@@ -49,7 +48,7 @@
 }
 
 .pf-nav > button[aria-current] {
-  background: var(--rg-hover);
+  background: var(--rg-fill-hover);
   color: var(--rg-select-ink);
 }
 
@@ -377,7 +376,8 @@
   gap: 1.25rem;
   overflow-y: auto;
   border-radius: var(--rg-radius-panel);
-  background: var(--rg-raised);
+  background: var(--rg-glass-float);
+  backdrop-filter: var(--rg-glass-blur);
   padding: 1rem;
   box-shadow: var(--rg-float);
   color: var(--rg-ink);
@@ -427,5 +427,79 @@
   border-radius: var(--rg-radius-control);
   background: var(--rg-field);
   padding: 0 0.5rem;
+  color: var(--rg-ink);
+}
+
+/* Choix de la palette : une miniature par preset. */
+.pf-palettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.pf-palette {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3125rem;
+  margin: 0;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--rg-radius-item);
+  background: transparent;
+  cursor: pointer;
+}
+
+.pf-palette:hover {
+  background: var(--rg-hover);
+}
+
+.pf-palette-active {
+  border-color: var(--rg-select-line);
+  background: var(--rg-select-wash);
+}
+
+.pf-palette-chip {
+  position: relative;
+  width: 3.5rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: 8px;
+}
+
+.pf-palette-pane {
+  position: absolute;
+  inset: 0.3125rem 0.3125rem auto;
+  height: 1rem;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.pf-palette-ink {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.3125rem;
+  width: 55%;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.pf-palette-accent {
+  position: absolute;
+  right: 0.3125rem;
+  bottom: 0.3125rem;
+  width: 0.75rem;
+  height: 0.625rem;
+  border-radius: 999px;
+}
+
+.pf-palette-name {
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+  font-weight: 500;
+}
+
+.pf-palette-active .pf-palette-name {
   color: var(--rg-ink);
 }

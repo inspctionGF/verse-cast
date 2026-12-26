@@ -1,13 +1,3 @@
-/* Couche « Régie » (DESIGN.md, phase 1) : surfaces plates, libellés de console, tally réservé. */
-
-/* Le rendu des versets (.verse-overlay-root) garde ses propres effets : il doit rester fidèle à la sortie. */
-:not(.verse-overlay-root *),
-:not(.verse-overlay-root *)::before,
-:not(.verse-overlay-root *)::after {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
 body {
   background: var(--rg-void);
   color: var(--rg-ink);
@@ -16,8 +6,7 @@ body {
   font-feature-settings: 'ss01', 'cv11';
 }
 
-.vc-ref,
-kbd {
+.vc-ref {
   font-family: var(--rg-font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -33,14 +22,14 @@ kbd {
 }
 
 .vc-scroll::-webkit-scrollbar-thumb {
-  border-radius: 0;
+  border-radius: 999px;
   background: var(--rg-line-strong);
 }
 
 /* Cadre */
 .vc-shell,
 .vc-app-frame {
-  background: var(--rg-void);
+  background: var(--rg-ambient);
 }
 
 .vc-brand-mark {
@@ -94,8 +83,8 @@ button:active:not(:disabled),
 }
 
 .vc-btn-secondary {
-  border-color: var(--rg-line-strong);
-  background: var(--rg-raised);
+  border-color: var(--rg-hairline);
+  background: var(--rg-fill);
   color: var(--rg-ink);
 }
 
@@ -136,8 +125,6 @@ button:active:not(:disabled),
   font-family: var(--rg-font-label);
   font-size: var(--rg-text-xs);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .vc-live-global-toggle-off {
@@ -156,7 +143,7 @@ button:active:not(:disabled),
 /* Champs */
 .vc-input,
 .vc-combobox-trigger {
-  border-color: var(--rg-line-strong);
+  border-color: var(--rg-hairline);
   border-radius: var(--rg-radius-control);
   background: var(--rg-field);
 }
@@ -176,8 +163,6 @@ button:active:not(:disabled),
   border-radius: var(--rg-radius-control);
   font-family: var(--rg-font-label);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .vc-live-pill-on {
@@ -252,9 +237,9 @@ button:active:not(:disabled),
 
 /* Panneaux */
 .vc-panel {
-  border: 1px solid var(--rg-line);
+  border: 1px solid var(--rg-hairline);
   border-radius: var(--rg-radius-panel);
-  background: var(--rg-chassis);
+  background: var(--rg-glass);
   box-shadow: var(--rg-bevel);
 }
 
@@ -284,9 +269,7 @@ button:active:not(:disabled),
   font-family: var(--rg-font-label);
   font-size: var(--rg-text-xs);
   font-weight: 700;
-  letter-spacing: 0.08em;
   line-height: 1;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -367,7 +350,7 @@ button:active:not(:disabled),
 .vc-nav-toolbar-card,
 .vc-nav-context-card {
   border: 1px solid var(--rg-line);
-  border-radius: var(--rg-radius-control);
+  border-radius: var(--rg-radius-item);
   background: var(--rg-raised);
   box-shadow: none;
 }
@@ -431,7 +414,7 @@ button:active:not(:disabled),
 
 .vc-nav-tabs {
   border-color: var(--rg-line);
-  border-radius: var(--rg-radius-control);
+  border-radius: var(--rg-radius-item);
   background: var(--rg-field);
   box-shadow: none;
 }
@@ -445,14 +428,14 @@ button:active:not(:disabled),
   box-shadow: none;
 }
 
-/* Moniteurs : angles droits, tally sur la bordure */
+/* Moniteurs : tally sur la bordure */
 .vc-live-preview-stage-wrap {
   background-image: var(--rg-dots);
   background-size: 8px 8px;
 }
 
 .vc-preview-stage-shell:not(.vc-preview-stage-shell-large) {
-  border-radius: 0;
+  border-radius: var(--rg-radius-screen);
   background: var(--rg-well);
   box-shadow: 0 0 0 1px var(--rg-line);
 }
@@ -482,8 +465,6 @@ button:active:not(:disabled),
   font-family: var(--rg-font-label);
   font-size: var(--rg-text-xs);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .vc-preview-dual-label-live {
@@ -508,7 +489,7 @@ button:active:not(:disabled),
 .vc-pending-verse {
   border: 1px solid var(--rg-preview-line);
   border-left: 3px solid var(--rg-preview);
-  border-radius: var(--rg-radius-control);
+  border-radius: var(--rg-radius-item);
   background: var(--rg-raised);
   box-shadow: none;
 }
@@ -524,17 +505,20 @@ button:active:not(:disabled),
 .vc-combobox-menu,
 .vc-tip-label,
 .vc-toast-success {
-  border-radius: var(--rg-radius-panel);
-  background: var(--rg-raised);
+  border-radius: var(--rg-radius-item);
+  background: var(--rg-glass-float);
+  backdrop-filter: var(--rg-glass-blur);
   box-shadow: var(--rg-float);
 }
 
 .vc-tip-label {
-  border-color: var(--rg-line-strong);
+  border-color: var(--rg-hairline);
 }
 
 kbd {
-  border-radius: var(--rg-radius-control);
+  border-radius: 6px;
+  font-family: var(--rg-font-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes rg-take {

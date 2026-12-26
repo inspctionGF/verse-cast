@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QuitConfirmDialog } from './components/QuitConfirmDialog'
 import { DialogsProvider } from './components/dialogs/DialogsProvider'
@@ -8,13 +8,15 @@ import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { AppThemeProvider } from './hooks/useAppTheme'
 import { NdiStateProvider } from './hooks/useNdiState'
 import { useDesktopQuitDialog } from './hooks/useDesktopQuitDialog'
-import { ControlPage } from './pages/ControlPage'
-import { CompanionPage } from './pages/CompanionPage'
 import { startMidi } from './lib/midi'
-import { DockPage } from './pages/DockPage'
-import { DesignerPage } from './pages/DesignerPage'
-import { TimerPage } from './pages/TimerPage'
-import { MonitorPage } from './pages/MonitorPage'
+
+// Un téléphone ne télécharge que son écran, pas toute la régie.
+const ControlPage = lazy(() => import('./pages/ControlPage').then((page) => ({ default: page.ControlPage })))
+const CompanionPage = lazy(() => import('./pages/CompanionPage').then((page) => ({ default: page.CompanionPage })))
+const DockPage = lazy(() => import('./pages/DockPage').then((page) => ({ default: page.DockPage })))
+const DesignerPage = lazy(() => import('./pages/DesignerPage').then((page) => ({ default: page.DesignerPage })))
+const TimerPage = lazy(() => import('./pages/TimerPage').then((page) => ({ default: page.TimerPage })))
+const MonitorPage = lazy(() => import('./pages/MonitorPage').then((page) => ({ default: page.MonitorPage })))
 
 /** Écrans qui ne commandent rien : le MIDI n'y est pas écouté. */
 const PASSIVE = /^\/(monitor|companion|dock)/
@@ -47,7 +49,9 @@ export default function App() {
           path="/"
           element={
             <AppErrorBoundary>
-              <ControlPage />
+              <Suspense fallback={null}>
+                <ControlPage />
+              </Suspense>
             </AppErrorBoundary>
           }
         />
@@ -55,7 +59,9 @@ export default function App() {
           path="/designer"
           element={
             <AppErrorBoundary>
-              <DesignerPage />
+              <Suspense fallback={null}>
+                <DesignerPage />
+              </Suspense>
             </AppErrorBoundary>
           }
         />
@@ -63,7 +69,9 @@ export default function App() {
           path="/minuteur"
           element={
             <AppErrorBoundary>
-              <TimerPage />
+              <Suspense fallback={null}>
+                <TimerPage />
+              </Suspense>
             </AppErrorBoundary>
           }
         />
@@ -71,7 +79,9 @@ export default function App() {
           path="/dock"
           element={
             <AppErrorBoundary>
-              <DockPage />
+              <Suspense fallback={null}>
+                <DockPage />
+              </Suspense>
             </AppErrorBoundary>
           }
         />
@@ -79,7 +89,9 @@ export default function App() {
           path="/companion"
           element={
             <AppErrorBoundary>
-              <CompanionPage />
+              <Suspense fallback={null}>
+                <CompanionPage />
+              </Suspense>
             </AppErrorBoundary>
           }
         />
@@ -87,7 +99,9 @@ export default function App() {
           path="/monitor"
           element={
             <AppErrorBoundary>
-              <MonitorPage />
+              <Suspense fallback={null}>
+                <MonitorPage />
+              </Suspense>
             </AppErrorBoundary>
           }
         />

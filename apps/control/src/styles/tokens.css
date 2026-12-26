@@ -1,5 +1,3 @@
-@import url("https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700|barlow-semi-condensed:500,600,700");
-
 /* Jetons « Régie » (voir DESIGN.md §5). Les variables --vc-* historiques sont redéfinies à partir d'eux. */
 
 :root,
@@ -32,15 +30,20 @@
   --rg-brass: #f4c464;
   --rg-on-tally: #0b1529;
 
-  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.04);
-  --rg-float: 0 12px 32px rgb(0 0 0 / 0.55), 0 0 0 1px var(--rg-line-strong);
+  --rg-halo-1: color-mix(in srgb, var(--rg-select) 38%, transparent);
+  --rg-halo-2: color-mix(in srgb, var(--rg-signal) 20%, transparent);
+  --rg-knob: #ffffff;
+  --rg-thumb: color-mix(in srgb, var(--rg-ink) 20%, var(--rg-chassis));
+  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --rg-glass: color-mix(in srgb, var(--rg-chassis) 58%, transparent);
+  --rg-float: 0 18px 48px rgb(0 0 0 / 0.5), 0 0 0 1px var(--rg-hairline), var(--rg-bevel);
   --rg-dots: radial-gradient(circle, rgb(255 255 255 / 0.035) 1px, transparent 1.2px);
 
   --vc-bg: var(--rg-void);
   --vc-bg-elevated: var(--rg-chassis);
   --vc-surface: var(--rg-raised);
   --vc-surface-hover: var(--rg-hover);
-  --vc-titlebar-bg: #0a1224;
+  --vc-titlebar-bg: transparent;
   --vc-menu-bg: var(--rg-raised);
   --vc-overlay-bg: var(--rg-chassis);
   --vc-ring-cutout: var(--rg-void);
@@ -55,24 +58,24 @@
 }
 
 [data-theme='light'] {
-  --rg-void: #e9eff8;
-  --rg-chassis: #f5f8fd;
-  --rg-header: #eef3fb;
-  --rg-raised: #ffffff;
+  --rg-void: #ece7d9;
+  --rg-chassis: #f5f1e6;
+  --rg-header: #f0ebdd;
+  --rg-raised: #fffcf3;
   --rg-well: #0b1529;
-  --rg-field: #ffffff;
-  --rg-hover: #e0e9f6;
-  --rg-line: #cfdbec;
-  --rg-line-strong: #b0c2dc;
-  --rg-ink: #0b1529;
-  --rg-ink-2: #3a4f73;
-  --rg-ink-3: #55698a;
-  --rg-focus: #0b1529;
+  --rg-field: #fffdf6;
+  --rg-hover: #e9e2cf;
+  --rg-line: #ddd5bf;
+  --rg-line-strong: #c0b699;
+  --rg-ink: #201d15;
+  --rg-ink-2: #4c4633;
+  --rg-ink-3: #6d6450;
+  --rg-focus: #201d15;
   --rg-select: #2563eb;
   --rg-select-hover: #1d4ed8;
   --rg-select-wash: rgb(37 99 235 / 0.1);
   --rg-select-line: rgb(37 99 235 / 0.42);
-  --rg-select-ink: #0b1529;
+  --rg-select-ink: #201d15;
   --rg-on-accent: #ffffff;
 
   --rg-program: #c9261a;
@@ -83,33 +86,38 @@
   --rg-brass: #8a5a16;
   --rg-on-tally: #ffffff;
 
-  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.7);
-  --rg-float: 0 12px 32px rgb(11 21 41 / 0.16), 0 0 0 1px var(--rg-line-strong);
-  --rg-dots: radial-gradient(circle, rgb(11 21 41 / 0.06) 1px, transparent 1.2px);
+  --rg-halo-1: color-mix(in srgb, var(--rg-brass) 26%, transparent);
+  --rg-halo-2: color-mix(in srgb, var(--rg-select) 13%, transparent);
+  --rg-knob: #ffffff;
+  --rg-thumb: var(--rg-raised);
+  --rg-bevel: inset 0 1px 0 rgb(255 255 255 / 0.85);
+  --rg-glass: color-mix(in srgb, var(--rg-raised) 62%, transparent);
+  --rg-float: 0 18px 48px rgb(32 29 21 / 0.18), 0 0 0 1px var(--rg-hairline), var(--rg-bevel);
+  --rg-dots: radial-gradient(circle, rgb(32 29 21 / 0.06) 1px, transparent 1.2px);
 
   --vc-bg: var(--rg-void);
   --vc-bg-elevated: var(--rg-chassis);
   --vc-surface: var(--rg-raised);
   --vc-surface-hover: var(--rg-hover);
-  --vc-titlebar-bg: #eef3fb;
+  --vc-titlebar-bg: transparent;
   --vc-menu-bg: var(--rg-raised);
   --vc-overlay-bg: var(--rg-raised);
   --vc-ring-cutout: var(--rg-void);
-  --vc-scrim: rgb(11 21 41 / 0.38);
+  --vc-scrim: rgb(32 29 21 / 0.38);
   --vc-preview-stage-bg: var(--rg-well);
   --vc-preview-stage-transparent-bg: #14223c;
-  --vc-preview-stage-ring: rgb(11 21 41 / 0.08);
-  --vc-fill-subtle: rgb(11 21 41 / 0.03);
-  --vc-fill-muted: rgb(11 21 41 / 0.05);
-  --vc-fill-hover: rgb(11 21 41 / 0.07);
-  --vc-fill-active: rgb(11 21 41 / 0.1);
+  --vc-preview-stage-ring: rgb(32 29 21 / 0.08);
+  --vc-fill-subtle: rgb(32 29 21 / 0.03);
+  --vc-fill-muted: rgb(32 29 21 / 0.05);
+  --vc-fill-hover: rgb(32 29 21 / 0.07);
+  --vc-fill-active: rgb(32 29 21 / 0.1);
 }
 
 :root,
 [data-theme='dark'],
 [data-theme='light'] {
-  --rg-font-ui: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
-  --rg-font-label: 'Barlow Semi Condensed', 'Instrument Sans', system-ui, sans-serif;
+  --rg-font-ui: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --rg-font-label: var(--rg-font-ui);
   --rg-font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   --rg-text-label: 0.625rem;
@@ -119,9 +127,23 @@
   --rg-text-lg: 0.9375rem;
   --rg-text-xl: 1.125rem;
 
-  --rg-radius-control: 2px;
-  --rg-radius-panel: 4px;
+  --rg-radius-control: 999px;
+  --rg-radius-item: 12px;
+  --rg-radius-screen: 12px;
+  --rg-radius-panel: 20px;
   --rg-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Verre : panneaux translucides sur le halo, flou réservé à ce qui flotte. */
+  --rg-glass-float: color-mix(in srgb, var(--rg-raised) 78%, transparent);
+  --rg-glass-sheet: color-mix(in srgb, var(--rg-raised) 86%, transparent);
+  --rg-glass-blur: blur(28px) saturate(1.2);
+  --rg-fill: color-mix(in srgb, var(--rg-ink) 8%, transparent);
+  --rg-fill-hover: color-mix(in srgb, var(--rg-ink) 14%, transparent);
+  --rg-hairline: color-mix(in srgb, var(--rg-ink) 11%, transparent);
+  --rg-ambient:
+    radial-gradient(60rem 34rem at 12% -8%, var(--rg-halo-1), transparent 70%),
+    radial-gradient(56rem 40rem at 96% 108%, var(--rg-halo-2), transparent 70%),
+    var(--rg-void);
 
   --rg-program-wash: color-mix(in srgb, var(--rg-program) 14%, transparent);
   --rg-program-line: color-mix(in srgb, var(--rg-program) 55%, transparent);
@@ -152,7 +174,7 @@
   --vc-danger-text: var(--rg-danger);
 
   --vc-radius: var(--rg-radius-panel);
-  --vc-radius-sm: var(--rg-radius-control);
+  --vc-radius-sm: var(--rg-radius-item);
   --vc-radius-xl: var(--rg-radius-panel);
 
   --vc-glass-bg: var(--rg-chassis);

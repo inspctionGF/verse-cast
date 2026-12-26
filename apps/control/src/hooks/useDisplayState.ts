@@ -4,6 +4,7 @@ import type {
   SongProposal,
   DisplayState,
   HistoryEntry,
+  NextSongSlide,
   ProgramState,
   QueuedVerse,
   SessionService,
@@ -53,6 +54,7 @@ export function useDisplayState(
   const [played, setPlayed] = useState<QueuedVerse[]>([])
   const [service, setService] = useState<SessionService | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [songNext, setSongNext] = useState<NextSongSlide | null>(null)
   const [timer, setTimer] = useState<TimerState | null>(null)
   const [autoplay, setAutoplay] = useState<AutoplayState | null>(null)
   const [proposals, setProposals] = useState<SongProposal[]>([])
@@ -160,6 +162,10 @@ export function useDisplayState(
           setProposals(message.payload)
         }
 
+        if (message.type === 'song:next') {
+          setSongNext(message.payload)
+        }
+
         if (message.type === 'timer:sync') {
           setTimer(message.payload)
         }
@@ -220,6 +226,7 @@ export function useDisplayState(
     connected,
     queue,
     history,
+    songNext,
     timer,
     autoplay,
     proposals,

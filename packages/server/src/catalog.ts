@@ -116,9 +116,13 @@ async function fetchManifest(force = false): Promise<{ manifest: CatalogManifest
   }
   let response: Response
   try {
-    response = await fetch(manifestUrl, { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json' } })
+    response = await fetch(manifestUrl, { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json, */*;q=0.8' } })
   } catch {
     throw new Error('Catalogue en ligne injoignable. Vérifiez la connexion.')
+  }
+  // Le site répond par une page HTML (404 ou 406) quand le dossier catalogue/ n'y est pas publié.
+  if (response.status === 404 || response.status === 406 || response.headers.get('content-type')?.includes('text/html')) {
+    throw new Error(`Le catalogue n’est pas publié à cette adresse : ${manifestUrl.href}`)
   }
   if (!response.ok) throw new Error(`Catalogue en ligne indisponible (HTTP ${response.status}).`)
   const manifest = parseManifest(await response.json().catch(() => null))

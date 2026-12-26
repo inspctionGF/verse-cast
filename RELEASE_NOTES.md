@@ -26,9 +26,15 @@ hors ligne pendant le culte.
   disponibles, même sans connexion.
 - **Lignes par écran pour chaque sortie** : choisissez de 1 à 12 lignes, le
   bloc entier ou le découpage du chant, séparément pour le Grand écran et pour
-  OBS. Le chant avance au rythme de la sortie la plus fine, chaque sortie garde
-  son propre écran et le changement s’applique en direct sans couper les
-  paroles à l’antenne.
+  OBS. Les lignes remplissent chaque écran dans l’ordre : 10 lignes réglées à 6
+  donnent 6 puis 4. Le chant avance au rythme de la sortie la plus fine, chaque
+  sortie garde son propre écran et le changement s’applique en direct sans
+  couper les paroles à l’antenne.
+- **Suivant dans la régie** : le bouton, `N` et `Espace` avancent dans les paroles
+  à l’antenne, puis passent au déroulé à la fin du chant. « Suivant du déroulé »,
+  dans la recherche `Ctrl+K`, y passe directement.
+- **Double-clic sur une diapositive** : elle part aussitôt au programme, sans
+  passer par « Envoyer ».
 
 ### Régie et préparation
 

@@ -1,5 +1,6 @@
 import type { ProgramState, StageDisplayState, WsMessage } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
+import { nextSongSlide } from '../display/resolve.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
 import { getStageRegistry } from '../settings/stages.js'
@@ -24,6 +25,9 @@ export function broadcastLiveStages(
       ? stageManager.composeAll(program, stageIds)
       : stageManager.composeEvery(program)
   wsHub.broadcastStageStates(states, messageType)
+  // Un chant retiré de toutes les sorties n'a plus de suite.
+  const onAir = program.song && stageManager.activeTargets()?.length !== 0
+  wsHub.broadcast({ type: 'song:next', payload: onAir ? nextSongSlide(program.song!.cue) : null })
   return states
 }
 

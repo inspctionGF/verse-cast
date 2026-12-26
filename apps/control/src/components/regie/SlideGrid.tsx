@@ -36,6 +36,8 @@ interface SlideGridProps {
   programTranslation: string | null
   queue: QueuedVerse[]
   canSend: boolean
+  /** Faux en mode direct : le simple clic envoie déjà. */
+  sendOnDoubleClick: boolean
   onSourceChange: (source: 'chapter' | 'results') => void
   onColumnsChange: (columns: number) => void
   onVersesPerScreenChange: (count: number) => void
@@ -64,6 +66,7 @@ interface SlideCardProps {
   inRange: boolean
   queueIndex: number
   canSend: boolean
+  sendOnDoubleClick: boolean
   onSelect: SlideGridProps['onSelect']
   onQueue: SlideGridProps['onQueue']
   onSend: SlideGridProps['onSend']
@@ -79,6 +82,7 @@ const SlideCard = memo(function SlideCard({
   inRange,
   queueIndex,
   canSend,
+  sendOnDoubleClick,
   onSelect,
   onQueue,
   onSend,
@@ -104,6 +108,7 @@ const SlideCard = memo(function SlideCard({
         data-current={isPreview || undefined}
         aria-label={`${slide.reference}${states ? `, ${states}` : ''}. ${slide.text}`}
         onClick={(event) => onSelect(slide, event.shiftKey)}
+        onDoubleClick={(event) => sendOnDoubleClick && !event.shiftKey && onSend(slide)}
         onContextMenu={(event) => {
           event.preventDefault()
           event.currentTarget.blur()
@@ -164,6 +169,7 @@ export function SlideGrid({
   programTranslation,
   queue,
   canSend,
+  sendOnDoubleClick,
   onSourceChange,
   onColumnsChange,
   onVersesPerScreenChange,
@@ -258,6 +264,7 @@ export function SlideGrid({
               inRange={source === 'chapter' && targetCovers(range, slide)}
               queueIndex={queue.findIndex((item) => targetCovers(item, slide))}
               canSend={canSend}
+              sendOnDoubleClick={sendOnDoubleClick}
               onSelect={onSelect}
               onQueue={onQueue}
               onSend={onSend}

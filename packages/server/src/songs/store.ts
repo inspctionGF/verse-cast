@@ -131,20 +131,40 @@ function toSong(row: SongRow): Song {
   }
 }
 
-function toSummary(row: SongRow): SongSummary {
-  const slide = buildSongSlides(toSong(row))[0]
-  const { uses, lastUsedAt } = getSongsDb()
-    .prepare('SELECT COUNT(*) AS uses, MAX(used_at) AS lastUsedAt FROM song_uses WHERE song_id = ?')
-    .get(row.id) as { uses: number; lastUsedAt: number | null }
+/** Début des paroles, gardé en mémoire : découper des milliers de chants à chaque liste bloquait le serveur. */
+const excerpts = new Map<string, { updatedAt: string; text: string }>()
+
+function excerptOf(row: SongRow): string {
+  const known = excerpts.get(row.id)
+  if (known?.updatedAt === row.updated_at) return known.text
+  const text = buildSongSlides(toSong(row))[0]?.text.replaceAll('\n', ' / ') ?? ''
+  excerpts.set(row.id, { updatedAt: row.updated_at, text })
+  return text
+}
+
+function toSummaries(rows: SongRow[]): SongSummary[] {
+  const usage = new Map(
+    (
+      getSongsDb().prepare('SELECT song_id AS id, COUNT(*) AS uses, MAX(used_at) AS lastUsedAt FROM song_uses GROUP BY song_id').all() as Array<{
+        id: string
+        uses: number
+        lastUsedAt: number
+      }>
+    ).map((item) => [item.id, item]),
+  )
+  return rows.map((row) => toSummary(row, usage.get(row.id)))
+}
+
+function toSummary(row: SongRow, usage?: { uses: number; lastUsedAt: number }): SongSummary {
   return {
     id: row.id,
     title: row.title,
     author: row.author ?? undefined,
-    excerpt: slide?.text.replaceAll('\n', ' / ') ?? '',
+    excerpt: excerptOf(row),
     ...(typeof row.number === 'number' ? { number: row.number } : {}),
     ...(row.books ? { books: row.books } : {}),
-    uses,
-    lastUsedAt: lastUsedAt ?? undefined,
+    uses: usage?.uses ?? 0,
+    lastUsedAt: usage?.lastUsedAt,
   }
 }
 
@@ -226,17 +246,24 @@ export function getSong(id: string): Song | null {
   return row ? { ...toSong(row), songbookIds: songbookIdsForSong(id) } : null
 }
 
-const byTitle = (a: SongSummary, b: SongSummary) => a.title.localeCompare(b.title, 'fr', { numeric: true })
+const titles = new Intl.Collator('fr', { numeric: true })
+const byTitle = (a: SongSummary, b: SongSummary) => titles.compare(a.title, b.title)
 
 export const countUnfiledSongs = (): number =>
   (getSongsDb().prepare(`SELECT COUNT(*) AS count FROM songs s WHERE ${UNFILED}`).get() as { count: number }).count
 
 export function listSongs(query = '', songbookId?: string | null): SongSummary[] {
   const db = getSongsDb()
+  // Dans un recueil, un nombre désigne d'abord le numéro du chant.
+  if (songbookId && /^\d+$/.test(query.trim())) {
+    const numbered = listSongs('', songbookId).filter((song) => String(song.number ?? '').startsWith(query.trim()))
+    if (numbered.length > 0) return numbered
+  }
   const terms = query.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
   if (terms.length > 0) {
     const match = terms.map((term) => `"${term}"*`).join(' AND ')
-    const rows = songbookId
+    const unfiled = songbookId === NO_SONGBOOK
+    const rows = songbookId && !unfiled
       ? (db
           .prepare(
             `
@@ -258,16 +285,16 @@ export function listSongs(query = '', songbookId?: string | null): SongSummary[]
               WHERE ss.song_id = s.id
             ) AS books FROM songs_fts
             JOIN songs s ON s.id = songs_fts.id
-            WHERE songs_fts MATCH ?
+            WHERE songs_fts MATCH ? ${unfiled ? `AND ${UNFILED}` : ''}
             ORDER BY bm25(songs_fts, 0, 10, 4, 1)
             LIMIT 500
           `,
           )
           .all(match) as SongRow[])
-    return rows.map(toSummary)
+    return toSummaries(rows)
   }
   if (songbookId === NO_SONGBOOK) {
-    return (db.prepare(`SELECT * FROM songs s WHERE ${UNFILED}`).all() as SongRow[]).map(toSummary).sort(byTitle)
+    return toSummaries(db.prepare(`SELECT * FROM songs s WHERE ${UNFILED}`).all() as SongRow[]).sort(byTitle)
   }
   if (songbookId) {
     const rows = db
@@ -280,10 +307,9 @@ export function listSongs(query = '', songbookId?: string | null): SongSummary[]
       `,
       )
       .all(songbookId) as SongRow[]
-    return rows.map(toSummary)
+    return toSummaries(rows)
   }
-  const rows = db.prepare('SELECT * FROM songs').all() as SongRow[]
-  return rows.map(toSummary).sort(byTitle)
+  return toSummaries(db.prepare('SELECT * FROM songs').all() as SongRow[]).sort(byTitle)
 }
 
 export function createSong(input: SongInput): Song {
@@ -324,6 +350,7 @@ export function adoptSong(id: string, input: SongInput): string {
 
 export function deleteSong(id: string): boolean {
   const db = getSongsDb()
+  excerpts.delete(id)
   return db.transaction(() => {
     db.prepare('DELETE FROM songs_fts WHERE id = ?').run(id)
     db.prepare('DELETE FROM songbook_songs WHERE song_id = ?').run(id)

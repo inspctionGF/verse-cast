@@ -39,8 +39,10 @@ export function CompanionLanguages({ value, onChange }: CompanionLanguagesProps)
           onChange={(secondary) => onChange({ ...value, secondary })}
         />
       ) : null}
-      <span>Deux langues</span>
-      <Switch checked={value.dual} label="Afficher deux versions" onChange={(dual) => onChange({ ...value, dual })} />
+      <span className="cp-toggle">
+        <span>Deux langues</span>
+        <Switch checked={value.dual} label="Afficher deux versions" onChange={(dual) => onChange({ ...value, dual })} />
+      </span>
     </div>
   )
 }

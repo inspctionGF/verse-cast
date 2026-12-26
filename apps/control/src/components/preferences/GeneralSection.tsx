@@ -1,6 +1,7 @@
 import type { ThemePreset } from '@verse-cast/shared'
 import { useAppTheme } from '../../hooks/useAppTheme'
 import type { useDeckSettings } from '../../hooks/useDeckSettings'
+import { UI_THEMES } from '../../lib/uiThemes'
 import { Combobox } from '../Combobox'
 import { SegmentField } from '../design/fields'
 import { Switch } from '../regie/Switch'
@@ -20,7 +21,7 @@ interface GeneralSectionProps {
 }
 
 export function GeneralSection({ deck, translations, themes, activeThemeId, onThemeChange }: GeneralSectionProps) {
-  const { theme, setTheme } = useAppTheme()
+  const { theme, setTheme, preset: currentPreset, setPreset } = useAppTheme()
   const options = translations.map((item) => ({ value: item.code, label: `${item.code}, ${item.name}` }))
 
   return (
@@ -57,6 +58,33 @@ export function GeneralSection({ deck, translations, themes, activeThemeId, onTh
         </SettingRow>
         <SettingRow label="Interface de la régie" hint="Clair pour une salle éclairée">
           <SegmentField label="Interface de la régie" value={theme} options={INTERFACE_THEMES} onChange={setTheme} />
+        </SettingRow>
+        <SettingRow label="Palette de l'interface" hint="Chaque palette a sa version sombre et sa version claire">
+          <div className="pf-palettes" role="radiogroup" aria-label="Palette de l'interface">
+            {UI_THEMES.map((preset) => {
+              const swatch = preset[theme]
+              const active = preset.id === currentPreset
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`pf-palette${active ? ' pf-palette-active' : ''}`}
+                  title={preset.detail}
+                  onClick={() => setPreset(preset.id)}
+                >
+                  <span className="pf-palette-chip" style={{ background: swatch.bg }} aria-hidden="true">
+                    <span className="pf-palette-pane" style={{ background: swatch.surface }}>
+                      <span className="pf-palette-ink" style={{ background: swatch.ink }} />
+                    </span>
+                    <span className="pf-palette-accent" style={{ background: swatch.accent }} />
+                  </span>
+                  <span className="pf-palette-name">{preset.name}</span>
+                </button>
+              )
+            })}
+          </div>
         </SettingRow>
       </SettingGroup>
     </>

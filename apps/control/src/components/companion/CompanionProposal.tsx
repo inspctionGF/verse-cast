@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { proposeCompanionSong } from '../../lib/companion-api'
 
 /** Propose un chant à la régie, qui le relit avant de l'ajouter à la bibliothèque. */
@@ -8,6 +8,10 @@ export function CompanionProposal({ token, onClose }: { token: string; onClose: 
   const [from, setFrom] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const ref = useRef<HTMLFormElement>(null)
+
+  // La liste des chants a pu être défilée : le formulaire s'ouvre sur son titre.
+  useEffect(() => ref.current?.scrollIntoView(), [])
 
   async function send(event: FormEvent) {
     event.preventDefault()
@@ -23,7 +27,7 @@ export function CompanionProposal({ token, onClose }: { token: string; onClose: 
   }
 
   return (
-    <form className="cp-proposal" onSubmit={(event) => void send(event)}>
+    <form ref={ref} className="cp-proposal" onSubmit={(event) => void send(event)}>
       <h2>Proposer un chant</h2>
       <p>La régie le relira avant de l’ajouter. Rien ne part à l’écran.</p>
       <label>

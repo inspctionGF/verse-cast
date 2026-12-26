@@ -3,6 +3,7 @@ import type { SessionState } from './session-types.js'
 import type { AppPreferences } from './preferences.js'
 import type { StageDisplayState, StageRegistry } from './stage-types.js'
 import type { AutoplayState, SongProposal } from './control.js'
+import type { SongCue } from './song-types.js'
 import type { TimerState } from './timer.js'
 
 export type ClientRole = 'control' | 'renderer' | 'preview' | 'monitor' | 'companion'
@@ -10,6 +11,12 @@ export type ClientRole = 'control' | 'renderer' | 'preview' | 'monitor' | 'compa
 export interface ClientHelloPayload {
   role: ClientRole
   stageId?: string
+}
+
+/** Diapositive qui suit celle du chant au programme. */
+export interface NextSongSlide {
+  reference: string
+  song: SongCue
 }
 
 export type WsMessage =
@@ -22,6 +29,7 @@ export type WsMessage =
   | { type: 'stage:sync'; payload: StageRegistry }
   | { type: 'stage:state'; stageId: string; payload: StageDisplayState }
   | { type: 'session:sync'; payload: SessionState }
+  | { type: 'song:next'; payload: NextSongSlide | null }
   | { type: 'timer:sync'; payload: TimerState }
   | { type: 'autoplay:sync'; payload: AutoplayState | null }
   | { type: 'proposals:sync'; payload: SongProposal[] }

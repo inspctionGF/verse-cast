@@ -25,6 +25,7 @@ import {
   type SongImportResult,
 } from '../lib/api'
 import { readSongFile } from '../lib/read-text-file'
+import { NO_SONGBOOK } from '../lib/songbooks'
 
 interface UseSongsOptions {
   /** Exécute une action serveur, verrouille l'interface et affiche l'erreur éventuelle. */
@@ -34,8 +35,6 @@ interface UseSongsOptions {
   version: string
 }
 
-/** Valeur du recueil actif pour les chants qui n'en ont aucun. */
-export const NO_SONGBOOK = 'aucun'
 const SEARCH_DELAY_MS = 160
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 

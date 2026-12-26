@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
-import { buildSongSlides } from '@verse-cast/shared'
+import { gunzipSync } from 'node:zlib'
+import { buildSongSlides, COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
 import { startTestServer } from './harness.js'
 
 /** Petites archives .vpc chiffrées en AES-256, générées pour les tests. */
@@ -213,4 +214,41 @@ test('Bibles .vpc : import chiffré, lecture, recherche, doublon et suppression'
   assert.equal((await server.call('DELETE', '/api/bibles/imported/TSTB')).status, 200)
   assert.equal((await server.call('GET', '/api/translations')).body.some((translation: { code: string }) => translation.code === 'TSTB'), false)
   assert.equal((await server.call('DELETE', '/api/bibles/imported/TSTB')).status, 404)
+})
+
+test('compagnon : recueils d’abord, puis recherche par numéro ou par mots dans le recueil ouvert', async () => {
+  const first = await createSong('Grand Dieu', 'Nous te bénissons')
+  const second = await createSong('Alléluia', 'Nous chantons')
+  await createSong('Sans recueil', 'Nous voici')
+  const { songbook } = (await server.call('POST', '/api/songbooks', { name: 'Recueil du téléphone' })).body
+  await server.call('POST', `/api/songbooks/${songbook.id}/songs`, { songIds: [first.id, second.id] })
+
+  assert.equal((await server.call('GET', '/api/companion/songbooks')).status, 403)
+  const { pin } = (await server.call('POST', '/api/companion/setup', { enabled: true, regenerate: true })).body
+  const { token } = (await server.call('POST', '/api/companion/login', { pin })).body
+  const get = async (url: string) => (await server.call('GET', url, undefined, { [COMPANION_TOKEN_HEADER]: token })).body
+  const titles = async (query: string) => (await get(`/api/companion/songs?${query}`)).songs.map((song: { title: string }) => song.title)
+
+  assert.deepEqual(await get('/api/companion/songbooks'), {
+    songbooks: [{ id: songbook.id, name: 'Recueil du téléphone', songCount: 2 }],
+    unfiled: 1,
+  })
+  assert.deepEqual(await titles(''), [])
+  assert.equal((await titles('q=nous')).length, 3)
+  assert.deepEqual(await titles(`songbook=${songbook.id}`), ['Grand Dieu', 'Alléluia'])
+  assert.deepEqual(await titles(`q=chantons&songbook=${songbook.id}`), ['Alléluia'])
+  assert.deepEqual(await titles(`q=2&songbook=${songbook.id}`), ['Alléluia'])
+  assert.deepEqual(await titles('q=nous&songbook=aucun'), ['Sans recueil'])
+
+  await server.call('PUT', `/api/songs/${first.id}`, { title: 'Grand Dieu', lyrics: 'Paroles corrigées' })
+  assert.equal((await get('/api/companion/songs?q=grand')).songs[0].excerpt, 'Paroles corrigées')
+})
+
+test('les réponses longues sont compressées pour qui l’accepte', async () => {
+  for (let index = 0; index < 12; index += 1) await createSong(`Chant ${index}`, `Des paroles assez longues pour peser, couplet ${index}`)
+  const plain = await server.inject({ method: 'GET', url: '/api/songs' })
+  const small = await server.inject({ method: 'GET', url: '/api/songs', headers: { 'accept-encoding': 'gzip' } })
+  assert.equal(plain.headers['content-encoding'], undefined)
+  assert.equal(small.headers['content-encoding'], 'gzip')
+  assert.deepEqual(JSON.parse(gunzipSync(small.rawPayload).toString()), plain.json())
 })

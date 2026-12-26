@@ -59,7 +59,7 @@ const CHECK_MS = 1500
 const MAX_PREVIEW_WIDTH = 1280
 
 /** Les moniteurs de la régie partagent une seule lecture par vidéo ; une sortie garde la sienne, plus fluide. */
-export const PreviewVideoContext = createContext(false)
+export const PreviewVideoContext = createContext<'output' | 'shared' | 'still'>('output')
 
 interface LoopVideoProps {
   url: string
@@ -70,7 +70,14 @@ interface LoopVideoProps {
 
 /** Vidéo muette en boucle, calée sur l'horloge pour rester la même d'un écran à l'autre. */
 export function LoopVideo(props: LoopVideoProps) {
-  return useContext(PreviewVideoContext) ? <SharedVideo {...props} /> : <OutputVideo {...props} />
+  const mode = useContext(PreviewVideoContext)
+  if (mode === 'still') return <StillVideo {...props} />
+  return mode === 'shared' ? <SharedVideo {...props} /> : <OutputVideo {...props} />
+}
+
+/** Une image de la vidéo : seul le début du fichier est lu. */
+function StillVideo({ url, style, onReady }: LoopVideoProps) {
+  return <video src={`${verseCastAssetUrl(url)}#t=0.1`} muted playsInline preload="metadata" style={style} onLoadedData={onReady} onError={onReady} />
 }
 
 function OutputVideo({ url, style, onReady }: LoopVideoProps) {
