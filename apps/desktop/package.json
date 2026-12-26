@@ -1,9 +1,9 @@
 {
   "name": "@verse-cast/desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "VerseCast NDI — application bureau (contrôle + sortie OBS)",
-  "main": "dist/main.js",
+  "main": "dist/index.js",
   "type": "module",
   "scripts": {
     "build": "tsc",
@@ -37,10 +37,6 @@
         "mimeType": "application/vnd.versecast.service",
         "role": "Editor"
       }
-    ],
-    "asarUnpack": [
-      "**/node_modules/better-sqlite3/**",
-      "**/node_modules/@stagetimerio/grandiose/dist/**"
     ],
     "extraResources": [
       {
@@ -133,6 +129,7 @@
       "title": "VerseCast NDI ${version}"
     },
     "linux": {
+      "executableName": "versecast-ndi",
       "icon": "build/icon.png",
       "category": "AudioVideo",
       "target": [
@@ -155,8 +152,6 @@
     ]
   },
   "dependencies": {
-    "@stagetimerio/grandiose": "^0.2.0",
-    "@verse-cast/server": "*",
     "@verse-cast/shared": "*",
     "builder-util-runtime": "^9.7.0",
     "electron-updater": "^6.8.9",
@@ -164,7 +159,9 @@
   },
   "devDependencies": {
     "@electron/rebuild": "^3.7.2",
+    "@stagetimerio/grandiose": "^0.2.0",
     "@types/node": "^22.14.0",
+    "@verse-cast/server": "*",
     "cross-env": "^7.0.3",
     "electron": "45.8.1",
     "electron-builder": "^26.0.12",

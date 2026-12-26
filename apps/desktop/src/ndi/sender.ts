@@ -19,10 +19,6 @@ type PaintHandler = (
   image: NativeImage,
 ) => void
 
-export interface NdiFrameSenderOptions {
-  onNdiEnabledChange?: (enabled: boolean) => void
-}
-
 function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0
   const sorted = [...values].sort((a, b) => a - b)
@@ -43,7 +39,6 @@ function formatNdiError(error: unknown): string {
 
 export class NdiFrameSender {
   private pollTimer: NodeJS.Timeout | null = null
-  private frameTimer: NodeJS.Timeout | null = null
   private repeatTimer: NodeJS.Timeout | null = null
   private lastImage: NativeImage | null = null
   private lastSentAt = 0
@@ -53,7 +48,6 @@ export class NdiFrameSender {
   private starting = false
   /** Définitif : une réponse du serveur encore attendue ne doit pas relancer un émetteur arrêté. */
   private stopped = false
-  private replaced = false
   private frameDurationsMs: number[] = []
   private windowStartMs = Date.now()
   private captureAttempts = 0
@@ -62,7 +56,6 @@ export class NdiFrameSender {
   private sendFailures = 0
   private lastTelemetryAt = 0
   private paintHandler: PaintHandler | null = null
-  private grandiose: ReturnType<typeof loadGrandiose> | null = null
   private paintInFlight = false
 
   constructor(
@@ -70,7 +63,6 @@ export class NdiFrameSender {
     private readonly apiBase: string,
     private readonly stageId: string,
     readonly sourceName: string,
-    private readonly options: NdiFrameSenderOptions = {},
   ) {}
 
   start(): void {
@@ -79,23 +71,11 @@ export class NdiFrameSender {
     this.pollTimer = setInterval(() => void this.pollState(), POLL_MS)
   }
 
-  /** `replaced` : un autre émetteur prend la suite et annonce lui-même son état. */
-  stop({ replaced = false } = {}): void {
+  async stop(): Promise<void> {
     this.stopped = true
-    this.replaced = replaced
     if (this.pollTimer) clearInterval(this.pollTimer)
     this.pollTimer = null
-    void this.stopStreaming()
-  }
-
-  async restart(): Promise<void> {
     await this.stopStreaming()
-    this.resetTelemetry()
-    const enabled = await this.resolveServerEnabled()
-    this.serverEnabled = enabled
-    if (enabled) {
-      await this.startStreaming()
-    }
   }
 
   private resetTelemetry(): void {
@@ -106,17 +86,6 @@ export class NdiFrameSender {
     this.droppedFrames = 0
     this.sendFailures = 0
     this.lastTelemetryAt = 0
-  }
-
-  private usesOffscreenPaint(): boolean {
-    if (this.outputWindow.isDestroyed()) return false
-    return this.outputWindow.webContents.isOffscreen()
-  }
-
-  private notifyEnabledChange(nextEnabled: boolean): void {
-    if (nextEnabled === this.serverEnabled) return
-    this.serverEnabled = nextEnabled
-    this.options.onNdiEnabledChange?.(nextEnabled)
   }
 
   private async syncStreamingState(serverEnabled: boolean): Promise<void> {
@@ -153,9 +122,8 @@ export class NdiFrameSender {
   }
 
   private async pollState(): Promise<void> {
-    const nextEnabled = await this.resolveServerEnabled()
-    await this.syncStreamingState(nextEnabled)
-    this.notifyEnabledChange(nextEnabled)
+    this.serverEnabled = await this.resolveServerEnabled()
+    await this.syncStreamingState(this.serverEnabled)
   }
 
   private buildTelemetry(): NdiTelemetry {
@@ -252,7 +220,6 @@ export class NdiFrameSender {
 
     try {
       const grandiose = loadGrandiose()
-      this.grandiose = grandiose
       this.sender = await Promise.race([
         grandiose.send({ name: this.sourceName, clockVideo: true }),
         new Promise<never>((_resolve, reject) => {
@@ -271,16 +238,8 @@ export class NdiFrameSender {
       }
       this.frameIndex = 0
 
-      if (this.usesOffscreenPaint()) {
-        this.attachPaintCapture(grandiose)
-        if (!this.outputWindow.isDestroyed()) {
-          this.outputWindow.webContents.invalidate()
-        }
-      } else {
-        this.frameTimer = setInterval(() => {
-          void this.captureAndSend(grandiose)
-        }, FRAME_MS)
-      }
+      this.attachPaintCapture(grandiose)
+      if (!this.outputWindow.isDestroyed()) this.outputWindow.webContents.invalidate()
 
       await this.reportRuntime(true, null, true)
       console.info(`[verse-cast:ndi] Source « ${this.sourceName} » active (stage ${this.stageId}).`)
@@ -298,10 +257,7 @@ export class NdiFrameSender {
   }
 
   private async teardownStreaming(lastError: string | null): Promise<void> {
-    if (this.frameTimer) clearInterval(this.frameTimer)
-    this.frameTimer = null
     this.detachPaintCapture()
-    this.grandiose = null
 
     if (this.sender) {
       try {
@@ -312,7 +268,7 @@ export class NdiFrameSender {
       this.sender = null
     }
 
-    if (!this.replaced) await this.reportRuntime(false, lastError, true)
+    await this.reportRuntime(false, lastError, true)
   }
 
   private recordFrameDuration(durationMs: number): void {
@@ -367,19 +323,6 @@ export class NdiFrameSender {
       if (Date.now() - this.lastTelemetryAt >= TELEMETRY_MS) {
         await this.reportRuntime(true, null, true)
       }
-    } catch (error) {
-      this.sendFailures += 1
-      this.droppedFrames += 1
-      await this.teardownStreaming(formatNdiError(error))
-    }
-  }
-
-  private async captureAndSend(grandiose: ReturnType<typeof loadGrandiose>): Promise<void> {
-    if (!this.sender || this.outputWindow.isDestroyed()) return
-
-    try {
-      const image = await this.outputWindow.webContents.capturePage()
-      await this.sendNativeImage(grandiose, image)
     } catch (error) {
       this.sendFailures += 1
       this.droppedFrames += 1

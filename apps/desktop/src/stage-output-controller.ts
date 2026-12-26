@@ -1,8 +1,9 @@
+import { join } from 'node:path'
 import type { BrowserWindow } from 'electron'
-import { BrowserWindow as ElectronBrowserWindow, screen } from 'electron'
+import { app, BrowserWindow as ElectronBrowserWindow, screen } from 'electron'
 import type { StageConfig } from '@verse-cast/shared'
 import { buildStageOutputUrl } from '@verse-cast/shared'
-import { NdiFrameSender } from './ndi/sender.js'
+import { NdiHostProcess } from './ndi/host-process.js'
 import { hideWindowFromAltTab, restoreWindowInAltTab } from './win32-hide-alt-tab.js'
 
 interface StageOutputControllerOptions {
@@ -20,10 +21,10 @@ function buildStageSyncKey(stage: StageConfig): string {
     width: stage.output.width,
     height: stage.output.height,
     name: stage.name,
-    ndiSource: stage.ndi.sourceName,
   })
 }
 
+const NDI_ENABLED = process.env.NDI_ENABLED !== '0'
 const OFFSCREEN_POSITION = -32000
 /**
  * Une fenêtre de rendu hors écran n'est jamais visible. Placée à l'origine et sans cadre épais, elle
@@ -63,7 +64,10 @@ function resolveDisplayBounds(stage: StageConfig): Electron.Rectangle | null {
 
 export class StageOutputController {
   private readonly windows = new Map<string, BrowserWindow>()
-  private readonly ndiSenders = new Map<string, NdiFrameSender>()
+  /** Une sortie NDI vit dans son propre processus, que sa fenêtre soit projetée ou non. */
+  private readonly ndiHosts = new Map<string, { key: string; host: NdiHostProcess }>()
+  private ndiSync: Promise<void> = Promise.resolve()
+  private stopped = false
   private readonly stageConfigs = new Map<string, StageConfig>()
   private readonly windowModes = new Map<string, StageWindowMode>()
   private syncTimer: NodeJS.Timeout | null = null
@@ -81,17 +85,16 @@ export class StageOutputController {
   }
 
   stop(): void {
+    this.stopped = true
     if (this.syncTimer) clearInterval(this.syncTimer)
     this.syncTimer = null
     if (this.ndiWatchTimer) clearInterval(this.ndiWatchTimer)
     this.ndiWatchTimer = null
-    for (const sender of this.ndiSenders.values()) {
-      sender.stop()
-    }
+    for (const { host } of this.ndiHosts.values()) host.kill()
     for (const win of this.windows.values()) {
       if (!win.isDestroyed()) win.destroy()
     }
-    this.ndiSenders.clear()
+    this.ndiHosts.clear()
     this.windows.clear()
     this.stageConfigs.clear()
     this.windowModes.clear()
@@ -114,9 +117,6 @@ export class StageOutputController {
   }
 
   closeStage(stageId: string): void {
-    const sender = this.ndiSenders.get(stageId)
-    sender?.stop()
-    this.ndiSenders.delete(stageId)
     const win = this.windows.get(stageId)
     if (win && !win.isDestroyed()) {
       win.destroy()
@@ -173,25 +173,9 @@ export class StageOutputController {
     }
   }
 
-  async restartNdi(stageId?: string): Promise<void> {
-    const globalNdiEnabled = await this.fetchGlobalNdiEnabled()
-    if (!globalNdiEnabled) return
-
-    const stages = await this.fetchAllStages()
-    const targetStages = stageId
-      ? stages.filter((stage) => stage.id === stageId)
-      : stages.filter((stage) => stage.ndi.enabled)
-
-    for (const stage of targetStages) {
-      await this.ensureStageWindow(stage, { forceReload: true })
-    }
-
-    if (stageId) {
-      await this.ndiSenders.get(stageId)?.restart()
-      return
-    }
-
-    await this.kickNdiSenders()
+  async restartNdi(): Promise<void> {
+    await this.syncNdiHosts([], false)
+    await this.syncNdiHosts(await this.fetchAllStages(), await this.fetchGlobalNdiEnabled())
   }
 
   async projectStageToDisplay(stageId: string, displayId: string): Promise<void> {
@@ -245,8 +229,7 @@ export class StageOutputController {
       return
     }
 
-    const globalNdiEnabled = await this.fetchGlobalNdiEnabled()
-    if (this.stageNeedsWindow(stage, globalNdiEnabled)) {
+    if (this.stageNeedsWindow(stage)) {
       await this.ensureStageWindow(stage)
       this.syncedStageKeys.set(stage.id, buildStageSyncKey(stage))
       return
@@ -267,8 +250,10 @@ export class StageOutputController {
       const stages = payload.registry?.stages ?? []
       const globalNdiEnabled = await this.fetchGlobalNdiEnabled()
 
+      await this.syncNdiHosts(stages, globalNdiEnabled)
+
       for (const stage of stages) {
-        const needsWindow = this.stageNeedsWindow(stage, globalNdiEnabled)
+        const needsWindow = this.stageNeedsWindow(stage)
         const hasWindow = Boolean(this.getWindow(stage.id))
         const mode = this.windowModes.get(stage.id)
 
@@ -295,10 +280,9 @@ export class StageOutputController {
       }
       const stages = payload.registry?.stages ?? []
       const globalNdiEnabled = await this.fetchGlobalNdiEnabled()
-      const createdStageIds: string[] = []
 
       for (const stage of stages) {
-        const needsWindow = this.stageNeedsWindow(stage, globalNdiEnabled)
+        const needsWindow = this.stageNeedsWindow(stage)
         const hasWindow = Boolean(this.getWindow(stage.id))
 
         if (!needsWindow) {
@@ -312,25 +296,19 @@ export class StageOutputController {
         if (hasWindow && this.syncedStageKeys.get(stage.id) === syncKey) continue
 
         await this.ensureStageWindow(stage)
-        if (!hasWindow) {
-          createdStageIds.push(stage.id)
-        }
         this.syncedStageKeys.set(stage.id, syncKey)
       }
 
-      if (globalNdiEnabled && createdStageIds.length > 0) {
-        await this.kickNdiSenders()
-      }
+      await this.syncNdiHosts(stages, globalNdiEnabled)
     } catch (error) {
       console.error('[verse-cast:stage] Synchronisation NDI échouée :', error)
     }
   }
 
-  private stageNeedsWindow(stage: StageConfig, globalNdiEnabled: boolean): boolean {
+  private stageNeedsWindow(stage: StageConfig): boolean {
     if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') return true
     if (stage.electron?.openOnStart) return true
     if (stage.electron?.displayId) return true
-    if (globalNdiEnabled && stage.ndi.enabled) return true
     return false
   }
 
@@ -495,31 +473,45 @@ export class StageOutputController {
     }
   }
 
-  private attachNdiSender(stage: StageConfig, win: BrowserWindow): NdiFrameSender {
-    const existing = this.ndiSenders.get(stage.id)
-    if (existing?.sourceName === stage.ndi.sourceName) return existing
-    existing?.stop({ replaced: true })
-
-    const sender = new NdiFrameSender(
-      win,
-      this.options.apiBase,
-      stage.id,
-      stage.ndi.sourceName,
-      {
-        onNdiEnabledChange: () => {
-          void this.reconcileStageById(stage.id)
-        },
-      },
-    )
-    sender.start()
-    this.ndiSenders.set(stage.id, sender)
-    return sender
+  /** Les appels se suivent : deux sources du même nom ne doivent jamais se croiser sur le réseau. */
+  private syncNdiHosts(stages: StageConfig[], globalNdiEnabled: boolean): Promise<void> {
+    this.ndiSync = this.ndiSync.then(() => this.applyNdiHosts(stages, globalNdiEnabled)).catch((error) => console.error('[verse-cast:ndi]', error))
+    return this.ndiSync
   }
 
-  private async kickNdiSenders(): Promise<void> {
-    const globalNdiEnabled = await this.fetchGlobalNdiEnabled()
-    if (!globalNdiEnabled) return
-    await Promise.all([...this.ndiSenders.values()].map((sender) => sender.restart()))
+  private async applyNdiHosts(stages: StageConfig[], globalNdiEnabled: boolean): Promise<void> {
+    if (this.stopped) return
+    const wanted = new Map(
+      stages
+        .filter((stage) => NDI_ENABLED && globalNdiEnabled && stage.ndi.enabled)
+        .map((stage) => {
+          const config = {
+            stageId: stage.id,
+            sourceName: stage.ndi.sourceName,
+            url: resolveStageOutputUrl(this.options.getOutputBaseUrl(), stage),
+            apiBase: this.options.apiBase,
+            width: stage.output.width,
+            height: stage.output.height,
+            transparent: stage.output.transparent,
+            userDataPath: join(app.getPath('userData'), 'ndi', encodeURIComponent(stage.id)),
+          }
+          return [stage.id, { key: JSON.stringify(config), config }] as const
+        }),
+    )
+    await Promise.all(
+      [...this.ndiHosts].map(async ([stageId, { key, host }]) => {
+        if (wanted.get(stageId)?.key === key) return
+        this.ndiHosts.delete(stageId)
+        await host.stop()
+      }),
+    )
+    if (this.stopped) return
+    for (const [stageId, { key, config }] of wanted) {
+      if (this.ndiHosts.has(stageId)) continue
+      const host = new NdiHostProcess(config)
+      this.ndiHosts.set(stageId, { key, host })
+      host.start()
+    }
   }
 
   private async fetchAllStages(): Promise<StageConfig[]> {
@@ -607,7 +599,6 @@ export class StageOutputController {
         this.appliedVisibilityKeys.delete(stage.id)
         this.applyStageVisibility(stage.id, true)
       }
-      this.attachNdiSender(stage, win)
       return
     }
 
@@ -669,16 +660,9 @@ export class StageOutputController {
       )
     }
 
-    // L'émetteur NDI doit démarrer même si le chargement de la sortie échoue,
-    // afin de remonter un état réel (actif ou erreur explicite) au lieu de
-    // laisser le badge figé sur « NDI en attente ».
-    this.attachNdiSender(stage, created)
-
     created.on('closed', () => {
       // Fenêtre déjà remplacée : ses réglages appartiennent à la nouvelle.
       if (this.windows.get(stage.id) !== created) return
-      this.ndiSenders.get(stage.id)?.stop()
-      this.ndiSenders.delete(stage.id)
       this.windows.delete(stage.id)
       this.stageConfigs.delete(stage.id)
       this.windowModes.delete(stage.id)
@@ -690,8 +674,6 @@ export class StageOutputController {
   }
 
   private detachStageWindow(stageId: string): void {
-    this.ndiSenders.get(stageId)?.stop()
-    this.ndiSenders.delete(stageId)
     const win = this.windows.get(stageId)
     this.windows.delete(stageId)
     this.windowModes.delete(stageId)

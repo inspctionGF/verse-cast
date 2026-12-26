@@ -67,8 +67,10 @@ function collectTransitiveDeps(seedNames) {
   return collected
 }
 
-/** better-sqlite3 livre les sources SQLite et les binaires de tous les systèmes : seul le nôtre est utile. */
+/** Certains modules livrent leurs sources et les binaires de tous les systèmes : seul le nôtre est utile. */
 function isNeeded(name, path) {
+  // Tout le nécessaire est dans dist/, le reste ne sert qu'à le compiler.
+  if (name === '@stagetimerio/grandiose') return /^($|dist|package\.json$|LICENSE|README)/.test(path)
   if (name !== 'better-sqlite3') return true
   const [folder, file] = path.split(sep)
   if (folder === 'prebuilds' && file) return file.startsWith(`${process.platform}-`)

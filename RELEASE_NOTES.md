@@ -1,4 +1,4 @@
-## VerseCast NDI 1.1.0
+## VerseCast NDI 1.1.1
 
 Version majeure centrée sur les chants et la préparation du culte : VerseCast
 dispose désormais d’une bibliothèque de chants complète avec recueils et
@@ -42,19 +42,28 @@ hors ligne pendant le culte.
 - **Minuteur du culte** : programme et étapes, affichage plein écran ou dans un
   coin sur les sorties choisies, dépassement visible uniquement par l’équipe.
 - **Médias** : médiathèque locale, recherche d’images en ligne et copie hors
-  ligne automatique, fonds et images propres à chaque sortie.
+  ligne automatique, fonds et images propres à chaque sortie. Un média s’envoie
+  aussi seul, derrière le texte, sans l’interrompre.
 - **Sorties** : rôles Public, Retour scène et Horloge, envoi ciblé vers
   certaines sorties, NDI par sortie, passages de versets sur plusieurs écrans
   et contrôle de ce que chaque sortie montre des versets et des chants.
 - **Télécommande et contrôles** : propositions de chants depuis un téléphone,
   langues bilingues, contrôle MIDI, OSC et clicker, défilement automatique des
   chants et vérification de préparation avant le culte.
+- **NDI isolé** : chaque sortie NDI tourne dans son propre processus. Si l’une
+  s’arrête, elle est relancée seule, sans toucher à la régie ni aux autres
+  sorties. Une sortie projetée en plein écran garde son flux NDI indépendant.
+- **Préférences** : un grand modal s’ouvre par-dessus l’écran en cours.
+- **Mises à jour** : les nouveautés s’affichent avant tout téléchargement, qui
+  attend votre accord, se suit, s’annule et continue en arrière-plan.
 - **Fiabilité** : passage à Electron 45 et better-sqlite3 13, rendu NDI exact
   en 1920 × 1080 sous Windows, maintien de l’écran éveillé plus robuste et
   corrections de la régie en direct.
 
 ### Build et distribution
 
+- **Installation allégée** : les copies inutiles de la bibliothèque NDI et des
+  modules du serveur ne sont plus installées.
 - **Bible importée** : les traductions ajoutées depuis le catalogue ou un
   fichier sont conservées dans une base complémentaire, fusionnée en lecture
   avec la base biblique livrée. La base livrée reste intacte.
@@ -63,7 +72,7 @@ hors ligne pendant le culte.
 
 ### Installation
 
-Téléchargez `VerseCast-NDI-1.1.0-Setup.exe` ci-dessous, puis suivez
+Téléchargez `VerseCast-NDI-1.1.1-Setup.exe` ci-dessous, puis suivez
 l’assistant d’installation. Vos réglages, vos chants, vos recueils et vos
 traductions importées sont conservés lors de la mise à jour depuis une version
 précédente.

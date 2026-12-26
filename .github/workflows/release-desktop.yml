@@ -20,7 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - windows-latest
+          # Visual Studio 2022 : node-gyp ne reconnaît pas encore la version de windows-latest.
+          - windows-2022
           - macos-latest
           - ubuntu-latest
 
