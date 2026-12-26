@@ -1,61 +1,56 @@
 # VerseCast NDI
 
-Plateforme de projection de versets bibliques en **1080p** pour églises haïtiennes et francophones, avec sortie OBS/NDI.
+Plateforme locale de régie et de projection pour les cultes et services d’église : versets bibliques, chants, services, annonces, médias, thèmes, minuteur, moniteur pasteur, OBS et NDI.
 
-**Version :** 1.0.0
+**Version publiée de l’application bureau :** voir `apps/desktop/package.json` et [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-## Aperçu
+**Éditeur :** IGF Digital — conception, développement et maintenance.
 
-VerseCast NDI est une plateforme locale de projection de versets bibliques en 1080p, conçue pour les églises haïtiennes et francophones. Elle diffuse les versets en temps réel vers OBS, NDI et les écrans de scène, sans dépendance Internet pendant le culte.
+**Licence :** double licence MIT ou Apache 2.0, au choix (voir [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT) et [LICENSE-APACHE](LICENSE-APACHE)).
 
-Un opérateur, un ordinateur portable, tous les écrans du bâtiment — versets en direct en créole, français et anglais, poussés vers OBS et la scène via NDI.
+## Ce que fait VerseCast NDI
 
-## Fonctionnalités clés
+- Recherche de versets par référence ou plein texte, navigation livre / chapitre / verset, mode bilingue.
+- Traductions intégrées **KJV**, **LSG**, **KWK** et **BSA**, avec possibilité d’importer d’autres Bibles.
+- Bibliothèque de chants, recueils, import de chants, minutage LRC et suivi d’utilisation.
+- Préparation de services avec parties, temps, versets, chants, annonces et médias.
+- Régie en direct avec aperçu, déroulé, historique, envois ciblés, écran noir et transitions.
+- Plusieurs sorties configurables (jusqu’à 6) : écran public, sortie OBS/Stream transparente, retour scène et horloge.
+- Thèmes visuels classiques ou en canevas libre 1920 × 1080.
+- Minuteur de culte, moniteur pasteur, compagnon téléphone et panneau local pour OBS.
+- Fonctionnement hors ligne pendant le culte après installation des données et des médias.
+- Application bureau Windows, macOS et Linux avec installateur et mises à jour.
 
-- Recherche full-text et navigation livre / chapitre / verset
-- Traductions **LSG**, **KJV**, **KWK** (créole haïtien complet)
-- Mode bilingue, file d'attente (20), historique (50)
-- Thèmes visuels + éditeur custom (fond, dégradé, filigrane)
-- Panneau opérateur web + moniteur pasteur + fenêtre sortie OBS
-- Application bureau Windows (installateur NSIS)
-- Fonctionnement 100 % hors ligne après installation
+## Démarrage rapide développeur
 
-## Crédits
-
-| Rôle | Détail |
-|------|--------|
-| **Développement** | IGF Digital — conception, développement et maintenance |
-| **Textes bibliques** | LSG, KJV, KWK — soumis aux droits respectifs de leurs éditeurs |
-| **Composants open source** | React, Electron, Fastify, SQLite et autres — voir `package.json` |
-| **Licence logicielle** | Double licence MIT ou Apache 2.0 (au choix) |
-
-## Support
-
-- **Documentation** : [docs/](docs/) (installation, OBS, checklist pilote)
-- **Dépôt GitHub** : [github.com/inspctionGF/verse-cast](https://github.com/inspctionGF/verse-cast)
-- **Signaler un problème** : [Issues GitHub](https://github.com/inspctionGF/verse-cast/issues)
-- **Assistance** : contactez l'équipe IGF Digital
-
-Dans l'application, ouvrez **Préférences → À propos** pour consulter ces informations directement dans le panneau opérateur.
-
-## Démarrage développeur
+Prérequis : Node.js 22 recommandé (version utilisée en CI), npm 10 ou plus récent, accès Internet pour le premier `db:import`. La version minimale exacte n’est pas verrouillée par un champ `engines` ; voir [docs/installation.md](docs/installation.md).
 
 ```bash
+git clone https://github.com/inspctionGF/verse-cast.git
+cd verse-cast
 npm install
 npm run db:import
 npm run dev
 ```
 
-- Contrôle : http://localhost:3848
-- Sortie : http://localhost:3849/output/
-- Moniteur : http://localhost:3848/monitor
-- API : http://localhost:3847
+URLs de développement :
+
+| Service | URL |
+|---|---|
+| Contrôle | http://localhost:3848 |
+| Sortie | http://localhost:3849/output/ |
+| Moniteur | http://localhost:3848/monitor |
+| API | http://localhost:3847 |
+
+`npm run db:import` télécharge les traductions depuis l’API helloao et construit `data/bible.sqlite`. Cette étape nécessite Internet la première fois ; ensuite, la projection fonctionne sans connexion.
 
 Tout-en-un avec fenêtre bureau :
 
 ```bash
-npm run dev:all
+npm run dev:desktop
 ```
+
+`npm run dev:all` existe aussi, mais `predev:all` ne compile pas `apps/desktop` ; préférez `dev:desktop` ou compilez d’abord le bureau.
 
 ## Production
 
@@ -64,40 +59,95 @@ npm run build
 npm start
 ```
 
-Installateur Windows :
+Toutes les interfaces sont alors servies sur le port `3847` : `/`, `/output/`, `/monitor`, `/companion`, `/dock`, `/designer` et `/minuteur`.
+
+Installateur local :
 
 ```bash
 npm run dist:desktop
 ```
 
+Le fichier généré se trouve dans `apps/desktop/release/`. La publication GitHub nécessite `GH_TOKEN` :
+
+```bash
+npm run dist:desktop:publish
+```
+
 ## Documentation
 
-| Document | Langue |
-|----------|--------|
-| [INSTALLATION.fr.md](docs/INSTALLATION.fr.md) | Français |
-| [INSTALLATION.ht.md](docs/INSTALLATION.ht.md) | Créole |
-| [OBS.fr.md](docs/OBS.fr.md) | Français |
-| [OBS.ht.md](docs/OBS.ht.md) | Créole |
-| [CHECKLIST-PILOTE.fr.md](docs/CHECKLIST-PILOTE.fr.md) | QA pilote |
-| [REFS-KWK-QA.md](docs/REFS-KWK-QA.md) | Validation KWK |
+La documentation complète est dans [`docs/`](docs/). Elle est également publiée comme site statique généré à partir des mêmes fichiers Markdown :
 
-## Structure
-
+```bash
+npm run docs:dev
+npm run docs:build
+npm run docs:preview
 ```
+
+Pages principales :
+
+- [Installation](docs/installation.md)
+- [Configuration](docs/configuration.md)
+- [Guide utilisateur](docs/guide-utilisateur.md)
+- [Architecture](docs/architecture.md)
+- [Base de données](docs/base-de-donnees.md)
+- [API](docs/api.md)
+- [Déploiement](docs/deploiement.md)
+- [Dépannage](docs/depannage.md)
+- [FAQ](docs/faq.md)
+- [Glossaire](docs/glossaire.md)
+- [Contribuer](CONTRIBUTING.md)
+- [Changements](CHANGELOG.md)
+- [Sécurité](SECURITY.md)
+- [Questions ouvertes](docs/QUESTIONS.md)
+- [Constats](docs/CONSTATS.md)
+
+Documents historiques et annexes :
+
+- [Installation en créole haïtien](docs/INSTALLATION.ht.md)
+- [Guide OBS en créole haïtien](docs/OBS.ht.md)
+- [Script d’onboarding en créole haïtien](docs/ONBOARDING-SCRIPT.ht.md)
+- [Guide OBS en français](docs/OBS.fr.md)
+- [Checklist pilote](docs/CHECKLIST-PILOTE.fr.md)
+- [Validation KWK](docs/REFS-KWK-QA.md)
+- [Notes produit pour la landing page](docs/LANDING-PAGE.fr.md)
+- [Notes pour le site vitrine](docs/SITE-WEB.fr.md)
+
+## Structure du dépôt
+
+```text
 verse-cast/
-├── apps/control/     # UI opérateur (React)
-├── apps/renderer/    # Sortie 1080p
-├── apps/desktop/     # Electron + installateur
-├── packages/server/  # API Fastify + WebSocket
-├── packages/shared/  # Types partagés
-└── packages/bible-data/
+├── apps/
+│   ├── control/        # Panneau opérateur, Design, Minuteur, compagnon, dock
+│   ├── renderer/       # Sortie 1920 × 1080
+│   └── desktop/        # Electron, NDI, mises à jour, fichiers .vsct
+├── packages/
+│   ├── server/         # API Fastify, WebSocket, stockage et régie
+│   ├── shared/         # Types et logique partagée
+│   └── bible-data/     # Import de la base biblique initiale
+├── docs/               # Documentation Markdown et site VitePress
+├── scripts/            # Ports, packaging, catalogue, icônes, benchmark
+└── data/               # Données locales générées ou importées (ignoré par Git)
 ```
 
-## Licence
+## Tests et vérifications
 
-VerseCast NDI est distribué sous **double licence** : vous pouvez choisir l'une ou l'autre des licences suivantes :
+```bash
+npm test
+npm run build -w @verse-cast/shared
+npx tsc --noEmit -p packages/server
+npx tsc --noEmit -p apps/control
+npx tsc --noEmit -p apps/renderer
+npx tsc --noEmit -p apps/desktop
+npx vite build
+```
 
-- [MIT](LICENSE-MIT)
-- [Apache 2.0](LICENSE-APACHE)
+Le détail des conventions et des vérifications se trouve dans [CONTRIBUTING.md](CONTRIBUTING.md) et [AGENTS.md](AGENTS.md).
 
-Voir le fichier [LICENSE](LICENSE) pour les détails. Copyright © 2026 IGF Digital.
+## Support et licence
+
+- Dépôt : [github.com/inspctionGF/verse-cast](https://github.com/inspctionGF/verse-cast)
+- Problèmes : [Issues GitHub](https://github.com/inspctionGF/verse-cast/issues)
+- Sécurité : voir [SECURITY.md](SECURITY.md)
+- Licence : MIT ou Apache 2.0, au choix. Voir [LICENSE](LICENSE) et [NOTICE](NOTICE).
+
+Copyright © 2026 IGF Digital.

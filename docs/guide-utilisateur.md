@@ -1,0 +1,354 @@
+# Guide utilisateur
+
+Ce guide s’adresse aux opérateurs de régie, responsables de projection, pasteurs et responsables techniques. L’interface de régie est en français ; les noms bibliques existent en français, anglais et créole haïtien.
+
+## Accéder à l’application
+
+En développement, ouvrez :
+
+- contrôle : `http://localhost:3848` ;
+- sortie : `http://localhost:3849/output/` ;
+- moniteur : `http://localhost:3848/monitor`.
+
+En production unifiée ou dans l’application bureau, tout est servi sur `http://localhost:3847` :
+
+| Page | Adresse |
+|---|---|
+| Contrôle | `/` |
+| Sortie | `/output/` |
+| Moniteur pasteur | `/monitor` |
+| Compagnon téléphone | `/companion` |
+| Panneau local OBS | `/dock` |
+| Design | `/designer` |
+| Minuteur | `/minuteur` |
+
+L’application bureau ouvre la fenêtre **Contrôle** ; les sorties peuvent être ouvertes dans le navigateur, dans OBS ou sur un écran de projection.
+
+## Les cinq espaces
+
+La barre supérieure propose cinq espaces, accessibles par `Ctrl+1` à `Ctrl+5` :
+
+| Espace | Raccourci | Usage |
+|---|---|---|
+| **Direct** | `Ctrl+1` | Régie en direct : aperçu, envoi, déroulé, historique, sorties |
+| **Préparation** | `Ctrl+2` | Construire et enregistrer un service |
+| **Sorties** | `Ctrl+3` | Configurer les sorties, leurs rôles, thèmes, NDI et écrans |
+| **Design** | `Ctrl+4` | Modifier les thèmes et les canevas |
+| **Minuteur** | `Ctrl+5` | Régler et piloter le minuteur du culte |
+
+Le bouton **Écran noir** de la barre supérieure masque le public ; un second clic ou `B` / `Échap` rétablit l’affichage.
+
+## Direct et Studio
+
+En haut de la régie, le sélecteur **Mode d’envoi** propose :
+
+- **Studio** : un clic sur une diapositive la prépare dans l’aperçu, sans la diffuser ;
+- **Direct** : chaque clic envoie immédiatement le contenu au programme.
+
+Le bouton **Envoyer** envoie l’aperçu au programme. **Suivant** avance dans le chant à l’antenne, puis dans le déroulé. Le libellé sous **Suivant** indique ce qui partira.
+
+Le bloc **Envoyer vers** permet de choisir les sorties du prochain envoi : **Toutes** ou une ou plusieurs sorties. Les sorties non visées gardent leur contenu. Les touches `1` à `6` sélectionnent une sortie ; `0` revient à toutes.
+
+## Rechercher et projeter un verset
+
+1. Appuyez sur `Ctrl+K` ou cliquez dans la barre de recherche.
+2. Tapez une référence (`Jean 3:16`, `Jan 3:16`, `John 3:16`) ou des mots d’un verset.
+3. Les propositions affichent les livres, les chants et les services correspondants. La touche `>` ouvre le mode commandes.
+4. Sélectionnez un résultat ou un chapitre dans le **Navigateur → Bible**.
+5. La grille centrale affiche les diapositives du passage. Cliquez une diapositive pour la mettre en aperçu.
+6. Utilisez **Envoyer** ou `Entrée` pour la diffuser ; `Q` l’ajoute au déroulé.
+
+Pour une plage de versets, `Maj+clic` sélectionne une plage projetée écran par écran. Le nombre de versets par écran se règle dans la grille. Les passages longs peuvent être regroupés en un paragraphe numéroté.
+
+### Choisir la traduction
+
+Dans **Préférences → Général** :
+
+- **Traduction** : traduction par défaut pour la recherche, la grille et la projection ;
+- **Deux langues** : affiche aussi une seconde traduction ;
+- **Seconde traduction** : choix de la seconde langue ;
+- **Chercher dans toutes les traductions** : la recherche porte sur toutes les traductions disponibles.
+
+Le sélecteur de traduction de l’inspecteur permet aussi de changer la version d’un aperçu. Chaque sortie peut imposer sa propre traduction.
+
+## Utiliser les chants
+
+Ouvrez **Navigateur → Chants**.
+
+### Recueils et recherche
+
+- Au départ, la liste montre les **recueils** et **Sans recueil**.
+- Ouvrez un recueil pour voir ses chants numérotés.
+- Une recherche dans le champ **Chercher dans tous les chants** porte sur toute la bibliothèque (titre, auteur, paroles).
+- Les boutons permettent de gérer les recueils, ajouter des chants à un recueil, créer un chant ou importer des fichiers.
+
+### Afficher un chant
+
+1. Ouvrez un chant dans la liste ; ses diapositives apparaissent dans la grille.
+2. Cliquez une diapositive pour l’aperçu, puis **Envoyer** ou `Entrée`.
+3. `Suivant`, `N` ou `Espace` avance dans les diapositives du chant, puis passe au déroulé à la fin.
+4. `Maj+R`, `Maj+C`, `Maj+P`, `Maj+A`, `Maj+I` ou `Maj+F` vont au refrain, couplet, pont, pré-refrain, intro ou final du chant ouvert.
+5. Le défilement automatique est disponible depuis la grille pour un chant ; il peut suivre le minutage LRC ou un intervalle fixe.
+
+Un chant peut être ajouté plusieurs fois au déroulé. Un verset en double est refusé sauf demande explicite.
+
+### Importer des chants
+
+Le bouton **Importer** accepte :
+
+- des fichiers texte `.txt`, RTF `.rtf`, LRC `.lrc`, `.ldsong` ;
+- des documents Word `.docx` et PowerPoint `.pptx` ;
+- des recueils `.vpc` ou `.json` ;
+- des bases EasyWorship 6/7 `Songs.db` et `SongWords.db`, ou l’import de l’installation EasyWorship détectée ;
+- le catalogue en ligne.
+
+Les chants déjà présents (même titre et mêmes paroles) sont signalés comme doublons. Les imports EasyWorship lisent toujours une copie et ne modifient jamais les bases d’origine.
+
+### Éditer et classer
+
+- **Nouveau** crée un chant ; le crayon permet de modifier un chant existant.
+- L’éditeur gère les sections entre crochets, l’ordre de passage, le nombre de lignes par diapositive, les crédits, l’auteur, le copyright et le CCLI.
+- Le bouton de rapport (icône graphique) affiche les chants utilisés et permet d’exporter un CSV pour le rapport CCLI.
+- Les propositions envoyées depuis le compagnon apparaissent en haut de la liste ; **Relire** ouvre l’éditeur, **Refuser** les efface.
+
+## Préparer un service
+
+Ouvrez **Espace Préparation** (`Ctrl+2`).
+
+1. Cliquez **Nouveau** et partez d’un **Service vide**, d’un **Modèle fourni** (`Culte du dimanche`, `Réunion de prière`) ou d’un modèle enregistré.
+2. Ajoutez des éléments avec les boutons **Partie**, **Temps**, **Annonce** ou **Image ou vidéo**.
+3. Ajoutez des versets et des chants par glisser-déposer depuis le navigateur ou la grille, ou avec `Q`.
+4. Réglez le nom du service, l’heure de début, les durées et les notes. La durée totale et l’heure de fin estimée s’affichent en haut.
+5. Réorganisez avec le glisser-déposer ou `Alt+↑` / `Alt+↓` ; supprimez avec `Suppr`.
+6. L’enregistrement est automatique ; `Ctrl+Z` et `Ctrl+Y` annulent ou rétablissent une modification.
+7. **Passer au Direct** charge le service dans le déroulé. **Envoyer les durées au Minuteur** crée les étapes du minuteur.
+8. **Enregistrer en fichier `.vsct`** exporte le service avec ses chants, ses thèmes et ses médias.
+
+### Parties, temps et cartes
+
+- Une **partie** (`kind: section`) regroupe les éléments suivants et sert de repère dans le déroulé ; elle n’est jamais projetée.
+- Un **temps** (`kind: step`) a une durée mais ne projette rien (prière, message, offrande).
+- Une **annonce** est une carte avec titre et texte.
+- Une **image ou vidéo** est une carte média : elle occupe l’écran, une vidéo passe en boucle sans son.
+
+### Charger ou ouvrir un service
+
+- Dans **Navigateur → Services**, **Charger dans le déroulé** remplace le déroulé par le service.
+- **Ouvrir un fichier** accepte un `.vsct` ou un ancien agenda `.json`.
+- L’ouverture d’un `.vsct` affiche d’abord un résumé (chants nouveaux, thèmes, médias, traductions manquantes) puis demande de choisir **Copier** ou **Remplacer** ; rien n’est écrit avant validation.
+- Dans le Direct, le déroulé chargé est une copie du service. **Reporter dans le service** enregistre dans le service l’ordre, les ajouts et les retraits faits au Direct.
+
+## Conduire le Direct
+
+- Le moniteur **Aperçu** montre ce qui partira ; le moniteur **Programme** montre ce qui est à l’antenne.
+- Le **Déroulé** en bas affiche les éléments à venir, les éléments déjà passés et les contrôles **Charger un service**, **Enregistrer**, **Vider** et **Reporter dans le service**.
+- Les éléments du déroulé peuvent être réordonnés par glisser-déposer ou `Alt+←` / `Alt+→`, retirés avec `Suppr`, et remis en aperçu par clic.
+- L’**Historique** est dans **Navigateur → Historique** ; il conserve 50 entrées.
+- Les transitions **Coupe** (`C`) et **Fondu** (`F`) s’appliquent à l’envoi suivant. Le thème peut aussi imposer un fondu ou un glissé.
+- **Vider le programme** retire le contenu de l’antenne ; l’écran noir est une bascule indépendante.
+- En mode Direct, un clic sur une diapositive de la grille l’envoie ; un double-clic fonctionne aussi selon le mode.
+- La **Vérification avant le culte** signale les éléments introuvables, médias manquants, sorties coupées ou récepteurs absents.
+
+### Raccourcis clavier
+
+| Touches | Action |
+|---|---|
+| `Entrée` | Envoyer l’aperçu au programme |
+| `N`, `Espace` | Avancer dans le chant, puis dans le déroulé |
+| `Pg suiv.`, `Pg préc.` | Télécommande de présentation : avancer ou revenir |
+| `Maj+R`, `Maj+C`, `Maj+P`, `Maj+A`, `Maj+I`, `Maj+F` | Aller au refrain, couplet, pont, pré-refrain, intro ou final |
+| `B`, `Échap`, `.` | Écran noir, puis retour |
+| `←`, `↑`, `↓`, `→` | Parcourir la grille en aperçu |
+| `1` à `6`, `0` | Choisir les écrans du prochain envoi, ou tous |
+| `Q` | Ajouter l’aperçu au déroulé |
+| `C`, `F` | Transition coupe ou fondu |
+| `Ctrl+K` | Rechercher ou lancer une commande |
+| `Maj+Entrée` | Ajouter au déroulé depuis la recherche |
+| Double-clic | Envoyer une diapositive de la grille au programme |
+| `Maj+clic` | Sélectionner une plage, projetée écran par écran |
+| `Ctrl+1` à `Ctrl+5` | Changer d’espace |
+| `Ctrl+B` | Afficher ou masquer le navigateur |
+| `Ctrl+I` | Afficher ou masquer l’inspecteur |
+| `Ctrl+,` | Préférences |
+| `?` | Afficher l’aide des raccourcis |
+
+Le détail des raccourcis est aussi accessible par le bouton `?` et dans `apps/control/src/components/regie/shortcuts.ts`.
+
+## Configurer les sorties
+
+Ouvrez **Espace Sorties** (`Ctrl+3`).
+
+### Types de sorties
+
+| Rôle | Nom | Comportement |
+|---|---|---|
+| `public` | Public | Écran de la salle, OBS, NDI ; reçoit le programme et l’écran noir |
+| `scene` | Retour scène | Garde le texte et la suite même en écran noir ; reçoit le prochain élément |
+| `horloge` | Horloge | Ignore le programme ; affiche l’heure et le minuteur |
+
+Jusqu’à 6 sorties peuvent être créées. Chaque sortie a un nom, un thème, une résolution, une transparence, un état actif/coupé, un fond ou une image propres, une éventuelle image de superposition, un état NDI et, en application bureau, un écran de projection.
+
+### Contenu par sortie
+
+Dans le panneau d’une sortie :
+
+- **Versets** : comme l’opérateur, une traduction imposée ou **Ne pas afficher** ;
+- **Chants** : comme le programme, les paroles, les deux, la traduction ou masqué ;
+- **Lignes par écran** : découpage propre à la sortie, `Comme le chant` ou bloc entier ;
+- **Thème** : thème propre à la sortie.
+
+Le découpage des chants suit le pas le plus fin des sorties en service ; chaque sortie affiche ensuite son propre écran.
+
+### Sortie transparente et OBS
+
+Activez **Fond transparent** pour une sortie destinée à OBS ou au NDI. L’URL de la sortie est disponible avec le bouton **Copier le lien pour OBS** ou **Ouvrir la sortie**.
+
+Pour créer une source dans OBS :
+
+1. Activez le serveur WebSocket dans OBS (**Outils → Paramètres du serveur WebSocket**).
+2. Dans la sortie, ouvrez **Ajouter à OBS** (icône OBS) et renseignez l’adresse, le port et le mot de passe.
+3. Choisissez la scène OBS et cliquez **Créer la source**.
+4. VerseCast crée ou met à jour une source Navigateur de la taille de la sortie, ajustée à l’image OBS.
+
+Pour un panneau de commande dans OBS, ouvrez **Dock de navigateur personnalisé** et collez l’adresse `/dock` fournie par **Préférences → Appareils** ou par le dialogue OBS. Le dock est réservé aux connexions locales.
+
+### NDI
+
+L’envoi NDI nécessite l’application bureau et le module NDI. Dans **Préférences → NDI** :
+
+1. activez **Envoyer les sorties en NDI** ;
+2. vérifiez **Démarrer avec VerseCast** ;
+3. consultez les sources et leur télémétrie ;
+4. utilisez **Relancer** ou **Réinitialiser** si une source manque.
+
+Chaque sortie NDI a son propre processus. Les noms de sources NDI doivent être uniques ; les valeurs par défaut sont `VerseCast-Main` pour le grand écran et `VerseCast-LowerThird` pour la sortie OBS/Stream. Voir [Guide OBS](OBS.fr.md) et [Dépannage](depannage.md).
+
+### Projeter sur un écran
+
+Dans l’application bureau, le bouton **Projeter sur un écran** ouvre la fenêtre de choix de l’écran. Une sortie projetée s’affiche en plein écran sur l’écran choisi. Un écran ne montre qu’une sortie à la fois.
+
+## Design des thèmes
+
+Ouvrez **Espace Design** (`Ctrl+4`).
+
+1. Choisissez la **sortie** à mettre en forme en haut.
+2. Choisissez le contenu à prévisualiser : **Versets** ou **Chants**.
+3. Choisissez un thème dans la galerie ou modifiez le thème de la sortie.
+4. Deux façons de modifier : les réglages guidés ou le canevas libre avec objets.
+5. Le canevas accepte des objets texte, formes, images, ombres, flous, conditions d’affichage et variables (`{{texte}}`, `{{texte2}}`, `{{reference}}`, `{{suivant}}`, `{{heure}}`, `{{minuteur}}`, etc.).
+6. Le bouton **Enregistrer** enregistre le thème personnalisé ; **Enregistrer sous** crée un nouveau thème.
+7. Les modifications non enregistrées restent dans un brouillon. Le commutateur d’aperçu permet de les montrer ou non sur la sortie avant enregistrement.
+8. `Ctrl+Z`, `Ctrl+Y` et `Ctrl+S` fonctionnent dans l’espace Design.
+
+Les thèmes intégrés incluent notamment **Classique**, **Minuit**, **Royal**, **Recueillement**, **Chromakey OBS**, **Louange**, **Bandeau vidéo**, **Lumière**, **Retour scène** et **Horloge**. Les thèmes personnalisés peuvent être supprimés ; les sorties concernées reviennent à **Classique**.
+
+Un thème peut avoir un style de chant distinct (`theme.song`) ou laisser les chants suivre le style des versets.
+
+## Médias et couches média
+
+Ouvrez **Navigateur → Médias**.
+
+- **Médiathèque** ouvre la bibliothèque : **Mes médias** et **Chercher en ligne**.
+- Ajoutez des images ou des vidéos MP4/WebM ; elles sont copiées dans `assets/` et servent hors ligne.
+- Les fonds fournis (`Aube`, `Lumière`, `Nuit`, `Parchemin`, `Scintillement`, `Soie`, `Vitrail`) sont toujours disponibles.
+- La recherche en ligne utilise Wikimedia Commons, Pexels et Pixabay. Wikimedia fonctionne sans clé ; Pexels et Pixabay demandent une clé enregistrée dans **Médiathèque → Chercher en ligne**. Un média choisi est téléchargé sur le poste.
+- Un média utilisé par un thème, une sortie, un service ou le déroulé ne peut pas être supprimé.
+
+Dans le panneau Médias, choisissez un média pour préparer une **couche média** : il remplace le fond du thème sans toucher au texte. Réglez le cadrage (**Remplir** ou **Entier**) et la luminosité (`100 %`, `70 %`, `40 %`). **Retirer** rend le fond du thème.
+
+Une sortie transparente et le retour scène sont épargnés par défaut par une couche média ; ciblez-les explicitement dans **Envoyer vers** si nécessaire.
+
+## Minuteur du culte
+
+Ouvrez **Espace Minuteur** (`Ctrl+5`) ou le panneau rapide dans la barre supérieure.
+
+### Mode manuel
+
+- **Durée** : minutes et texte affiché ; raccourcis 1, 3, 5, 10, 15, 30 minutes.
+- **Jusqu’à** : heure de fin ; une heure déjà passée vise le lendemain.
+- **Chronomètre** : compte depuis zéro.
+
+Commandes : **Démarrer**, **Pause**, **Reprendre**, **+1 min**, **−1 min**, **Arrêter**. Le panneau permet aussi de régler les alertes, le clignotement, la continuation après zéro, l’affichage de l’heure en pause, le format, les polices, la taille, l’alignement, la progression et l’animation.
+
+### Programme
+
+Ouvrez l’onglet **Programme** pour ajouter des étapes avec un nom et une durée, les réordonner, les supprimer, activer le passage automatique à l’étape suivante, définir une heure de fin souhaitée et importer/coller un ordre du culte. Un programme peut être importé depuis un fichier VerseCast ou un `.ldsch` ; il peut être exporté.
+
+### Affichage
+
+Le minuteur peut être :
+
+- **Masqué** : visible seulement par la régie et le moniteur pasteur ;
+- **Plein écran** : grand compte à rebours tant que rien n’est au programme ;
+- **Coin** : en haut à droite, avec le texte à l’écran.
+
+Le panneau **Écran Horloge** et **TimerTargets** permettent de choisir les sorties qui affichent le minuteur et celles qu’il occupe entièrement (`onAir`). Un nouvel envoi vers une sortie la libère du minuteur.
+
+Raccourcis dans la page minuteur : `Espace` démarre, met en pause ou reprend ; `B` bascule l’écran noir ; `N` passe à l’étape suivante.
+
+## Moniteur pasteur
+
+Le moniteur est une page autonome : `/monitor?stage=main`. Il affiche :
+
+- le texte à l’antenne ;
+- l’état **À l’antenne**, **Écran noir** ou **Rien à l’antenne** ;
+- le titre et la référence ou la partie du chant ;
+- les éléments suivants (suite du chant puis début du déroulé) ;
+- le minuteur et l’heure.
+
+Les contrôles (choix de sortie, thème clair/sombre, plein écran) apparaissent au mouvement et disparaissent après quelques secondes. En écran noir, le moniteur garde le dernier texte pour que l’équipe continue à lire, même si la salle ne voit rien.
+
+Le menu du bureau propose **Afficher le moniteur pasteur** et **Masquer le moniteur pasteur**.
+
+## Compagnon téléphone
+
+Le compagnon permet de piloter la régie depuis un téléphone sur le même réseau Wi-Fi.
+
+### Activer et connecter
+
+1. Sur le poste de régie : **Préférences → Appareils → Compagnon téléphone**.
+2. Activez le compagnon. Un code PIN à 6 chiffres est affiché une seule fois ; notez-le.
+3. Ouvrez l’adresse du compagnon (ou scannez son QR code) sur le téléphone.
+4. Saisissez le PIN.
+
+Le bouton **Nouveau code** remplace l’ancien PIN. Une session dure 24 heures. Le compagnon doit être activé pour accepter une connexion distante ; le panneau local `/dock` reste indépendant.
+
+### Utiliser le compagnon
+
+Le compagnon comporte quatre onglets :
+
+- **Antenne** : image de la sortie suivie, boutons **Verset / Diapositive d’avant** et **d’après**, envoi, écran noir, **Vider l’écran**, choix **Direct** ou aperçu ;
+- **Bible** : recherche, navigation par livre et chapitre, mode **Passage**, nombre de versets par écran, ajout au déroulé ;
+- **Chants** : recueils d’abord, recherche par titre ou numéro dans le recueil ouvert, diapositives, traduction, proposition d’un chant ;
+- **Déroulé** : file, services préparés, éléments déjà projetés.
+
+Le bouton **Direct** du compagnon envoie immédiatement ce qui est touché ; désactivé, il passe d’abord par l’aperçu. Les actions **Envoyer** et **Suivant** suivent l’état préparé ou le premier élément du déroulé.
+
+## Commandes MIDI, OSC et clicker
+
+Dans **Préférences → Commandes** :
+
+- **Télécommande de présentation** : les touches `Pg suiv.` / `Pg préc.` fonctionnent sans réglage en Direct ;
+- **MIDI** : activez l’écoute, associez un bouton à **Suivant**, **Précédent**, **Écran noir**, **Vider les écrans**, **Suivant du déroulé**, **Aller au refrain / couplet / pont**, **Défilement automatique**, **Pause du minuteur** ou **Étape suivante du minuteur** ;
+- **OSC** : activez la réception, choisissez le port (1024 à 65535, `8765` par défaut) et utilisez les adresses `/versecast/...` affichées.
+
+Le MIDI est lu par le navigateur de la régie ; l’OSC est reçu par le serveur en UDP.
+
+## Préférences
+
+| Section | Réglages |
+|---|---|
+| **Général** | Traduction, deux langues, seconde traduction, recherche globale, thème projeté, interface claire/sombre, palette **Régie**, **Minéral**, **Solaris** ou **Lavande** |
+| **Appareils** | Liens moniteur, compagnon, sorties navigateur, panneau OBS, adresses réseau alternatives |
+| **Commandes** | Clicker, MIDI, OSC |
+| **NDI** | Activation, démarrage automatique, sources, télémétrie, relance, réinitialisation |
+| **À propos** | Mises à jour, aide, diagnostic, crédits, licence |
+
+Les couleurs rouge, verte et ambre restent réservées à Programme, Aperçu et Suivant, quel que soit le thème de l’interface.
+
+## Voir aussi
+
+- [Installation](installation.md)
+- [Dépannage](depannage.md)
+- [FAQ](faq.md)
+- [Guide OBS](OBS.fr.md)

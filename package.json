@@ -27,12 +27,18 @@
     "pretest": "npm run build -w @verse-cast/shared",
     "test": "node --import tsx --test \"packages/*/test/**/*.test.ts\" \"apps/*/test/**/*.test.ts\"",
     "catalog:build": "node scripts/build-catalog.mjs",
-    "precatalog:build": "npm run build -w @verse-cast/shared && npm run build -w @verse-cast/server"
+    "precatalog:build": "npm run build -w @verse-cast/shared && npm run build -w @verse-cast/server",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
     "cross-env": "^10.1.0",
+    "mermaid": "^11.17.2",
     "typescript": "^5.8.3",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-mermaid": "^2.0.17",
     "wait-on": "^9.0.10"
   }
 }

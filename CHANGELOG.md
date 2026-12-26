@@ -1,0 +1,52 @@
+# Changelog
+
+Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
+
+## 1.1.1
+
+Améliorations des chants en direct, du compagnon sur téléphone, de l’interface et de la fiabilité.
+
+### Chants en direct
+
+- **Suivant avance dans les paroles** : le bouton, `N` et `Espace` passent à la diapositive suivante du chant à l’antenne, puis au déroulé à la fin du chant. Le bouton annonce ce qui va partir. Pour passer directement à l’élément suivant du déroulé, ouvrir la recherche avec `Ctrl+K` et choisir « Suivant du déroulé ».
+- **Double-clic pour envoyer** : un double-clic sur une diapositive de la grille l’envoie au programme sans passer par « Envoyer ». Fonctionne pour les chants, les versets et les résultats de recherche.
+- **Lignes par écran remplies dans l’ordre** : 10 lignes réglées à 6 donnent 6 puis 4, au lieu de 5 et 5. Le Grand écran et OBS gardent chacun leur réglage. « Comme le chant » et « Bloc entier » ne changent pas.
+
+### Compagnon sur téléphone
+
+- **Recueils d’abord** : choisir un recueil, puis un chant ; la recherche accepte aussi le numéro du chant dans un recueil.
+- **Plus rapide** : chargement à la demande des écrans, listes progressives, compression des données, image fixe pour les fonds vidéo.
+- **Retour au même endroit** : la liste reprend là où elle était en quittant un chant.
+
+### Interface
+
+- **Quatre palettes** : Régie, Minéral, Solaris et Lavande, en sombre et en clair. Les couleurs du direct ne changent pas.
+- **Nouvel aspect** : panneaux translucides, commandes arrondies, thème clair ivoire.
+- **Raccourcis plus lisibles** : chaque touche est montrée séparément.
+- **Infobulles unifiées** : les survols de la régie utilisent la bulle VerseCast.
+
+### Fiabilité
+
+- **NDI isolé** : chaque sortie NDI fonctionne séparément et est relancée seule si elle s’arrête.
+- **Redémarrage automatique** : le serveur local est relancé jusqu’à trois fois avant l’affichage d’une erreur.
+- **Sans internet** : le chargement des polices en ligne ne retarde plus l’ouverture de la régie.
+- **Catalogue en ligne** : distinction entre catalogue non publié et panne de connexion.
+- **Installation allégée** : fichiers livrés en double retirés.
+
+### À vérifier après la mise à jour
+
+Si une sortie a un nombre de lignes par écran imposé, contrôler les chants déjà placés dans un déroulé ou un service enregistré : une diapositive au milieu d’un chant peut correspondre à d’autres paroles.
+
+### Installation
+
+Télécharger `VerseCast-NDI-1.1.1-Setup.exe` dans la release, puis suivre l’assistant. Les réglages, chants, recueils et traductions importées sont conservés lors de la mise à jour depuis une version précédente.
+
+## Versions antérieures
+
+Tags présents dans le dépôt : `v1.0.1`, `v1.0.5`, `v1.0.6`, `v1.0.7`, `v1.0.8`, `v1.0.9`, `v1.1.0`, `v1.1.1`.
+
+Les notes détaillées des versions antérieures ne sont pas toutes présentes dans `RELEASE_NOTES.md`. Consultez les releases GitHub du dépôt pour l’historique complet. **À CONFIRMER** : faut-il reconstituer ces entrées à partir des tags et des pull requests ?
+
+## Version 1.0.0
+
+Version initiale annoncée dans l’ancienne documentation et plusieurs `package.json`. Les notes de version détaillées ne sont pas présentes dans le dépôt.

@@ -41,3 +41,7 @@ apps/desktop/release/
 # Catalogue téléversé sur le site (généré par scripts/build-catalog.mjs)
 catalogue/
 catalogue.zip
+
+# Site de documentation (généré par VitePress)
+docs/.vitepress/cache/
+docs/.vitepress/dist/
