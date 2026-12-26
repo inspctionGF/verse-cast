@@ -46,7 +46,7 @@ export function TakeBlock({
             key={id}
             type="button"
             aria-pressed={transition === id}
-            title={`${label} (${key})`}
+            data-tip={`${label} (${key})`}
             onClick={() => onTransitionChange(id)}
           >
             <Icon className="rg-icon-sm" aria-hidden="true" />
@@ -58,7 +58,7 @@ export function TakeBlock({
         type="button"
         className="rg-take-next"
         disabled={!canNext}
-        title="Avancer dans le chant, puis dans le déroulé (N ou Espace)"
+        data-tip="Avancer dans le chant, puis dans le déroulé (N ou Espace)"
         onClick={onNext}
       >
         <span className="rg-take-next-label">

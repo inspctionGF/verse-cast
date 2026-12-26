@@ -48,17 +48,17 @@ export function ServiceList({ services, openId, busy, onOpen, onLoad, onCreate, 
         <span>{describe(service)}</span>
       </button>
       {onLoad && !service.template ? (
-        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Charger dans le déroulé" aria-label={`Charger ${service.name} dans le déroulé`} disabled={busy || service.itemCount === 0} onClick={() => onLoad(service)}>
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip="Charger dans le déroulé" aria-label={`Charger ${service.name} dans le déroulé`} disabled={busy || service.itemCount === 0} onClick={() => onLoad(service)}>
           <Play className="rg-icon-sm" />
         </button>
       ) : null}
-      <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Dupliquer" aria-label={`Dupliquer ${service.name}`} disabled={busy} onClick={() => create({ type: 'agenda', id: service.id }, service.name)}>
+      <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip="Dupliquer" aria-label={`Dupliquer ${service.name}`} disabled={busy} onClick={() => create({ type: 'agenda', id: service.id }, service.name)}>
         <Copy className="rg-icon-sm" />
       </button>
       <button
         type="button"
         className="rg-btn rg-btn-icon rg-btn-quiet"
-        title={service.template ? 'Ne plus utiliser comme modèle' : 'Utiliser comme modèle'}
+        data-tip={service.template ? 'Ne plus utiliser comme modèle' : 'Utiliser comme modèle'}
         aria-label={`${service.name} : modèle`}
         aria-pressed={Boolean(service.template)}
         disabled={busy}
@@ -69,7 +69,7 @@ export function ServiceList({ services, openId, busy, onOpen, onLoad, onCreate, 
       <button
         type="button"
         className="rg-btn rg-btn-icon rg-btn-quiet"
-        title="Supprimer"
+        data-tip="Supprimer"
         aria-label={`Supprimer ${service.name}`}
         disabled={busy}
         onClick={() =>
@@ -91,7 +91,7 @@ export function ServiceList({ services, openId, busy, onOpen, onLoad, onCreate, 
             <Plus className="rg-icon-sm" aria-hidden="true" />
             Nouveau
           </button>
-          <button type="button" className="rg-btn" disabled={busy} title="Fichier de service .vsct, ou ancien agenda .json" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="rg-btn" disabled={busy} data-tip="Fichier de service .vsct, ou ancien agenda .json" onClick={() => fileRef.current?.click()}>
             <FileUp className="rg-icon-sm" aria-hidden="true" />
             Ouvrir un fichier
           </button>

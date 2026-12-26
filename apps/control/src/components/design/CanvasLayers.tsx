@@ -91,7 +91,7 @@ export function CanvasLayers({ elements, selection, shownIds, onSelect, onReorde
                 ) : (
                   <button
                     type="button"
-                    title="Double-clic pour renommer, glisser pour changer l'ordre"
+                    data-tip="Double-clic pour renommer, glisser pour changer l'ordre"
                     aria-pressed={selection.includes(element.id)}
                     onClick={(event) =>
                       onSelect(
@@ -113,7 +113,7 @@ export function CanvasLayers({ elements, selection, shownIds, onSelect, onReorde
                   className="rg-canvas-flag"
                   data-on={element.locked || undefined}
                   aria-label={element.locked ? `Déverrouiller ${element.name}` : `Verrouiller ${element.name}`}
-                  title={element.locked ? 'Déverrouiller' : 'Verrouiller'}
+                  data-tip={element.locked ? 'Déverrouiller' : 'Verrouiller'}
                   onClick={() => onPatch(element.id, { locked: !element.locked })}
                 >
                   {element.locked ? <Lock className="rg-icon-sm" /> : <LockOpen className="rg-icon-sm" />}
@@ -123,7 +123,7 @@ export function CanvasLayers({ elements, selection, shownIds, onSelect, onReorde
                   className="rg-canvas-flag"
                   data-on={!element.visible || undefined}
                   aria-label={element.visible ? `Masquer ${element.name}` : `Afficher ${element.name}`}
-                  title={element.visible ? 'Masquer partout' : 'Afficher'}
+                  data-tip={element.visible ? 'Masquer partout' : 'Afficher'}
                   onClick={() => onPatch(element.id, { visible: !element.visible })}
                 >
                   {element.visible ? <Eye className="rg-icon-sm" /> : <EyeOff className="rg-icon-sm" />}

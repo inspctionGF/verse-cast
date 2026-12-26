@@ -25,7 +25,7 @@ export function TimerTargets({ stages, liveStageIds, onAir, onChange }: TimerTar
             data-program={(shown && live) || undefined}
             aria-pressed={shown}
             disabled={always || !live}
-            title={always ? 'Cette sortie montre toujours le minuteur' : shown ? `Retirer le minuteur de ${stage.name}` : `Afficher le minuteur sur ${stage.name}`}
+            data-tip={always ? 'Cette sortie montre toujours le minuteur' : shown ? `Retirer le minuteur de ${stage.name}` : `Afficher le minuteur sur ${stage.name}`}
             onClick={() => onChange(shown ? onAir.filter((id) => id !== stage.id) : [...onAir, stage.id])}
           >
             <strong>{stage.name}</strong>

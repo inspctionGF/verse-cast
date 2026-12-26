@@ -88,7 +88,7 @@ export function RundownStrip({
         {serviceName ? <span className="rg-hint rg-hint-optional rg-rundown-service">{serviceName}</span> : null}
         <span className="rg-spacer" />
         {serviceName ? (
-          <button type="button" className="rg-btn rg-btn-quiet" title="Enregistrer dans le service l’ordre, les ajouts et les retraits faits ici" disabled={busy} onClick={onReport}>
+          <button type="button" className="rg-btn rg-btn-quiet" data-tip="Enregistrer dans le service l’ordre, les ajouts et les retraits faits ici" disabled={busy} onClick={onReport}>
             <FileCheck className="rg-icon-sm" aria-hidden="true" />
             <span className="rg-optional">Reporter dans le service</span>
           </button>
@@ -128,7 +128,7 @@ export function RundownStrip({
         <ol className="rg-rundown vc-scroll">
           {played.map((item) => (
             <li key={item.id} className="rg-cue-card" data-played>
-              <button type="button" className="rg-cue-main" title="Déjà projeté. Cliquez pour le remettre en aperçu." onClick={() => onSelectPlayed(item)}>
+              <button type="button" className="rg-cue-main" data-tip="Déjà projeté. Cliquez pour le remettre en aperçu." onClick={() => onSelectPlayed(item)}>
                 <span className="rg-cue-top">
                   <Check className="rg-icon-sm" role="img" aria-label="Déjà projeté" />
                   <span className="rg-ref">{item.reference}</span>
@@ -170,7 +170,7 @@ export function RundownStrip({
                 className="rg-cue-main"
                 data-hot
                 data-current={selectedId === item.id || undefined}
-                title="Mettre en aperçu. Alt+← ou → pour déplacer, Suppr pour retirer."
+                data-tip="Mettre en aperçu. Alt+← ou → pour déplacer, Suppr pour retirer."
                 onClick={() => onSelect(item)}
                 onKeyDown={(event) => handleKeyDown(event, item, index)}
               >
@@ -181,7 +181,7 @@ export function RundownStrip({
                   {index === 0 ? <span className="rg-cue-next">Suivant</span> : null}
                 </span>
                 {item.note ? (
-                  <span className="rg-cue-note" title={item.note}>{item.note}</span>
+                  <span className="rg-cue-note" data-tip={item.note}>{item.note}</span>
                 ) : (
                   <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>
                 )}

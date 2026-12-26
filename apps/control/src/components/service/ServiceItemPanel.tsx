@@ -53,10 +53,10 @@ export function ServiceItemPanel({ item, problem, stages, translations, onChange
         <SlidersHorizontal className="rg-icon-sm" aria-hidden="true" />
         <h2 className="rg-label">{card?.media ? 'Média' : TITLES[kind]}</h2>
         <span className="rg-spacer" />
-        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Dupliquer" aria-label="Dupliquer cet élément" onClick={onDuplicate}>
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip="Dupliquer" aria-label="Dupliquer cet élément" onClick={onDuplicate}>
           <Copy className="rg-icon-sm" />
         </button>
-        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Retirer du service (Suppr)" aria-label="Retirer cet élément du service" onClick={onRemove}>
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip="Retirer du service (Suppr)" aria-label="Retirer cet élément du service" onClick={onRemove}>
           <Trash2 className="rg-icon-sm" />
         </button>
       </header>

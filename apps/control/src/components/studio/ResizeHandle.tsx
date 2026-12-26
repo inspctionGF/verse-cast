@@ -101,7 +101,7 @@ export function ResizeHandle({
       aria-valuemin={Math.round(min)}
       aria-valuemax={Math.round(max)}
       aria-valuenow={Math.round(value)}
-      title={`${label} — glisser pour redimensionner, double-clic pour réinitialiser`}
+      data-tip={`${label} — glisser pour redimensionner, double-clic pour réinitialiser`}
       className={`vc-studio-handle vc-studio-handle-${orientation}${dragging ? ' vc-studio-handle-active' : ''}${
         className ? ` ${className}` : ''
       }`}

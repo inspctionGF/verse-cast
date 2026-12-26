@@ -340,7 +340,7 @@ export function ImportDialog({
                           <button
                             type="button"
                             className="rg-btn rg-btn-icon rg-btn-quiet"
-                            title="Supprimer cette traduction importée"
+                            data-tip="Supprimer cette traduction importée"
                             aria-label={`Supprimer ${translation.name}`}
                             disabled={importing || busy}
                             onClick={() => removeTranslation(translation)}

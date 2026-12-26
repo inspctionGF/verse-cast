@@ -71,7 +71,7 @@ export function GeneralSection({ deck, translations, themes, activeThemeId, onTh
                   role="radio"
                   aria-checked={active}
                   className={`pf-palette${active ? ' pf-palette-active' : ''}`}
-                  title={preset.detail}
+                  data-tip={preset.detail}
                   onClick={() => setPreset(preset.id)}
                 >
                   <span className="pf-palette-chip" style={{ background: swatch.bg }} aria-hidden="true">

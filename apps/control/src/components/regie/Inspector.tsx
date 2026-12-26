@@ -93,7 +93,7 @@ export function Inspector({
                 type="button"
                 className="rg-btn rg-btn-icon rg-btn-quiet"
                 aria-label="Retirer de l'aperçu"
-                title="Retirer de l'aperçu"
+                data-tip="Retirer de l'aperçu"
                 onClick={onClear}
               >
                 <X className="rg-icon-sm" />

@@ -81,11 +81,11 @@ export function MediaPanel({ pending, live, disabled, onChoose }: MediaPanelProp
         </div>
         <SegmentField label="Filtrer les médias" value={kind} options={KINDS} onChange={setKind} />
         <div className="rg-song-tools">
-          <button type="button" className="rg-btn" disabled={disabled} title="Ajouter des fichiers ou chercher en ligne" onClick={() => void openLibrary()}>
+          <button type="button" className="rg-btn" disabled={disabled} data-tip="Ajouter des fichiers ou chercher en ligne" onClick={() => void openLibrary()}>
             <Images className="rg-icon-sm" aria-hidden="true" />
             Médiathèque
           </button>
-          <button type="button" className="rg-btn" disabled={disabled || !current} title="Revenir au fond du thème" onClick={() => onChoose(null)}>
+          <button type="button" className="rg-btn" disabled={disabled || !current} data-tip="Revenir au fond du thème" onClick={() => onChoose(null)}>
             <ImageOff className="rg-icon-sm" aria-hidden="true" />
             Retirer
           </button>
@@ -102,7 +102,7 @@ export function MediaPanel({ pending, live, disabled, onChoose }: MediaPanelProp
             const onAir = live?.url === item.url
             return (
               <li key={item.url} data-cued={cued || undefined} data-on-air={onAir || undefined}>
-                <button type="button" disabled={disabled} aria-pressed={cued} title={item.name} onClick={() => choose(item.url)}>
+                <button type="button" disabled={disabled} aria-pressed={cued} data-tip={item.name} onClick={() => choose(item.url)}>
                   <MediaThumb url={item.url} />
                   {item.kind === 'video' ? (
                     <b>

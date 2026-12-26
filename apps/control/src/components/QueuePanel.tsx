@@ -68,7 +68,7 @@ export function QueuePanel({
             type="button"
             onClick={onNext}
             disabled={busy || queue.length === 0}
-            title="Verset suivant, retire le premier de la file (N ou Espace)"
+            data-tip="Verset suivant, retire le premier de la file (N ou Espace)"
             className="vc-btn vc-btn-secondary vc-queue-action-btn"
           >
             <SkipForward className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -99,7 +99,7 @@ export function QueuePanel({
                   type="button"
                   className="vc-queue-row-main"
                   onClick={() => onSelect(item)}
-                  title="Afficher ce verset (reste dans la file)"
+                  data-tip="Afficher ce verset (reste dans la file)"
                 >
                   <span className="vc-queue-row-index">{index + 1}</span>
                   <span className="vc-ref">{item.reference}</span>
@@ -109,7 +109,7 @@ export function QueuePanel({
                   type="button"
                   onClick={() => onRemove(item.id)}
                   className="vc-queue-row-remove shrink-0"
-                  title="Retirer de la file"
+                  data-tip="Retirer de la file"
                   aria-label={`Retirer ${item.reference} de la file`}
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />

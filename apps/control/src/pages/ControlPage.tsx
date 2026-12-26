@@ -1355,7 +1355,7 @@ function ControlDeck() {
           <button
             type="button"
             className="rg-btn rg-btn-icon rg-btn-quiet"
-            title="Fermer la grille"
+            data-tip="Fermer la grille"
             aria-label="Fermer la grille"
             onClick={() => {
               handleQueryChange('')
@@ -1529,7 +1529,7 @@ function ControlDeck() {
           <button
             type="button"
             aria-pressed={!liveOutputEnabled}
-            title="Mode studio : un clic prépare l'aperçu, rien n'est diffusé"
+            data-tip="Mode studio : un clic prépare l'aperçu, rien n'est diffusé"
             onClick={() => setLiveOutputEnabled(false)}
           >
             <Eye className="rg-icon-sm" aria-hidden="true" />
@@ -1539,7 +1539,7 @@ function ControlDeck() {
             type="button"
             className="rg-mode-direct"
             aria-pressed={liveOutputEnabled}
-            title="Mode direct : chaque clic est diffusé"
+            data-tip="Mode direct : chaque clic est diffusé"
             onClick={() => setLiveOutputEnabled(true)}
           >
             <Radio className="rg-icon-sm" aria-hidden="true" />

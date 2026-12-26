@@ -129,7 +129,7 @@ export function SongsPanel({
             type="search"
             value={query}
             placeholder="Chercher dans tous les chants"
-            title="Titre, auteur ou paroles, dans tous les recueils"
+            data-tip="Titre, auteur ou paroles, dans tous les recueils"
             aria-label="Rechercher un chant"
             onChange={(event) => onQueryChange(event.target.value)}
           />
@@ -140,7 +140,7 @@ export function SongsPanel({
           ) : shelf ? (
             <span className="rg-songbook-title">Recueils</span>
           ) : (
-            <button type="button" className="rg-btn rg-btn-quiet rg-songbook-back" title="Retour aux recueils" onClick={() => recueils.setActive(null)}>
+            <button type="button" className="rg-btn rg-btn-quiet rg-songbook-back" data-tip="Retour aux recueils" onClick={() => recueils.setActive(null)}>
               <ArrowLeft className="rg-icon-sm" aria-hidden="true" />
               <span>{bookName}</span>
             </button>
@@ -148,7 +148,7 @@ export function SongsPanel({
           <button
             type="button"
             className="rg-btn rg-btn-icon"
-            title="Gérer les recueils"
+            data-tip="Gérer les recueils"
             aria-label="Gérer les recueils"
             disabled={busy}
             onClick={() => setManaging(true)}
@@ -158,7 +158,7 @@ export function SongsPanel({
           <button
             type="button"
             className="rg-btn rg-btn-icon"
-            title="Ajouter des chants au recueil"
+            data-tip="Ajouter des chants au recueil"
             aria-label="Ajouter des chants au recueil"
             disabled={busy || !activeBook}
             onClick={() => activeBook && setAddingBook(activeBook)}
@@ -175,7 +175,7 @@ export function SongsPanel({
             type="button"
             className="rg-btn"
             disabled={busy}
-            title="Importer des recueils depuis le catalogue, ou des fichiers Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc ou bases EasyWorship"
+            data-tip="Importer des recueils depuis le catalogue, ou des fichiers Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc ou bases EasyWorship"
             onClick={onOpenImport}
           >
             <Upload className="rg-icon-sm" aria-hidden="true" />
@@ -184,7 +184,7 @@ export function SongsPanel({
           <button
             type="button"
             className="rg-btn rg-btn-icon"
-            title="Chants utilisés et rapport CCLI"
+            data-tip="Chants utilisés et rapport CCLI"
             aria-label="Chants utilisés et rapport CCLI"
             onClick={() => setReporting(true)}
           >
@@ -238,7 +238,7 @@ export function SongsPanel({
               ...(recueils.unfiled > 0 ? [{ id: NO_SONGBOOK, name: 'Sans recueil', count: recueils.unfiled }] : []),
             ].map(({ id, name, count }) => (
               <li key={id}>
-                <button type="button" className="rg-row rg-shelf-row" title={name} onClick={() => recueils.setActive(id)}>
+                <button type="button" className="rg-row rg-shelf-row" data-tip={name} onClick={() => recueils.setActive(id)}>
                   <BookOpenText className="rg-icon-sm" aria-hidden="true" />
                   <span className="rg-row-title">{name}</span>
                   <span className="rg-row-meta">{count}</span>
@@ -272,7 +272,7 @@ export function SongsPanel({
                 type="button"
                 className="rg-row rg-row-tall"
                 data-current={openSongId === song.id || undefined}
-                title={song.excerpt}
+                data-tip={song.excerpt}
                 onClick={() => onOpen(song.id)}
               >
                 <span className="rg-row-title">
@@ -286,7 +286,7 @@ export function SongsPanel({
               <button
                 type="button"
                 className="rg-btn rg-btn-icon rg-btn-quiet"
-                title={toService ? 'Ajouter au service' : 'Ajouter au déroulé'}
+                data-tip={toService ? 'Ajouter au service' : 'Ajouter au déroulé'}
                 aria-label={`Ajouter ${song.title} au ${toService ? 'service' : 'déroulé'}`}
                 disabled={busy}
                 onClick={() => onQueue(song.id)}
@@ -296,7 +296,7 @@ export function SongsPanel({
               <button
                 type="button"
                 className="rg-btn rg-btn-icon rg-btn-quiet"
-                title="Modifier"
+                data-tip="Modifier"
                 aria-label={`Modifier ${song.title}`}
                 disabled={busy}
                 onClick={() => openLoadedSong(song.id)}
@@ -307,7 +307,7 @@ export function SongsPanel({
                 <button
                   type="button"
                   className="rg-btn rg-btn-icon rg-btn-quiet"
-                  title={`Retirer de « ${activeBook.name} »`}
+                  data-tip={`Retirer de « ${activeBook.name} »`}
                   aria-label={`Retirer ${song.title} de ${activeBook.name}`}
                   disabled={busy}
                   onClick={() => void recueils.removeSong(activeBook.id, song.id)}

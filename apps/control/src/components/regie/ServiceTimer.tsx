@@ -186,7 +186,7 @@ function TimerPanel({ timer, now, remaining, late, stages, disabled, notify, onC
         <p className="rg-hint">Ou un affichage automatique :</p>
         <div className="rg-segment rg-segment-sm" role="group" aria-label="Affichage du minuteur">
           {DISPLAYS.map((item) => (
-            <button key={item.value} type="button" title={item.hint} aria-pressed={display === item.value} onClick={() => set({ display: item.value })}>
+            <button key={item.value} type="button" data-tip={item.hint} aria-pressed={display === item.value} onClick={() => set({ display: item.value })}>
               {item.label}
             </button>
           ))}
@@ -222,7 +222,7 @@ function TimerPanel({ timer, now, remaining, late, stages, disabled, notify, onC
                   type="button"
                   className="rg-btn rg-btn-icon rg-btn-quiet"
                   aria-label={`Démarrer ${step.label || `l'étape ${index + 1}`}`}
-                  title="Démarrer cette étape"
+                  data-tip="Démarrer cette étape"
                   onClick={() => act({ type: 'start-step', stepId: step.id })}
                 >
                   <Play className="rg-icon-sm" />

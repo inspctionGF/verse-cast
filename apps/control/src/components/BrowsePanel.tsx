@@ -171,7 +171,7 @@ export function BrowsePanel({
               type="button"
               onClick={handleBack}
               className="vc-btn vc-btn-ghost vc-btn-icon vc-nav-back-btn"
-              title="Retour"
+              data-tip="Retour"
               aria-label="Retour"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={2} />
@@ -298,7 +298,7 @@ export function BrowsePanel({
                 <button
                   key={book.id}
                   type="button"
-                  title={book.nameFr}
+                  data-tip={book.nameFr}
                   onClick={() => handleSelectBook(book)}
                   className={`vc-nav-cell${selectedBook?.id === book.id ? ' vc-nav-cell-active' : ''}`}
                 >
@@ -388,7 +388,7 @@ export function BrowsePanel({
               <div className="vc-nav-view-toggle">
                 <button
                   type="button"
-                  title="Grille"
+                  data-tip="Grille"
                   className={`vc-btn vc-btn-ghost vc-btn-icon${verseView === 'grid' ? ' vc-nav-view-active' : ''}`}
                   onClick={() => setVerseView('grid')}
                 >
@@ -396,7 +396,7 @@ export function BrowsePanel({
                 </button>
                 <button
                   type="button"
-                  title="Liste"
+                  data-tip="Liste"
                   className={`vc-btn vc-btn-ghost vc-btn-icon${verseView === 'list' ? ' vc-nav-view-active' : ''}`}
                   onClick={() => setVerseView('list')}
                 >
@@ -428,7 +428,7 @@ export function BrowsePanel({
                     >
                       <button
                         type="button"
-                        title={verse.text}
+                        data-tip={verse.text}
                         onClick={() => onSelectVerse(verse)}
                         className={`vc-nav-cell vc-nav-cell-num${active ? ' vc-nav-cell-active' : ''}`}
                       >

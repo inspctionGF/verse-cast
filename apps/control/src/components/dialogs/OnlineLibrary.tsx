@@ -199,7 +199,7 @@ export function OnlineLibrary({ busy, selected, onSelect, onUse }: OnlineLibrary
           <ul className="rg-media-grid">
             {results.map((item) => (
               <li key={item.id} data-selected={item.id === selected?.id || undefined}>
-                <button type="button" aria-pressed={item.id === selected?.id} disabled={busy} title={item.title} onClick={() => onSelect(item)} onDoubleClick={() => onUse(item)}>
+                <button type="button" aria-pressed={item.id === selected?.id} disabled={busy} data-tip={item.title} onClick={() => onSelect(item)} onDoubleClick={() => onUse(item)}>
                   <img src={item.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
                   {item.kind === 'video' ? (
                     <b>

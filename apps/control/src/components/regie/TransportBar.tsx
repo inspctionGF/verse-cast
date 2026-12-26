@@ -52,7 +52,7 @@ export function TransportBar({ space, black, onToggleBlack, children }: Transpor
             type="button"
             className="rg-space"
             aria-current={space === id ? 'page' : undefined}
-            title={`${label} (Ctrl+${index + 1})`}
+            data-tip={`${label} (Ctrl+${index + 1})`}
             onClick={() => navigate(path)}
           >
             <Icon className="rg-icon" aria-hidden="true" />
@@ -65,7 +65,7 @@ export function TransportBar({ space, black, onToggleBlack, children }: Transpor
         type="button"
         className="rg-black"
         aria-pressed={black}
-        title={black ? "Revenir à l'antenne (B ou Échap)" : 'Écran noir (B ou Échap)'}
+        data-tip={black ? "Revenir à l'antenne (B ou Échap)" : 'Écran noir (B ou Échap)'}
         onClick={onToggleBlack}
       >
         <Square className="rg-icon" aria-hidden="true" />

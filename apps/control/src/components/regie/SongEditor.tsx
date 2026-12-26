@@ -301,10 +301,10 @@ export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, o
             <Languages className="rg-icon-sm" aria-hidden="true" />
             Traduction
           </button>
-          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Annuler (Ctrl+Z)" aria-label="Annuler" disabled={!draft.canUndo} onClick={draft.undo}>
+          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip="Annuler (Ctrl+Z)" aria-label="Annuler" disabled={!draft.canUndo} onClick={draft.undo}>
             <Undo2 className="rg-icon-sm" />
           </button>
-          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled={!draft.canRedo} onClick={draft.redo}>
+          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled={!draft.canRedo} onClick={draft.redo}>
             <Redo2 className="rg-icon-sm" />
           </button>
           <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Fermer" onClick={() => void requestClose()}>
@@ -338,7 +338,7 @@ export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, o
                   <button
                     type="button"
                     className="rg-btn rg-btn-quiet"
-                    title="Rejouer cette section à la fin du chant, sans recopier ses paroles"
+                    data-tip="Rejouer cette section à la fin du chant, sans recopier ses paroles"
                     disabled={!section.name.trim()}
                     onClick={() => change([...sections, blankSection(section.name, [])])}
                   >
@@ -418,7 +418,7 @@ export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, o
                     key={`${name}-${index}`}
                     type="button"
                     className="rg-btn"
-                    title="Retirer de l'ordre"
+                    data-tip="Retirer de l'ordre"
                     aria-label={`Retirer ${name} de l'ordre, position ${index + 1}`}
                     onClick={() => draft.set({ sections, order: order.filter((_, at) => at !== index) })}
                   >

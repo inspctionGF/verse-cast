@@ -117,7 +117,7 @@ export function OutputPanel({
   }
 
   const action = (label: string, Icon: LucideIcon, run: () => void, disabled = false) => (
-    <button type="button" className="rg-btn rg-btn-icon" title={label} aria-label={`${label} : ${stage.name}`} disabled={disabled} onClick={run}>
+    <button type="button" className="rg-btn rg-btn-icon" data-tip={label} aria-label={`${label} : ${stage.name}`} disabled={disabled} onClick={run}>
       <Icon className="rg-icon-sm" />
     </button>
   )
@@ -131,7 +131,7 @@ export function OutputPanel({
             type="button"
             className="rg-btn rg-output-power"
             aria-pressed={live}
-            title={live ? 'Couper cette sortie' : 'Activer cette sortie'}
+            data-tip={live ? 'Couper cette sortie' : 'Activer cette sortie'}
             onClick={() => onToggleLive(stage.id, !live)}
           >
             <Power className="rg-icon-sm" aria-hidden="true" />
@@ -142,7 +142,7 @@ export function OutputPanel({
           {action('Modifier dans Design', Palette, () => onCustomizeStage(stage.id))}
           {action('Resynchroniser les écrans', RefreshCw, onResync)}
           {action('Copier le lien pour OBS', Copy, onCopyLink)}
-          <a className="rg-btn rg-btn-icon" href={stageOutputUrl(stage)} target="_blank" rel="noreferrer" title="Ouvrir la sortie" aria-label={`Ouvrir la sortie ${stage.name}`}>
+          <a className="rg-btn rg-btn-icon" href={stageOutputUrl(stage)} target="_blank" rel="noreferrer" data-tip="Ouvrir la sortie" aria-label={`Ouvrir la sortie ${stage.name}`}>
             <ExternalLink className="rg-icon-sm" />
           </a>
           <span className="rg-spacer" />
@@ -262,7 +262,7 @@ export function OutputPanel({
           </div>
           <SwitchField label="Source NDI" checked={stage.ndi.enabled} onChange={(enabled) => onUpdateStage(stage.id, { ndi: { ...stage.ndi, enabled } })} />
           {stage.ndi.enabled ? (
-            <div className="rg-form-row" title={ndiStatusTitle(ndi)}>
+            <div className="rg-form-row" data-tip={ndiStatusTitle(ndi)}>
               <span>{ndiStatusLabel(ndi)}</span>
               <InlineText mono value={stage.ndi.sourceName} label={`Nom de la source NDI de ${stage.name}`} onSave={(sourceName) => onUpdateStage(stage.id, { ndi: { ...stage.ndi, sourceName } })} />
             </div>

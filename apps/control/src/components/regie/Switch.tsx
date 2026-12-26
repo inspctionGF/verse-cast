@@ -16,7 +16,7 @@ export function Switch({ checked, label, disabled = false, tone = 'neutral', onC
       data-tone={tone}
       aria-checked={checked}
       aria-label={label}
-      title={label}
+      data-tip={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
     />

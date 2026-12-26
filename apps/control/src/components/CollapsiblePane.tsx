@@ -56,7 +56,7 @@ function CollapsiblePaneHeader({ className = '', children }: CollapsiblePaneHead
         onClick={toggle}
         aria-expanded={expanded}
         aria-label={expanded ? 'Replier le panneau' : 'Déplier le panneau'}
-        title={expanded ? 'Replier' : 'Déplier'}
+        data-tip={expanded ? 'Replier' : 'Déplier'}
       >
         <ChevronDown
           className={`vc-panel-collapse-icon${expanded ? '' : ' vc-panel-collapse-icon-collapsed'}`}

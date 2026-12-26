@@ -74,7 +74,7 @@ export function SongSlideCard({
     <button
       type="button"
       className="rg-btn rg-btn-icon rg-btn-quiet"
-      title={label}
+      data-tip={label}
       aria-label={`${label} (diapositive ${number})`}
       onClick={run}
     >

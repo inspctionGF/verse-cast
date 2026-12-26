@@ -187,7 +187,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
           className="cp-chip"
           data-tone="program"
           aria-pressed={direct}
-          title={direct ? 'Ce que vous touchez part aussitôt à l’écran' : 'Ce que vous touchez passe d’abord en aperçu'}
+          data-tip={direct ? 'Ce que vous touchez part aussitôt à l’écran' : 'Ce que vous touchez passe d’abord en aperçu'}
           onClick={() => {
             setDirect(!direct)
             remote.clear()
@@ -302,7 +302,7 @@ export function CompanionDeck({ token, onLogout }: { token: string; onLogout: ()
             type="button"
             className="cp-icon cp-fullscreen"
             aria-label={fullscreenActive ? 'Quitter le plein écran' : 'Plein écran'}
-            title={fullscreenActive ? 'Quitter le plein écran' : 'Plein écran'}
+            data-tip={fullscreenActive ? 'Quitter le plein écran' : 'Plein écran'}
             aria-pressed={fullscreenActive}
             onClick={() => void changeFullscreen()}
           >

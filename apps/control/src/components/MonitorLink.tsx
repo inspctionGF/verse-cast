@@ -30,7 +30,7 @@ export function MonitorLink() {
         target="_blank"
         rel="noreferrer"
         className="vc-btn vc-btn-ghost vc-btn-icon text-[11px]"
-        title="Ouvrir le moniteur pasteur (Grand écran)"
+        data-tip="Ouvrir le moniteur pasteur (Grand écran)"
       >
         <Monitor className="h-3.5 w-3.5" strokeWidth={2} />
         Moniteur
@@ -41,7 +41,7 @@ export function MonitorLink() {
           type="button"
           onClick={() => void copyLanUrl()}
           className="vc-btn vc-btn-ghost vc-btn-icon text-[10px] text-[var(--vc-accent)]"
-          title={`Copier l'URL LAN : ${monitorUrl}`}
+          data-tip={`Copier l'URL LAN : ${monitorUrl}`}
         >
           <Wifi className="h-3 w-3" strokeWidth={2} />
           {copied ? 'Copié' : 'LAN'}

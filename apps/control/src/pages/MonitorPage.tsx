@@ -89,7 +89,7 @@ export function MonitorPage() {
               }}
             />
           ) : null}
-          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label={themeLabel} title={themeLabel} onClick={toggleTheme}>
+          <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label={themeLabel} data-tip={themeLabel} onClick={toggleTheme}>
             {theme === 'dark' ? <Sun className="rg-icon" /> : <Moon className="rg-icon" />}
           </button>
           {fullscreen.supported ? (
@@ -97,7 +97,7 @@ export function MonitorPage() {
               type="button"
               className="rg-btn rg-btn-icon rg-btn-quiet"
               aria-label={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
-              title={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
+              data-tip={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
               onClick={() => void fullscreen.toggle()}
             >
               {fullscreen.active ? <Minimize className="rg-icon" /> : <Maximize className="rg-icon" />}

@@ -30,7 +30,7 @@ export function TargetBar({ stages, stageStates, liveStageIds, targets, onChange
   return (
     <div className="rg-targets" role="group" aria-label="Écrans qui recevront l'envoi">
       <span className="rg-label">Envoyer vers</span>
-      <button type="button" className="rg-target" aria-pressed={targets === null} title="Toutes les sorties (0)" onClick={() => onChange(null)}>
+      <button type="button" className="rg-target" aria-pressed={targets === null} data-tip="Toutes les sorties (0)" onClick={() => onChange(null)}>
         <strong>Toutes</strong>
       </button>
       {choices.map((stage, index) => {
@@ -45,7 +45,7 @@ export function TargetBar({ stages, stageStates, liveStageIds, targets, onChange
             data-included={targets === null || undefined}
             data-tally={(live && state?.mode === 'verse') || undefined}
             disabled={!live}
-            title={`${stage.name} seulement, ou en plus (${index + 1})`}
+            data-tip={`${stage.name} seulement, ou en plus (${index + 1})`}
             onClick={() => onChange(targets === null ? [stage.id] : toggleTarget(stages, targets, stage.id))}
           >
             <strong>{stage.name}</strong>

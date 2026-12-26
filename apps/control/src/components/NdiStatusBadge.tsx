@@ -50,7 +50,7 @@ export const NdiStatusBadge = memo(function NdiStatusBadge() {
   return (
     <span
       className={`vc-ndi-pill vc-ndi-pill-compact vc-ndi-pill-${variant}`}
-      title={ndiStatusTitle(ndiState)}
+      data-tip={ndiStatusTitle(ndiState)}
       role="status"
       aria-live="polite"
     >

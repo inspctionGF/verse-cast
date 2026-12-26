@@ -195,7 +195,7 @@ export function SongbooksDialog({
                       <button
                         type="button"
                         className="rg-btn rg-btn-icon"
-                        title="Ajouter des chants"
+                        data-tip="Ajouter des chants"
                         aria-label={`Ajouter des chants à ${songbook.name}`}
                         disabled={busy || saving}
                         onClick={() => onAddSongs(songbook.id)}
@@ -205,7 +205,7 @@ export function SongbooksDialog({
                       <button
                         type="button"
                         className="rg-btn rg-btn-icon"
-                        title="Renommer"
+                        data-tip="Renommer"
                         aria-label={`Renommer ${songbook.name}`}
                         disabled={busy || saving}
                         onClick={() => {
@@ -218,7 +218,7 @@ export function SongbooksDialog({
                       <button
                         type="button"
                         className="rg-btn rg-btn-icon rg-btn-quiet"
-                        title="Supprimer"
+                        data-tip="Supprimer"
                         aria-label={`Supprimer ${songbook.name}`}
                         disabled={busy || saving}
                         onClick={() => remove(songbook)}

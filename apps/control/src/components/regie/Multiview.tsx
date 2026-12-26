@@ -60,14 +60,14 @@ export function Multiview({
                 className="rg-tile-screen"
                 aria-pressed={stage.id === previewStageId}
                 aria-label={`Suivre ${stage.name} dans les moniteurs`}
-                title="Suivre cette sortie dans les moniteurs"
+                data-tip="Suivre cette sortie dans les moniteurs"
                 onClick={() => onSelectStage(stage.id)}
               >
                 {state ? <PreviewStage state={state} /> : null}
                 {live ? null : <span className="rg-tile-off">Désactivée</span>}
               </button>
               <div className="rg-tile-foot">
-                <span title={stage.name}>{stage.name}</span>
+                <span data-tip={stage.name}>{stage.name}</span>
                 <Switch
                   tone="program"
                   checked={live}

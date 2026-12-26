@@ -168,7 +168,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
   }, [handleKeyDown])
 
   const iconButton = (label: string, Icon: typeof Undo2, disabled: boolean, run: () => void) => (
-    <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title={label} aria-label={label} disabled={disabled || busy} onClick={run}>
+    <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip={label} aria-label={label} disabled={disabled || busy} onClick={run}>
       <Icon className="rg-icon-sm" />
     </button>
   )
@@ -200,7 +200,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
         <button type="button" aria-pressed={!simple || !classic} onClick={() => setSimple(false)}>
           Canevas
         </button>
-        <button type="button" aria-pressed={simple && classic} title="Réglages guidés, sans objets libres" onClick={() => void leaveCanvas()}>
+        <button type="button" aria-pressed={simple && classic} data-tip="Réglages guidés, sans objets libres" onClick={() => void leaveCanvas()}>
           Simple
         </button>
       </div>
@@ -213,7 +213,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
         <SaveAll className="rg-icon-sm" aria-hidden="true" />
         Enregistrer sous…
       </button>
-      <button type="button" className="rg-btn" disabled={busy || !dirty} title="Ctrl+S" onClick={save}>
+      <button type="button" className="rg-btn" disabled={busy || !dirty} data-tip="Ctrl+S" onClick={save}>
         <Save className="rg-icon-sm" aria-hidden="true" />
         Enregistrer
       </button>

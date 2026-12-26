@@ -37,7 +37,7 @@ export function HistoryList({ history, onSelect, onClear }: HistoryListProps) {
         <button
           type="button"
           className="rg-btn rg-btn-icon rg-btn-quiet"
-          title="Effacer l'historique"
+          data-tip="Effacer l'historique"
           aria-label="Effacer l'historique"
           disabled={history.length === 0}
           onClick={() => {
@@ -57,7 +57,7 @@ export function HistoryList({ history, onSelect, onClear }: HistoryListProps) {
         <ul className="rg-books vc-scroll">
           {shown.map((entry) => (
             <li key={entry.id}>
-              <button type="button" className="rg-row rg-row-tall rg-row-icon" title={entry.text} onClick={() => onSelect(entry)}>
+              <button type="button" className="rg-row rg-row-tall rg-row-icon" data-tip={entry.text} onClick={() => onSelect(entry)}>
                 <ContentIcon song={Boolean(entry.song)} card={entry.card} />
                 <span className="rg-row-title rg-ref">{entry.reference}</span>
                 <span className="rg-row-meta">{entry.song ? '' : entry.translation}</span>

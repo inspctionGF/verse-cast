@@ -176,7 +176,7 @@ export function OutputsMatrix({
             ))}
           </div>
           <div className="rg-canvas-menu">
-            <button type="button" className="rg-btn" disabled={full} aria-expanded={adding} title={full ? `Maximum ${MAX_STAGES} sorties` : 'Ajouter une sortie'} onClick={() => setAdding(!adding)}>
+            <button type="button" className="rg-btn" disabled={full} aria-expanded={adding} data-tip={full ? `Maximum ${MAX_STAGES} sorties` : 'Ajouter une sortie'} onClick={() => setAdding(!adding)}>
               <Plus className="rg-icon-sm" aria-hidden="true" />
               Ajouter
             </button>
@@ -339,7 +339,7 @@ export function OutputsMatrix({
                           label={`Source NDI pour ${stage.name}`}
                           onChange={(enabled) => onUpdateStage(stage.id, { ndi: { ...stage.ndi, enabled } })}
                         />
-                        <span title={ndiStatusTitle(ndi)}>
+                        <span data-tip={ndiStatusTitle(ndi)}>
                           <InlineText
                             mono
                             value={stage.ndi.sourceName}
@@ -363,7 +363,7 @@ export function OutputsMatrix({
                         <button
                           type="button"
                           className="rg-btn rg-btn-icon"
-                          title="Resynchroniser les écrans de cette sortie"
+                          data-tip="Resynchroniser les écrans de cette sortie"
                           aria-label={`Resynchroniser ${stage.name}`}
                           onClick={() => void resync(stage)}
                         >
@@ -372,7 +372,7 @@ export function OutputsMatrix({
                         <button
                           type="button"
                           className="rg-btn rg-btn-icon"
-                          title="Copier le lien pour OBS"
+                          data-tip="Copier le lien pour OBS"
                           aria-label={`Copier le lien OBS de ${stage.name}`}
                           onClick={() => void copyLink(stage)}
                         >
@@ -383,7 +383,7 @@ export function OutputsMatrix({
                           href={stageOutputUrl(stage)}
                           target="_blank"
                           rel="noreferrer"
-                          title="Ouvrir la sortie"
+                          data-tip="Ouvrir la sortie"
                           aria-label={`Ouvrir la sortie ${stage.name}`}
                         >
                           <ExternalLink className="rg-icon-sm" />
@@ -391,7 +391,7 @@ export function OutputsMatrix({
                         <button
                           type="button"
                           className="rg-btn rg-btn-icon"
-                          title="Modifier dans Design"
+                          data-tip="Modifier dans Design"
                           aria-label={`Modifier ${stage.name} dans Design`}
                           onClick={() => onCustomizeStage(stage.id)}
                         >
@@ -400,7 +400,7 @@ export function OutputsMatrix({
                         <button
                           type="button"
                           className="rg-btn rg-btn-icon"
-                          title="Supprimer la sortie"
+                          data-tip="Supprimer la sortie"
                           aria-label={`Supprimer ${stage.name}`}
                           disabled={stages.length <= 1}
                           onClick={() => void remove(stage)}

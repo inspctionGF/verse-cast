@@ -107,7 +107,7 @@ export function LivePreview({
     <CollapsiblePane id="panel-preview" className="vc-collapsible-pane-grow vc-preview-pane">
       <CollapsiblePane.Header className="vc-panel-header vc-preview-panel-header">
         <div className="vc-panel-header-leading">
-          <div className="vc-panel-title vc-preview-title" title="Moniteurs">
+          <div className="vc-panel-title vc-preview-title" data-tip="Moniteurs">
             <span className="vc-preview-title-icon" aria-hidden="true">
               <Monitor className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             </span>
@@ -130,7 +130,7 @@ export function LivePreview({
                   type="button"
                   role="tab"
                   aria-selected={activePreviewStageId === stage.id}
-                  title={stage.name}
+                  data-tip={stage.name}
                   className={`vc-stage-tab${
                     activePreviewStageId === stage.id ? ' vc-stage-tab-active' : ''
                   }`}
@@ -155,7 +155,7 @@ export function LivePreview({
                       ? 'vc-live-mode-pill-on'
                       : 'vc-live-mode-pill-off'
             }`}
-            title={modeLabel}
+            data-tip={modeLabel}
           >
             <span className="vc-live-mode-pill-long">{modeLabel}</span>
             <span className="vc-live-mode-pill-short">{modeLabelShort}</span>
@@ -164,7 +164,7 @@ export function LivePreview({
             <Link
               to={designerUrl}
               className="vc-btn vc-btn-ghost vc-btn-icon vc-preview-header-action text-xs"
-              title="Ouvrir le Studio Designer"
+              data-tip="Ouvrir le Studio Designer"
             >
               <Palette className="h-3 w-3 shrink-0" strokeWidth={2} />
               <span className="vc-panel-header-link-label">Designer</span>
@@ -174,7 +174,7 @@ export function LivePreview({
               target="_blank"
               rel="noreferrer"
               className="vc-btn vc-btn-ghost vc-btn-icon vc-preview-header-action vc-panel-output-link text-xs"
-              title="Ouvrir la sortie OBS"
+              data-tip="Ouvrir la sortie OBS"
             >
               <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={2} />
               <span className="vc-panel-header-link-label">Sortie OBS</span>
@@ -185,7 +185,7 @@ export function LivePreview({
               disabled={busy}
               aria-label="Écran noir"
               aria-pressed={baseState.mode === 'black'}
-              title="Écran noir (B ou Échap)"
+              data-tip="Écran noir (B ou Échap)"
               className={`vc-btn vc-btn-ghost vc-preview-header-action vc-preview-black-btn${
                 baseState.mode === 'black' ? ' vc-preview-black-btn-on' : ''
               }`}

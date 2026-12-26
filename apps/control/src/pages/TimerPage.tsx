@@ -268,11 +268,11 @@ function TimerDesk({ timer, stages, liveStageIds, connected, notify }: TimerDesk
               {Math.abs(delta)} min
             </button>
           ))}
-          <button type="button" className="rg-btn" disabled={!connected || steps.length === 0 || stepIndex >= steps.length - 1} title="Étape suivante du programme (N)" onClick={() => act({ type: 'next-step' })}>
+          <button type="button" className="rg-btn" disabled={!connected || steps.length === 0 || stepIndex >= steps.length - 1} data-tip="Étape suivante du programme (N)" onClick={() => act({ type: 'next-step' })}>
             <SkipForward className="rg-icon-sm" aria-hidden="true" />
             Étape
           </button>
-          <button type="button" className="rg-btn rg-chrono-flash" disabled={!connected} title="Fait clignoter les écrans du minuteur pendant 3 secondes" onClick={() => act({ type: 'flash' })}>
+          <button type="button" className="rg-btn rg-chrono-flash" disabled={!connected} data-tip="Fait clignoter les écrans du minuteur pendant 3 secondes" onClick={() => act({ type: 'flash' })}>
             <Zap className="rg-icon-sm" aria-hidden="true" />
             Attirer l’attention
           </button>
@@ -361,7 +361,7 @@ function Program({ settings, timer, now, stepIndex, onChange, act, notify }: Pro
         <ol className="rg-chrono-steps">
           {steps.map((step, index) => (
             <li key={step.id} data-current={index === stepIndex || undefined}>
-              <button type="button" className="rg-btn rg-btn-icon" title="Démarrer cette étape" aria-label={`Démarrer ${step.label || `l'étape ${index + 1}`}`} onClick={() => act({ type: 'start-step', stepId: step.id })}>
+              <button type="button" className="rg-btn rg-btn-icon" data-tip="Démarrer cette étape" aria-label={`Démarrer ${step.label || `l'étape ${index + 1}`}`} onClick={() => act({ type: 'start-step', stepId: step.id })}>
                 <Play className="rg-icon-sm" />
               </button>
               <input type="text" maxLength={80} placeholder={`Étape ${index + 1}`} aria-label={`Nom de l'étape ${index + 1}`} value={step.label} onChange={(event) => setStep(step.id, { label: event.target.value })} />
@@ -451,7 +451,7 @@ function Appearance({ settings, stages, onChange, setLook }: AppearanceProps) {
   const { look, display, stageIds, hideAtZero } = settings
   const shown = stages.filter((stage) => stageRole(stage).id !== 'horloge')
   const toggle = (label: string, Icon: typeof Bold, pressed: boolean, run: () => void) => (
-    <button type="button" title={label} aria-label={label} aria-pressed={pressed} onClick={run}>
+    <button type="button" data-tip={label} aria-label={label} aria-pressed={pressed} onClick={run}>
       <Icon className="rg-icon-sm" />
     </button>
   )

@@ -40,7 +40,7 @@ export function AutoplayControl({ autoplay, timed, disabled, onStart, onStop }: 
 
   if (autoplay) {
     return (
-      <button type="button" className="rg-btn rg-autoplay-running" title={`« ${autoplay.title} » avance seul. Cliquez pour arrêter.`} onClick={onStop}>
+      <button type="button" className="rg-btn rg-autoplay-running" data-tip={`« ${autoplay.title} » avance seul. Cliquez pour arrêter.`} onClick={onStop}>
         <Square className="rg-icon-sm" aria-hidden="true" />
         Arrêter le défilement
         <Countdown autoplay={autoplay} />

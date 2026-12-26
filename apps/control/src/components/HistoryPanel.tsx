@@ -41,7 +41,7 @@ export function HistoryPanel({ history, onSelect }: HistoryPanelProps) {
                   type="button"
                   onClick={() => onSelect(entry)}
                   className="vc-history-badge"
-                  title={entry.text}
+                  data-tip={entry.text}
                 >
                   <span className="vc-ref">{entry.reference}</span>
                   <span className="vc-history-badge-translation">{entry.translation}</span>

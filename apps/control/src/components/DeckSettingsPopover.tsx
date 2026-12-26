@@ -68,7 +68,7 @@ export function DeckSettingsPopover({
         className={`vc-btn vc-btn-ghost vc-deck-settings-trigger${open ? ' vc-deck-settings-trigger-open' : ''}${hasActiveOptions ? ' vc-deck-settings-trigger-active' : ''}`}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Réglages d'affichage"
+        data-tip="Réglages d'affichage"
       >
         <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
         <span className="vc-deck-settings-trigger-label">Réglages</span>

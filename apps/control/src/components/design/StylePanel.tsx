@@ -108,14 +108,14 @@ export function StylePanel({ kind, style, songSeparate, onChange, onSeparate, on
             {PLACEMENT_GRID.map((id) => {
               const label = VERSE_PLACEMENT_OPTIONS.find((item) => item.id === id)!.label
               return (
-                <button key={id} type="button" data-place={id} title={label} aria-label={label} aria-pressed={placement === id} onClick={() => set({ versePlacement: id })} />
+                <button key={id} type="button" data-place={id} data-tip={label} aria-label={label} aria-pressed={placement === id} onClick={() => set({ versePlacement: id })} />
               )
             })}
           </div>
           <div className="rg-design-row">
             <div className="rg-segment rg-segment-sm" role="group" aria-label="Alignement du texte">
               {ALIGNMENTS.map(({ value, label, icon: Icon }) => (
-                <button key={value} type="button" title={label} aria-label={label} aria-pressed={(style.textAlign ?? 'center') === value} onClick={() => set({ textAlign: value })}>
+                <button key={value} type="button" data-tip={label} aria-label={label} aria-pressed={(style.textAlign ?? 'center') === value} onClick={() => set({ textAlign: value })}>
                   <Icon className="rg-icon-sm" />
                 </button>
               ))}

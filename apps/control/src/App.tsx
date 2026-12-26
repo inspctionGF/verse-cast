@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QuitConfirmDialog } from './components/QuitConfirmDialog'
+import { TooltipLayer } from './components/Tooltip'
 import { DialogsProvider } from './components/dialogs/DialogsProvider'
 import { ServiceFileProvider } from './components/dialogs/ServiceFileProvider'
 import { AppPanelsProvider, OpenPreferences } from './components/AppPanels'
@@ -39,6 +40,7 @@ export default function App() {
     <ServiceFileProvider>
       <AppPanelsProvider>
       <MidiStarter />
+      <TooltipLayer />
       <QuitConfirmDialog
         open={quitDialog.open}
         onCancel={() => quitDialog.respond(false)}

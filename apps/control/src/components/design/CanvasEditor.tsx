@@ -450,7 +450,7 @@ export function CanvasEditor({
     transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
   })
   const toggle = (label: string, Icon: typeof Magnet, pressed: boolean, run: () => void) => (
-    <button type="button" className="rg-btn rg-btn-icon" title={label} aria-label={label} aria-pressed={pressed} onClick={run}>
+    <button type="button" className="rg-btn rg-btn-icon" data-tip={label} aria-label={label} aria-pressed={pressed} onClick={run}>
       <Icon className="rg-icon-sm" />
     </button>
   )
@@ -483,7 +483,7 @@ export function CanvasEditor({
             {menu === 'shapes' ? (
               <div className="rg-canvas-pop rg-canvas-shapes">
                 {CANVAS_SHAPES.map(({ shape, label, Icon }) => (
-                  <button key={shape} type="button" title={label} aria-label={label} onClick={() => addShape(shape, label)}>
+                  <button key={shape} type="button" data-tip={label} aria-label={label} onClick={() => addShape(shape, label)}>
                     <Icon className="rg-icon" />
                   </button>
                 ))}
@@ -570,7 +570,7 @@ export function CanvasEditor({
                   ))}
                   <span
                     className="rg-canvas-handle rg-canvas-rotate"
-                    title="Tourner. Maj : par 15°"
+                    data-tip="Tourner. Maj : par 15°"
                     onPointerDown={(event) => begin(event, { type: 'rotate', element: single, start: design })}
                   />
                 </div>
@@ -624,11 +624,11 @@ export function CanvasEditor({
           {toggle('Grille', Grid3x3, grid, () => setGrid(!grid))}
           {toggle('Marges de sécurité', Ruler, margins, () => setMargins(!margins))}
           <span className="rg-canvas-zoom">
-            <button type="button" className="rg-btn rg-btn-icon" aria-label="Réduire" title="Ctrl+−" onClick={() => changeZoom(1 / 1.2)}>
+            <button type="button" className="rg-btn rg-btn-icon" aria-label="Réduire" data-tip="Ctrl+−" onClick={() => changeZoom(1 / 1.2)}>
               <Minus className="rg-icon-sm" />
             </button>
             <output className="rg-mono">{Math.round(scale * 100)} %</output>
-            <button type="button" className="rg-btn rg-btn-icon" aria-label="Agrandir" title="Ctrl++" onClick={() => changeZoom(1.2)}>
+            <button type="button" className="rg-btn rg-btn-icon" aria-label="Agrandir" data-tip="Ctrl++" onClick={() => changeZoom(1.2)}>
               <Plus className="rg-icon-sm" />
             </button>
             {toggle('Ajuster à la fenêtre (Ctrl+0)', Scan, zoom === null, () => setZoom(null))}

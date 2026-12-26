@@ -161,7 +161,7 @@ export const StagesPanel = memo(function StagesPanel({
               type="button"
               className="vc-btn vc-btn-ghost vc-btn-icon vc-stages-projection-action text-xs"
               disabled={busy || stages.length === 0}
-              title="Projection écran"
+              data-tip="Projection écran"
               onClick={() => onOpenProjection(previewStageId)}
             >
               <MonitorPlay className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -195,10 +195,10 @@ export const StagesPanel = memo(function StagesPanel({
                   className={`vc-stage-strip${isPreview ? ' vc-stage-strip-preview' : ''}${
                     isLive ? ' vc-stage-strip-live' : ''
                   }`}
-                  title={tooltip}
+                  data-tip={tooltip}
                 >
                   <div className="vc-stage-strip-main">
-                    <label className="vc-stage-strip-live-toggle" title="Diffuser en live">
+                    <label className="vc-stage-strip-live-toggle" data-tip="Diffuser en live">
                       <input
                         type="checkbox"
                         checked={stage.enabled && isLive}
@@ -216,7 +216,7 @@ export const StagesPanel = memo(function StagesPanel({
                         onSave={(nextName) => onUpdateStage(stage.id, { name: nextName })}
                       />
                       {runtime?.mode === 'verse' && runtime.verses[0] ? (
-                        <span className="vc-stage-strip-onair" title="En direct">
+                        <span className="vc-stage-strip-onair" data-tip="En direct">
                           {runtime.verses[0].reference}
                         </span>
                       ) : (
@@ -225,7 +225,7 @@ export const StagesPanel = memo(function StagesPanel({
                     </div>
                   </div>
 
-                  <span className="vc-stage-strip-theme" title={`Thème : ${themeLabel}`}>
+                  <span className="vc-stage-strip-theme" data-tip={`Thème : ${themeLabel}`}>
                     {themeLabel}
                   </span>
 
@@ -331,7 +331,7 @@ export const StagesPanel = memo(function StagesPanel({
             type="submit"
             disabled={busy || stages.length >= 4 || !newStageName.trim()}
             className="vc-btn vc-btn-secondary vc-stage-create-btn"
-            title="Ajouter un stage"
+            data-tip="Ajouter un stage"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
           </button>

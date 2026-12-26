@@ -86,7 +86,7 @@ function Library({
             </button>
           ))}
         </div>
-        <button type="button" className="rg-btn" title="Importer des Bibles depuis le catalogue ou des fichiers .vpc" onClick={onImportBibles}>
+        <button type="button" className="rg-btn" data-tip="Importer des Bibles depuis le catalogue ou des fichiers .vpc" onClick={onImportBibles}>
           <BookPlus className="rg-icon-sm" aria-hidden="true" />
           Importer une Bible
         </button>
@@ -141,7 +141,7 @@ export function Navigator({ tab, onTabChange, history, songs, media, agendas, on
     <div className="rg-panel">
       <div className="rg-tabs" role="tablist" aria-label="Navigateur">
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} title={label} onClick={() => onTabChange(id)}>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} data-tip={label} onClick={() => onTabChange(id)}>
             <Icon className="rg-icon-sm" aria-hidden="true" />
             <span>{label}</span>
           </button>

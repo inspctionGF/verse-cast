@@ -70,10 +70,10 @@ export function OutputsPreview({ stages, stageStates, receivers, liveStageIds, o
                 <h3>{stage.name}</h3>
                 <span className="rg-count">{stageRole(stage).label}</span>
                 <span className="rg-spacer" />
-                <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title="Modifier dans Design" aria-label={`Modifier ${stage.name} dans Design`} onClick={() => onCustomizeStage(stage.id)}>
+                <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip="Modifier dans Design" aria-label={`Modifier ${stage.name} dans Design`} onClick={() => onCustomizeStage(stage.id)}>
                   <Palette className="rg-icon-sm" />
                 </button>
-                <a className="rg-btn rg-btn-icon rg-btn-quiet" href={stageOutputUrl(stage)} target="_blank" rel="noreferrer" title="Ouvrir la sortie" aria-label={`Ouvrir la sortie ${stage.name}`}>
+                <a className="rg-btn rg-btn-icon rg-btn-quiet" href={stageOutputUrl(stage)} target="_blank" rel="noreferrer" data-tip="Ouvrir la sortie" aria-label={`Ouvrir la sortie ${stage.name}`}>
                   <ExternalLink className="rg-icon-sm" />
                 </a>
               </header>

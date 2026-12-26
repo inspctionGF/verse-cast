@@ -55,7 +55,7 @@ export function StudioStatusBar({
             className={`rg-status-item rg-status-optional${ndi?.running ? ' rg-status-signal' : ''}${
               ndi?.enabled && ndi.lastError ? ' rg-status-error' : ''
             }`}
-            title={ndiStatusTitle(ndi)}
+            data-tip={ndiStatusTitle(ndi)}
           >
             {stage.name} : {ndiStatusLabel(ndi)}
             {fps}

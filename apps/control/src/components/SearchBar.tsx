@@ -120,7 +120,7 @@ export function SearchBar({
       </div>
 
       {error ? (
-        <p id="vc-search-error" className="vc-search-error" role="alert" title={error}>
+        <p id="vc-search-error" className="vc-search-error" role="alert" data-tip={error}>
           {error}
         </p>
       ) : null}

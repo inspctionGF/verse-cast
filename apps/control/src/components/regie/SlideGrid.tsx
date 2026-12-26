@@ -130,7 +130,7 @@ const SlideCard = memo(function SlideCard({
       <span className="rg-slide-actions">
         <button
           type="button"
-          title={queueLabel}
+          data-tip={queueLabel}
           aria-label={inRange ? queueLabel : addLabel.replace('Ajouter', `Ajouter ${slide.reference}`)}
           onClick={() => onQueue(slide)}
         >
@@ -139,7 +139,7 @@ const SlideCard = memo(function SlideCard({
         {canSend ? (
           <button
             type="button"
-            title="Envoyer directement au programme"
+            data-tip="Envoyer directement au programme"
             aria-label={`Envoyer ${slide.reference} au programme`}
             onClick={() => onSend(slide)}
           >
@@ -226,7 +226,7 @@ export function SlideGrid({
         {source === 'chapter' && !isSong && slides.length > 0 ? (
           <>
             <span className="rg-hint rg-hint-optional">Maj+clic pour une plage</span>
-            <span className="rg-per-screen" title="Versets d'une plage affichés ensemble">
+            <span className="rg-per-screen" data-tip="Versets d'une plage affichés ensemble">
               <Combobox
                 value={String(versesPerScreen)}
                 options={PER_SCREEN_OPTIONS}
@@ -236,7 +236,7 @@ export function SlideGrid({
             </span>
           </>
         ) : null}
-        <label className="rg-zoom" title="Nombre de colonnes">
+        <label className="rg-zoom" data-tip="Nombre de colonnes">
           <ZoomIn className="rg-icon-sm" aria-hidden="true" />
           <span className="sr-only">Taille des diapositives</span>
           <input

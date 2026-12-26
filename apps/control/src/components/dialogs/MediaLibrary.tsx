@@ -156,7 +156,7 @@ export function MediaLibrary({ onClose }: { onClose: (url: string | null) => voi
               onChange={setFilter}
             />
             <span className="rg-spacer" />
-            <button type="button" className="rg-btn" disabled={busy} title="Images, ou vidéos MP4 et WebM" onClick={() => fileRef.current?.click()}>
+            <button type="button" className="rg-btn" disabled={busy} data-tip="Images, ou vidéos MP4 et WebM" onClick={() => fileRef.current?.click()}>
               <Upload className="rg-icon-sm" aria-hidden="true" />
               Ajouter des fichiers
             </button>
@@ -197,7 +197,7 @@ export function MediaLibrary({ onClose }: { onClose: (url: string | null) => voi
                     type="button"
                     className="rg-btn rg-btn-icon"
                     aria-label={`Supprimer ${item.name}`}
-                    title={item.usedBy.length > 0 ? `Utilisé par ${item.usedBy.join(', ')}` : 'Supprimer'}
+                    data-tip={item.usedBy.length > 0 ? `Utilisé par ${item.usedBy.join(', ')}` : 'Supprimer'}
                     disabled={busy || item.usedBy.length > 0}
                     onClick={() => void remove(item)}
                   >

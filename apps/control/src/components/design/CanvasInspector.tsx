@@ -214,7 +214,7 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
   }
 
   const button = (label: string, Icon: LucideIcon, run: () => void, disabled = false) => (
-    <button key={label} type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title={label} aria-label={label} disabled={disabled} onClick={run}>
+    <button key={label} type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip={label} aria-label={label} disabled={disabled} onClick={run}>
       <Icon className="rg-icon-sm" />
     </button>
   )
@@ -260,7 +260,7 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
             <Section title="Forme" open>
               <div className="rg-segment rg-segment-sm" role="group" aria-label="Forme de l'objet">
                 {CANVAS_SHAPES.map(({ shape, label, Icon }) => (
-                  <button key={shape} type="button" title={label} aria-label={label} aria-pressed={first.shape === shape} onClick={() => patch({ shape })}>
+                  <button key={shape} type="button" data-tip={label} aria-label={label} aria-pressed={first.shape === shape} onClick={() => patch({ shape })}>
                     <Icon className="rg-icon-sm" />
                   </button>
                 ))}
@@ -368,10 +368,10 @@ function TextFields({ selected, onUpdate }: Pick<CanvasInspectorProps, 'selected
       <Section title="Caractères" open>
         <FontField theme={{ ...DEFAULT_THEME, fontFamily: text.fontFamily, fontPreset: preset?.id ?? 'custom' }} onChange={({ fontFamily }) => set({ fontFamily })} />
         <div className="rg-design-row">
-          <button type="button" className="rg-btn rg-btn-icon" aria-pressed={text.italic} aria-label="Italique" title="Italique" onClick={() => set({ italic: !text.italic })}>
+          <button type="button" className="rg-btn rg-btn-icon" aria-pressed={text.italic} aria-label="Italique" data-tip="Italique" onClick={() => set({ italic: !text.italic })}>
             <Italic className="rg-icon-sm" />
           </button>
-          <button type="button" className="rg-btn rg-btn-icon" aria-pressed={text.underline} aria-label="Souligné" title="Souligné" onClick={() => set({ underline: !text.underline })}>
+          <button type="button" className="rg-btn rg-btn-icon" aria-pressed={text.underline} aria-label="Souligné" data-tip="Souligné" onClick={() => set({ underline: !text.underline })}>
             <Underline className="rg-icon-sm" />
           </button>
           <SegmentField
@@ -445,7 +445,7 @@ function IconSegment<T extends string>({ label, value, options, onChange }: Icon
   return (
     <div className="rg-segment rg-segment-sm" role="group" aria-label={label}>
       {options.map(({ value: option, label: name, Icon }) => (
-        <button key={option} type="button" title={name} aria-label={name} aria-pressed={option === value} onClick={() => onChange(option)}>
+        <button key={option} type="button" data-tip={name} aria-label={name} aria-pressed={option === value} onClick={() => onChange(option)}>
           <Icon className="rg-icon-sm" />
         </button>
       ))}

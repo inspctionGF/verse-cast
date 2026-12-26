@@ -125,7 +125,7 @@ export function ServiceEditor({ editor, stages, busy, onSelect, onAddMedia, onSa
           <Heading className="rg-icon-sm" aria-hidden="true" />
           Partie
         </button>
-        <button type="button" className="rg-btn" title="Prière, message, offrande : une durée, sans rien projeter" onClick={() => add({ ...blank, kind: 'step', reference: 'Nouveau temps', minutes: 5 })}>
+        <button type="button" className="rg-btn" data-tip="Prière, message, offrande : une durée, sans rien projeter" onClick={() => add({ ...blank, kind: 'step', reference: 'Nouveau temps', minutes: 5 })}>
           <Clock className="rg-icon-sm" aria-hidden="true" />
           Temps
         </button>
@@ -198,7 +198,7 @@ export function ServiceEditor({ editor, stages, busy, onSelect, onAddMedia, onSa
                 type="button"
                 className="rg-service-main"
                 aria-current={selectedId === item.id || undefined}
-                title="Alt+↑ ou ↓ pour déplacer, Suppr pour retirer"
+                data-tip="Alt+↑ ou ↓ pour déplacer, Suppr pour retirer"
                 onClick={() => pick(item)}
                 onKeyDown={(event) => handleKeyDown(event, item, index)}
               >
@@ -243,7 +243,7 @@ export function ServiceEditor({ editor, stages, busy, onSelect, onAddMedia, onSa
 
 function ToolButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" title={label} aria-label={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tip={label} aria-label={label} disabled={disabled} onClick={onClick}>
       {children}
     </button>
   )
