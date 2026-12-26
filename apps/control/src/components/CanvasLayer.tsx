@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   buildCanvasValues,
   buildTextOutline,
@@ -21,6 +21,7 @@ import {
   type DisplayState,
   type ScreenOverlay,
 } from '@verse-cast/shared'
+import { alignToClock, watchVideo } from './shared-video'
 
 /** Copie identique dans apps/control et apps/renderer. */
 
@@ -53,39 +54,93 @@ function useLiveValues(design: CanvasDesign, clock: DisplayState['clock']) {
 const shadowCss = ({ x, y, blur, color, opacity }: CanvasShadow) => `${x}px ${y}px ${blur}px ${hexToRgba(color, opacity)}`
 
 const THUMBNAIL_SCALE = 0.15
+const THUMBNAIL_MS = 500
 const CHECK_MS = 1500
+const MAX_PREVIEW_WIDTH = 1280
 
-/**
- * Vidéo muette en boucle. Sa position suit l'horloge : deux copies de la même vidéo, pendant un
- * fondu ou sur deux écrans, montrent la même image. Une vignette reste figée pour ménager l'ordinateur.
- */
-export function LoopVideo({ url, style }: { url: string; style?: CSSProperties }) {
+/** Les moniteurs de la régie partagent une seule lecture par vidéo ; une sortie garde la sienne, plus fluide. */
+export const PreviewVideoContext = createContext(false)
+
+interface LoopVideoProps {
+  url: string
+  style?: CSSProperties
+  /** Première image prête, ou fichier illisible : inutile d'attendre davantage. */
+  onReady?: () => void
+}
+
+/** Vidéo muette en boucle, calée sur l'horloge pour rester la même d'un écran à l'autre. */
+export function LoopVideo(props: LoopVideoProps) {
+  return useContext(PreviewVideoContext) ? <SharedVideo {...props} /> : <OutputVideo {...props} />
+}
+
+function OutputVideo({ url, style, onReady }: LoopVideoProps) {
   const ref = useRef<HTMLVideoElement>(null)
+  const readyRef = useRef(onReady)
+  readyRef.current = onReady
   useEffect(() => {
     const video = ref.current
     if (!video) return
     // React n'écrit pas toujours l'attribut `muted`, sans lequel la lecture automatique est refusée.
     video.muted = true
-    const align = () => {
-      if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = (Date.now() / 1000) % video.duration
+    const play = () => void video.play().catch(() => undefined)
+    const start = () => {
+      alignToClock(video)
+      play()
     }
-    const update = () => {
-      const { width } = video.getBoundingClientRect()
-      const shown = video.offsetWidth > 0 && width / video.offsetWidth >= THUMBNAIL_SCALE
-      if (shown && video.paused) {
-        align()
-        video.play().catch(() => undefined)
-      } else if (!shown && !video.paused) video.pause()
+    const check = () => {
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !video.seeking) readyRef.current?.()
     }
-    video.addEventListener('loadedmetadata', update)
-    update()
-    const interval = window.setInterval(update, CHECK_MS)
+    const fail = () => readyRef.current?.()
+    const listeners = new AbortController()
+    const { signal } = listeners
+    video.addEventListener('loadedmetadata', start, { signal })
+    video.addEventListener('error', fail, { signal })
+    for (const event of ['loadeddata', 'seeked', 'playing']) video.addEventListener(event, check, { signal })
+    if (video.readyState > 0) start()
+    // Le navigateur peut suspendre une vidéo cachée : elle repart d'elle-même.
+    const resume = window.setInterval(() => video.paused && video.readyState > 0 && play(), CHECK_MS)
     return () => {
-      video.removeEventListener('loadedmetadata', update)
-      window.clearInterval(interval)
+      listeners.abort()
+      window.clearInterval(resume)
     }
   }, [url])
   return <video ref={ref} src={verseCastAssetUrl(url)} loop muted playsInline preload="auto" style={style} />
+}
+
+function SharedVideo({ url, style, onReady }: LoopVideoProps) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const readyRef = useRef(onReady)
+  readyRef.current = onReady
+  useEffect(() => {
+    const canvas = ref.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
+    let measuredAt = -Infinity
+    let paintedAt = -Infinity
+    let width = 0
+    let small = false
+    return watchVideo(url, {
+      fail: () => readyRef.current?.(),
+      paint: (video) => {
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.seeking) return
+        const now = performance.now()
+        if (width === 0 || now - measuredAt > CHECK_MS) {
+          const shown = canvas.getBoundingClientRect().width
+          small = canvas.offsetWidth > 0 && shown / canvas.offsetWidth < THUMBNAIL_SCALE
+          width = Math.min(Math.ceil(shown * window.devicePixelRatio), video.videoWidth, MAX_PREVIEW_WIDTH)
+          measuredAt = now
+        }
+        if (width === 0 || (small && now - paintedAt < THUMBNAIL_MS)) return
+        const height = Math.round((width * video.videoHeight) / video.videoWidth)
+        if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
+        else context.clearRect(0, 0, width, height)
+        context.drawImage(video, 0, 0, width, height)
+        paintedAt = now
+        readyRef.current?.()
+      },
+    })
+  }, [url])
+  return <canvas ref={ref} style={style} />
 }
 
 function fillStyle(fill: CanvasFill): CSSProperties {

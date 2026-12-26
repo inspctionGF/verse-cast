@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { DisplayState } from '@verse-cast/shared'
+import { PreviewVideoContext } from './CanvasLayer'
 import { VerseOverlay } from './VerseOverlay'
 
 const STAGE_WIDTH = 1920
@@ -69,7 +70,9 @@ export function PreviewStage({
               visibility: scale > 0 ? 'visible' : 'hidden',
             }}
           >
-            <VerseOverlay state={state} forceTransparent={forceTransparent} />
+            <PreviewVideoContext.Provider value>
+              <VerseOverlay state={state} forceTransparent={forceTransparent} />
+            </PreviewVideoContext.Provider>
           </div>
         )}
       </div>

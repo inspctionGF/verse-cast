@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChartColumn, FolderMinus, LibraryBig, ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChartColumn, ChevronRight, FolderMinus, LibraryBig, ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
 import { SERVICE_DRAG_TYPE } from '../../lib/service-items'
 import {
   DEFAULT_LINES_PER_SLIDE,
@@ -14,7 +14,7 @@ import {
 } from '@verse-cast/shared'
 import { detectEasyWorship } from '../../lib/api'
 import { formatRelativeTime } from '../../lib/companion-verse-utils'
-import { Combobox } from '../Combobox'
+import { NO_SONGBOOK } from '../../hooks/useSongs'
 import { useDialogs } from '../dialogs/DialogsProvider'
 import { AddSongsToSongbookDialog } from './AddSongsToSongbookDialog'
 import { SongbooksDialog } from './SongbooksDialog'
@@ -26,6 +26,8 @@ const EASYWORSHIP_KEY = 'verse-cast:easyworship-vu'
 
 export interface SongbookActions {
   items: Songbook[]
+  /** Nombre de chants qui ne sont dans aucun recueil. */
+  unfiled: number
   activeId: string | null
   setActive: (id: string | null) => void
   create: (input: SongbookInput) => Promise<Songbook>
@@ -85,6 +87,9 @@ export function SongsPanel({
   const { confirm } = useDialogs()
 
   const activeBook = recueils.items.find((book) => book.id === recueils.activeId) ?? null
+  const searching = query.trim() !== ''
+  const shelf = !searching && !recueils.activeId
+  const bookName = activeBook?.name ?? 'Sans recueil'
 
   useEffect(() => {
     if (localStorage.getItem(EASYWORSHIP_KEY)) return
@@ -99,7 +104,7 @@ export function SongsPanel({
   }
 
   const openEditor = (song: Song | null) => {
-    setMembership(song?.songbookIds ?? (recueils.activeId ? [recueils.activeId] : []))
+    setMembership(song?.songbookIds ?? (activeBook ? [activeBook.id] : []))
     setEditing(song ?? 'new')
   }
 
@@ -123,25 +128,23 @@ export function SongsPanel({
           <input
             type="search"
             value={query}
-            placeholder="Titre, auteur ou paroles"
+            placeholder="Chercher dans tous les chants"
+            title="Titre, auteur ou paroles, dans tous les recueils"
             aria-label="Rechercher un chant"
             onChange={(event) => onQueryChange(event.target.value)}
           />
         </div>
         <div className="rg-songbook-bar">
-          <Combobox
-            value={recueils.activeId ?? ''}
-            options={[
-              { value: '', label: 'Tous les chants' },
-              ...recueils.items.map((book) => ({ value: book.id, label: `${book.name} (${book.songCount})` })),
-            ]}
-            onChange={(value) => recueils.setActive(value || null)}
-            ariaLabel="Recueil"
-            searchable
-            searchPlaceholder="Rechercher un recueil"
-            fullWidth
-            disabled={busy}
-          />
+          {searching ? (
+            <span className="rg-songbook-title">{!songs ? 'Recherche…' : songs.length === 500 ? '500 premiers résultats' : `${songs.length} résultat${songs.length > 1 ? 's' : ''}`}</span>
+          ) : shelf ? (
+            <span className="rg-songbook-title">Recueils</span>
+          ) : (
+            <button type="button" className="rg-btn rg-btn-quiet rg-songbook-back" title="Retour aux recueils" onClick={() => recueils.setActive(null)}>
+              <ArrowLeft className="rg-icon-sm" aria-hidden="true" />
+              <span>{bookName}</span>
+            </button>
+          )}
           <button
             type="button"
             className="rg-btn rg-btn-icon"
@@ -212,7 +215,7 @@ export function SongsPanel({
                 type="button"
                 className="rg-btn"
                 onClick={() => {
-                  setMembership(recueils.activeId ? [recueils.activeId] : [])
+                  setMembership(activeBook ? [activeBook.id] : [])
                   setReviewing(proposal)
                 }}
               >
@@ -225,13 +228,33 @@ export function SongsPanel({
           ))}
         </ul>
       ) : null}
-      {songs === null ? null : songs.length === 0 ? (
+      {shelf ? (
+        recueils.items.length === 0 && recueils.unfiled === 0 ? (
+          <p className="rg-empty">La bibliothèque est vide. Créez un chant ou importez un recueil.</p>
+        ) : (
+          <ul className="rg-books vc-scroll" aria-label="Recueils">
+            {[
+              ...recueils.items.map(({ id, name, songCount }) => ({ id, name, count: songCount })),
+              ...(recueils.unfiled > 0 ? [{ id: NO_SONGBOOK, name: 'Sans recueil', count: recueils.unfiled }] : []),
+            ].map(({ id, name, count }) => (
+              <li key={id}>
+                <button type="button" className="rg-row rg-shelf-row" title={name} onClick={() => recueils.setActive(id)}>
+                  <BookOpenText className="rg-icon-sm" aria-hidden="true" />
+                  <span className="rg-row-title">{name}</span>
+                  <span className="rg-row-meta">{count}</span>
+                  <ChevronRight className="rg-icon-sm" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : songs === null ? null : songs.length === 0 ? (
         <p className="rg-empty">
-          {query.trim()
-            ? `Aucun chant ne contient « ${query.trim()} »${activeBook ? ` dans « ${activeBook.name} »` : ''}.`
+          {searching
+            ? `Aucun chant ne contient « ${query.trim()} ».`
             : activeBook
               ? `Le recueil « ${activeBook.name} » est vide. Ajoutez des chants ou créez-en un.`
-              : 'La bibliothèque est vide. Créez un chant ou importez vos fichiers Word ou texte.'}
+              : 'Tous les chants sont dans un recueil.'}
         </p>
       ) : (
         <ul className="rg-books vc-scroll">
@@ -257,7 +280,7 @@ export function SongsPanel({
                   {song.title}
                 </span>
                 <span className="rg-row-sub">
-                  {[song.author ?? song.excerpt, song.lastUsedAt ? `chanté ${formatRelativeTime(song.lastUsedAt).toLowerCase()}` : ''].filter(Boolean).join(' · ')}
+                  {[song.books, song.author ?? song.excerpt, song.lastUsedAt ? `chanté ${formatRelativeTime(song.lastUsedAt).toLowerCase()}` : ''].filter(Boolean).join(' · ')}
                 </span>
               </button>
               <button
@@ -280,7 +303,7 @@ export function SongsPanel({
               >
                 <Pencil className="rg-icon-sm" />
               </button>
-              {activeBook ? (
+              {activeBook && !searching ? (
                 <button
                   type="button"
                   className="rg-btn rg-btn-icon rg-btn-quiet"

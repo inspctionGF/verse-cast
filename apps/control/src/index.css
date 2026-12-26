@@ -365,6 +365,51 @@ button:active:not(:disabled) {
   white-space: nowrap;
 }
 
+.vc-desktop-titlebar-search {
+  display: flex;
+  flex: 0 1 30rem;
+  min-width: 9rem;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.vc-desktop-titlebar .rg-omnibox {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vc-desktop-titlebar .rg-omnibox-field {
+  height: 1.75rem;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--vc-fill-muted);
+}
+
+.vc-desktop-titlebar .rg-omnibox-field:focus-within {
+  background: var(--vc-fill-hover);
+}
+
+.vc-desktop-titlebar .rg-omnibox-field input {
+  font-size: 0.8125rem;
+}
+
+.vc-desktop-titlebar .rg-omnibox-field kbd {
+  font-size: 0.625rem;
+}
+
+.vc-desktop-titlebar-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding-right: 0.375rem;
+  -webkit-app-region: no-drag;
+}
+
+.vc-desktop-titlebar-actions .rg-btn {
+  height: 1.75rem;
+  min-height: 0;
+}
+
 .vc-shell {
   position: relative;
   display: flex;
@@ -2504,7 +2549,13 @@ button:active:not(:disabled) {
   justify-content: center;
 }
 
-.vc-quit-modal-root {
+dialog.vc-quit-modal-root {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
   z-index: calc(var(--vc-z-dropdown) + 20);
   background: rgba(4, 4, 8, 0.82);
   backdrop-filter: blur(10px);

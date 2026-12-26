@@ -2,7 +2,10 @@ import type { Readable } from 'node:stream'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { MEDIA_SOURCES, type MediaSourceId } from '@verse-cast/shared'
-import { MediaError, storeMediaStream } from '../assets.js'
+import { mediaExists, MediaError, storeMediaStream } from '../assets.js'
+import type { DisplayContext } from '../display/push.js'
+import { broadcastLiveStages } from '../stage/broadcast.js'
+import { stageIdsBody, transitionSchema } from './schemas.js'
 import { importFromLibrary, LibraryError, listLibrarySources, searchLibrary, setLibraryKey } from '../library.js'
 
 const sourceId = z.enum(MEDIA_SOURCES.map((source) => source.id) as [MediaSourceId, ...MediaSourceId[]])
@@ -14,13 +17,24 @@ const searchQuery = z.object({
   page: z.coerce.number().int().min(1).max(20).default(1),
 })
 
+const mediaLayerBody = stageIdsBody.extend({
+  media: z
+    .object({
+      url: z.string().regex(/^\/(uploads|fonds)\/[\w.-]+$/),
+      fit: z.enum(['cover', 'contain']).default('cover'),
+      opacity: z.number().min(0.1).max(1).default(1),
+    })
+    .nullable(),
+  transition: transitionSchema.optional(),
+})
+
 function sendProblem(reply: FastifyReply, error: unknown) {
   if (error instanceof LibraryError) return reply.status(error.statusCode).send({ error: error.message })
   if (error instanceof MediaError) return reply.status(400).send({ error: error.message })
   throw error
 }
 
-export function registerMediaRoutes(app: FastifyInstance): void {
+export function registerMediaRoutes(app: FastifyInstance, { programManager, stageManager, wsHub }: DisplayContext): void {
   // Une vidéo ne tient pas en mémoire : le corps de la requête va directement sur le disque.
   app.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload))
 
@@ -31,6 +45,17 @@ export function registerMediaRoutes(app: FastifyInstance): void {
     } catch (error) {
       return sendProblem(reply, error)
     }
+  })
+
+  // Couche média : elle change sans toucher au texte, et le texte sans la toucher.
+  app.put('/api/media-layer', async (request, reply) => {
+    const { media, stageIds, transition } = mediaLayerBody.parse(request.body ?? {})
+    if (media && !mediaExists(media.url)) return reply.status(404).send({ error: 'Ce média n’existe plus.' })
+    const touched = stageManager.setMedia(media, stageIds?.length ? stageIds : undefined, transition)
+    if (touched.length === 0) {
+      return reply.status(409).send({ error: 'Aucune sortie ne reçoit ce média. Choisissez-en une dans « Envoyer vers ».' })
+    }
+    return { ok: true, states: broadcastLiveStages(programManager, stageManager, wsHub, 'stage:state', touched) }
   })
 
   app.get('/api/library/sources', async () => ({ sources: listLibrarySources() }))

@@ -10,32 +10,31 @@ interface QuitConfirmDialogProps {
 export function QuitConfirmDialog({ open, onCancel, onConfirm }: QuitConfirmDialogProps) {
   const titleId = useId()
   const descId = useId()
-  const cancelRef = useRef<HTMLButtonElement>(null)
+  const ref = useRef<HTMLDialogElement>(null)
 
+  // Un vrai modal : sinon la question resterait cachée sous les Préférences ou l'éditeur déjà ouverts.
   useEffect(() => {
-    if (!open) return
-    window.setTimeout(() => cancelRef.current?.focus(), 0)
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onCancel()
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onCancel])
+    if (open && !ref.current?.open) ref.current?.showModal()
+  }, [open])
 
   if (!open) return null
 
   return (
-    <div className="vc-modal-root vc-quit-modal-root" role="presentation" onClick={onCancel}>
-      <div
-        className="vc-quit-modal"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descId}
-        onClick={(event) => event.stopPropagation()}
-      >
+    <dialog
+      ref={ref}
+      className="vc-modal-root vc-quit-modal-root"
+      role="alertdialog"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onCancel()
+      }}
+      onCancel={(event) => {
+        event.preventDefault()
+        onCancel()
+      }}
+    >
+      <div className="vc-quit-modal">
         <header className="vc-quit-modal-header">
           <span className="vc-quit-modal-icon" aria-hidden="true">
             <LogOut className="h-5 w-5" strokeWidth={2} />
@@ -64,7 +63,6 @@ export function QuitConfirmDialog({ open, onCancel, onConfirm }: QuitConfirmDial
 
         <footer className="vc-quit-modal-actions">
           <button
-            ref={cancelRef}
             type="button"
             className="vc-btn vc-btn-ghost vc-quit-modal-btn"
             onClick={onCancel}
@@ -76,6 +74,6 @@ export function QuitConfirmDialog({ open, onCancel, onConfirm }: QuitConfirmDial
           </button>
         </footer>
       </div>
-    </div>
+    </dialog>
   )
 }

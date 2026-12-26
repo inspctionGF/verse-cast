@@ -3507,7 +3507,7 @@ input.rg-agenda-note {
   font-weight: 500;
 }
 
-.rg-media-grid :is(img, video) {
+.rg-media-grid :is(img, video, canvas) {
   width: 100%;
   aspect-ratio: 16 / 9;
   background: repeating-conic-gradient(#3a3f47 0 25%, #2b2f36 0 50%) 0 0 / 16px 16px;
@@ -3675,7 +3675,7 @@ input.rg-agenda-note {
   gap: 0.5rem;
 }
 
-.rg-output-media > :is(img, video) {
+.rg-output-media > :is(img, video, canvas) {
   width: 5rem;
   border: 1px solid var(--rg-line-strong);
   background: var(--rg-well);
@@ -4699,7 +4699,7 @@ input.rg-agenda-note {
   gap: 0.375rem;
 }
 
-.rg-service-media :is(img, video) {
+.rg-service-media :is(img, video, canvas) {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: var(--rg-radius-control);
@@ -5145,4 +5145,72 @@ input.rg-agenda-note {
 
 .rg-import-offline .rg-error-text {
   flex: 1 1 0;
+}
+
+.rg-songbook-title {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  align-items: center;
+  padding-left: 0.25rem;
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+}
+
+.rg-songbook-back {
+  min-width: 0;
+  flex: 1 1 0;
+  justify-content: flex-start;
+}
+
+.rg-songbook-back > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rg-shelf-row {
+  min-height: 2.25rem;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 0 0.5rem;
+  padding: 0 0.5rem;
+}
+
+.rg-shelf-row > svg {
+  color: var(--rg-ink-3);
+}
+
+/* Un grand recueil ne dessine que les chants visibles. */
+.rg-song {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.75rem;
+}
+
+/* Couche média */
+.rg-media-panel {
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 6px;
+  padding: 6px;
+}
+
+.rg-media-panel > li[data-on-air] > button:first-child {
+  border-color: var(--rg-program);
+  box-shadow: 0 0 0 1px var(--rg-program);
+}
+
+.rg-media-panel > li[data-cued] > button:first-child {
+  border-color: var(--rg-preview);
+  box-shadow: 0 0 0 1px var(--rg-preview);
+}
+
+.rg-media-options {
+  display: grid;
+  flex-shrink: 0;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  border-top: 1px solid var(--rg-line);
+  padding: 6px;
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-xs);
 }

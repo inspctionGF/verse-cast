@@ -12,7 +12,7 @@ import {
   SongbookInvalidError,
   updateSongbook,
 } from '../songs/songbooks.js'
-import { listSongs } from '../songs/store.js'
+import { countUnfiledSongs, listSongs } from '../songs/store.js'
 
 const songbookBody = z.object({
   name: z.string().max(200),
@@ -48,7 +48,7 @@ async function readBody(body: unknown): Promise<Buffer> {
 }
 
 export function registerSongbookRoutes(app: FastifyInstance): void {
-  app.get('/api/songbooks', async () => ({ songbooks: listSongbooks() }))
+  app.get('/api/songbooks', async () => ({ songbooks: listSongbooks(), unfiled: countUnfiledSongs() }))
 
   app.post('/api/songbooks/import', async (request, reply) => {
     try {

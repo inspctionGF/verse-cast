@@ -1,5 +1,5 @@
-import type { ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState } from '@verse-cast/shared'
-import { activeOverlay, applyScreenBackground, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, stageRole, themeShowsTimer } from '@verse-cast/shared'
+import type { DisplayTransition, MediaLayer, ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState } from '@verse-cast/shared'
+import { acceptsMedia, activeOverlay, applyScreenBackground, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, stageRole, themeShowsTimer } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
@@ -19,6 +19,8 @@ export class StageManager {
   private stageModeOverrides = new Map<string, StageModeOverride>()
   /** Sorties laissées de côté par un envoi ciblé : elles gardent leur contenu. */
   private heldPrograms = new Map<string, ProgramState>()
+  /** Média de chaque sortie, indépendant du texte à l'antenne. */
+  private mediaLayers = new Map<string, { media: MediaLayer | null; transition?: DisplayTransition }>()
 
   constructor(
     private readonly timer: TimerManager,
@@ -74,6 +76,20 @@ export class StageManager {
     }
   }
 
+  /** Pose un média derrière le texte, ou rend le fond du thème avec `null`. Renvoie les sorties touchées. */
+  setMedia(media: MediaLayer | null, targets: string[] | undefined, transition?: DisplayTransition): string[] {
+    const accepts = (stage: StageConfig) =>
+      media ? acceptsMedia(stage, Boolean(applyOutputTransparency(getStageTheme(stage.id), stage).outputTransparent), targets) : !targets || targets.includes(stage.id)
+    const stageIds = getStageRegistry().stages.filter(accepts).map((stage) => stage.id)
+    for (const id of stageIds) this.mediaLayers.set(id, { media, transition })
+    return stageIds
+  }
+
+  /** Médias à l'antenne : leurs fichiers ne doivent pas être supprimés. */
+  mediaUrls(): string[] {
+    return [...this.mediaLayers.values()].flatMap(({ media }) => media?.url ?? [])
+  }
+
   setStageBlack(stageIds: string[]): void {
     for (const stageId of stageIds) {
       this.stageModeOverrides.set(stageId, 'black')
@@ -104,8 +120,11 @@ export class StageManager {
     const clock = live && state.mode !== 'black' && themeShowsTimer(state.theme) ? this.timer.clock() : undefined
     const showsBackground = state.mode === 'verse' || stage?.screen?.alwaysBackground !== false
     const overlay = live && state.mode !== 'black' && showsBackground ? activeOverlay(stage?.screen) : undefined
+    const layer = live ? this.mediaLayers.get(stageId) : undefined
     return {
       ...state,
+      ...(layer?.media ? { media: layer.media } : {}),
+      ...(layer?.transition ? { mediaTransition: layer.transition } : {}),
       ...(overlay ? { overlay } : {}),
       ...(showsBackground ? {} : { noBackground: true }),
       ...(timer ? { timer } : {}),

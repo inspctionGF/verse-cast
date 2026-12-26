@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { LayoutGrid, ShieldCheck, Eraser, Eye, Frame, MonitorUp, Radio, Settings2, TriangleAlert, WifiOff, X } from 'lucide-react'
+import { LayoutGrid, ShieldCheck, Eraser, Eye, Frame, ImageOff, MonitorUp, Radio, Settings2, TriangleAlert, WifiOff, X } from 'lucide-react'
 import type {
   BookTreeItem,
   DisplayState,
   DisplayTransition,
   HistoryEntry,
+  MediaLayer,
   QueuedVerse,
   SearchResult,
   Song,
@@ -16,6 +17,7 @@ import type {
   VerseResult,
 } from '@verse-cast/shared'
 import {
+  acceptsMedia,
   activeOverlay,
   findSectionSlide,
   SONG_SECTIONS,
@@ -38,11 +40,12 @@ import {
   resolveSongContent,
   selectSongVerses,
 } from '@verse-cast/shared'
+import { useAppPanels } from '../components/AppPanels'
 import { BroadcastLinksPanel } from '../components/BroadcastLinksPanel'
 import { Combobox } from '../components/Combobox'
 import { DesktopTitleBar } from '../components/DesktopTitleBar'
-import type { PreferencesSection } from '../components/preferences/types'
 import { Inspector, type InspectorContent } from '../components/regie/Inspector'
+import { MediaPanel } from '../components/regie/MediaPanel'
 import { Monitor } from '../components/regie/Monitor'
 import { Multiview } from '../components/regie/Multiview'
 import { Navigator, type NavigatorTab } from '../components/regie/Navigator'
@@ -69,6 +72,7 @@ import { StudioWorkspace } from '../components/studio/StudioWorkspace'
 import { ThemeSwitcher } from '../components/ThemeSwitcher'
 import { Toast } from '../components/Toast'
 import { Tooltip } from '../components/Tooltip'
+import { UpdateButton } from '../components/UpdateDialog'
 import {
   StudioLayoutProvider,
   useStudioLayout,
@@ -118,6 +122,7 @@ import {
   searchVersesAll,
   removeProposal,
   runCommand,
+  sendMediaLayer,
   startAutoplay,
   stopAutoplay,
   toggleBlackMode,
@@ -211,6 +216,7 @@ export function ControlPage() {
 function ControlDeck() {
   const navigate = useNavigate()
   const { confirm, pickImage } = useDialogs()
+  const { openPreferences } = useAppPanels()
   const { workspace, mode: layoutMode } = useStudioLayout()
   const { showView, toggleNavigator, toggleSide } = useStudioLayoutActions()
   const { theme: appTheme, toggleTheme } = useAppTheme()
@@ -256,6 +262,8 @@ function ControlDeck() {
   const [loadedSong, setLoadedSong] = useState<Song | null>(null)
   const [songDual, setSongDual] = useSessionState('song-dual', true)
   const [selection, setSelection] = useSessionState<Selection | null>('selection', null)
+  /** Média préparé, envoyé avec le texte en aperçu ou seul ; `layer: null` rend le fond du thème. */
+  const [pendingMedia, setPendingMedia] = useSessionState<{ layer: MediaLayer | null } | null>('pending-media', null)
   const [transition, setTransition] = useSessionState<DisplayTransition>('transition', 'fade')
   const [chosenTargets, setChosenTargets] = useSessionState<string[] | null>('targets', null)
   const [columns, setColumns] = useSessionState('columns', 6)
@@ -721,14 +729,19 @@ function ControlDeck() {
   const { pendingPreview: fetchedPreview, loading: previewLoading, error: previewError } = usePendingVerse(previewRequest)
   const pendingPreview = useMemo(() => (card ? { verses: cardVerses(card), layout: 'single' as const } : fetchedPreview), [card, fetchedPreview])
 
+  const previewTransparent = Boolean(state.theme.outputTransparent)
+  const mediaMissesStage = Boolean(pendingMedia?.layer && previewStage && !acceptsMedia(previewStage, previewTransparent, targets))
+  const previewMedia = pendingMedia ? (pendingMedia.layer ?? undefined) : state.media
   const previewState = useMemo((): DisplayState | null => {
-    if (!selection || !pendingPreview) return null
+    if (!selection || !pendingPreview) {
+      return pendingMedia && !selection ? { mode: 'empty', layout: 'single', verses: [], theme: state.theme, media: previewMedia } : null
+    }
     // Une sortie qui masque ce contenu le montre quand même en aperçu, avec la mention « masqué ».
     const content = songContent
       ? selectSongVerses(pendingPreview.verses, songContent === 'hide' ? 'lyrics' : songContent)
       : pendingPreview
-    return { mode: 'verse', transition: 'cut', theme: state.theme, overlay: activeOverlay(previewStage?.screen), ...content }
-  }, [selection, pendingPreview, songContent, state.theme, previewStage?.screen])
+    return { mode: 'verse', transition: 'cut', theme: state.theme, overlay: activeOverlay(previewStage?.screen), media: previewMedia, ...content }
+  }, [selection, pendingMedia, previewMedia, pendingPreview, songContent, state.theme, previewStage?.screen])
 
   const handleContentChange = useStableCallback((patch: Partial<InspectorContent>) => {
     if (selection?.verse.song) {
@@ -790,6 +803,17 @@ function ControlDeck() {
     setSelection(remaining[0] ? fromQueue(remaining[0]) : null)
   }
 
+  const sendMedia = async (layer: MediaLayer | null, stageIds: string[] | null) => {
+    await sendMediaLayer(layer, { stageIds: stageIds ?? undefined, transition })
+    setPendingMedia(null)
+  }
+
+  const chooseMedia = (layer: MediaLayer | null) => {
+    if (directMode && connected) void run(() => sendMedia(layer, targets))
+    else setPendingMedia({ layer })
+    setConfirming(null)
+  }
+
   const send = (item: Selection, cue: boolean) =>
     run(async () => {
       const { reference, translation: code, ...options } = toRequest(item)
@@ -801,16 +825,18 @@ function ControlDeck() {
       }
       if (cue) await cueAfter(item, remaining)
       else if (item.queueId) setSelection({ ...item, queueId: null })
+      // En dernier : un média refusé ne doit pas retenir le texte.
+      if (pendingMedia) await sendMedia(pendingMedia.layer, targetsOf(item))
     })
 
   const take = useStableCallback((item: Selection | null = selection, confirmed = false) => {
-    if (!item || !connected) return
+    if ((!item && !pendingMedia) || !connected) return
     if (workspace !== 'direct' && !confirmed) {
       setConfirming('take')
       return
     }
     setConfirming(null)
-    return send(item, true)
+    return item ? send(item, true) : run(() => sendMedia(pendingMedia!.layer, targets))
   })
 
   const next = useStableCallback((confirmed = false) => {
@@ -1064,8 +1090,6 @@ function ControlDeck() {
   const handleToggleLive = (stageId: string, enabled: boolean) => handleUpdateStage(stageId, { enabled })
   const handleSelectStage = (stageId: string) => void run(() => setPreview(stageId))
   const openDesign = (stageId: string) => navigate(`/designer?stage=${encodeURIComponent(stageId)}`)
-  const openPreferences = (section: PreferencesSection) =>
-    navigate(`/preferences?section=${encodeURIComponent(section)}`)
 
   // --- Clavier et commandes ----------------------------------------------------------------
 
@@ -1098,7 +1122,7 @@ function ControlDeck() {
 
   /** Télécommande de présentation : elle envoie l'aperçu, qui prépare ensuite la suite. */
   const stepWithClicker = (direction: 'next' | 'previous') => {
-    if (direction === 'next' && !directMode) return selection ? take() : next()
+    if (direction === 'next' && !directMode) return selection || pendingMedia ? take() : next()
     runCommand({ type: direction }).catch((error: unknown) => notify(error instanceof Error ? error.message : 'Action impossible.'))
   }
 
@@ -1179,6 +1203,10 @@ function ControlDeck() {
   const commands: OmniboxCommand[] = [
     { id: 'black', label: 'Écran noir', shortcut: 'B', run: toggleBlack },
     { id: 'clear', label: 'Vider le programme', run: clearProgram },
+    { id: 'media', label: 'Choisir un média', run: () => {
+      setNavigatorTab('media')
+      showView('navigator')
+    } },
     { id: 'next', label: 'Suivant du déroulé', shortcut: 'N', run: () => void next() },
     { id: 'studio', label: 'Mode studio', run: () => setLiveOutputEnabled(false) },
     { id: 'live', label: 'Mode direct', run: () => setLiveOutputEnabled(true) },
@@ -1216,7 +1244,7 @@ function ControlDeck() {
       ? 'Coupe'
       : `${programTheme.transitionType === 'slide' ? 'Glissé' : 'Fondu'} ${programTheme.transitionMs} ms`
   const previewReference = selection?.verse.reference ?? null
-  const canTake = Boolean(selection) && connected && !busy && !previewError
+  const canTake = Boolean(selection || pendingMedia) && connected && !busy && !previewError
 
   const previewMonitor = (
     <Monitor
@@ -1230,6 +1258,7 @@ function ControlDeck() {
           .filter(Boolean)
           .join(' + '),
         hiddenOnStage ? `Masqué sur ${previewStage?.name}` : '',
+        mediaMissesStage ? `Média absent de ${previewStage?.name}` : pendingMedia ? (pendingMedia.layer ? 'Média prêt' : 'Fond du thème') : '',
         fadeLabel,
       ]
         .filter(Boolean)
@@ -1380,19 +1409,91 @@ function ControlDeck() {
         detail={previewStage?.name ?? ''}
         safeArea={safeArea}
         actions={
-          <Tooltip label="Vider le programme">
-            <button
-              type="button"
-              className="rg-btn rg-btn-icon rg-btn-quiet"
-              aria-label="Vider le programme"
-              disabled={busy || state.mode === 'empty'}
-              onClick={clearProgram}
-            >
-              <Eraser className="rg-icon-sm" />
-            </button>
-          </Tooltip>
+          <div className="rg-monitor-actions">
+            {state.media ? (
+              <Tooltip label="Retirer le média">
+                <button
+                  type="button"
+                  className="rg-btn rg-btn-icon rg-btn-quiet"
+                  aria-label="Retirer le média"
+                  disabled={busy || !connected}
+                  onClick={() => void run(async () => void (await sendMediaLayer(null, { stageIds: targets ?? undefined, transition })))}
+                >
+                  <ImageOff className="rg-icon-sm" />
+                </button>
+              </Tooltip>
+            ) : null}
+            <Tooltip label="Vider le programme">
+              <button
+                type="button"
+                className="rg-btn rg-btn-icon rg-btn-quiet"
+                aria-label="Vider le programme"
+                disabled={busy || state.mode === 'empty'}
+                onClick={clearProgram}
+              >
+                <Eraser className="rg-icon-sm" />
+              </button>
+            </Tooltip>
+          </div>
         }
       />
+    </div>
+  )
+
+  const omnibox = (
+    <Omnibox
+      value={query}
+      error={searchError}
+      loading={searching}
+      inputRef={searchInputRef}
+      commands={commands}
+      agendas={agendas.agendas.filter((service) => !service.template)}
+      onChange={handleQueryChange}
+      onSubmit={handleSubmit}
+      onQueue={() => selection && queueSelection(selection)}
+      onLoadAgenda={(id) => (preparing ? openService(id) : void loadService(id, agendas.agendas.find((service) => service.id === id)?.name ?? 'ce service'))}
+      onOpenSong={handleOpenSong}
+    />
+  )
+
+  const tools = (
+    <div className="rg-tools">
+      <StudioLayoutToggles />
+      {desktop ? (
+        <Tooltip label="Projeter sur un écran">
+          <button
+            type="button"
+            className="rg-btn rg-btn-icon rg-btn-quiet"
+            aria-label="Projeter sur un écran"
+            onClick={() => setProjectionStageId(previewStageId)}
+          >
+            <MonitorUp className="rg-icon" />
+          </button>
+        </Tooltip>
+      ) : null}
+      <Tooltip label="Vérification avant le culte">
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Vérification avant le culte" onClick={() => setCheckingReadiness(true)}>
+          <ShieldCheck className="rg-icon" />
+        </button>
+      </Tooltip>
+      <Tooltip label="Aperçu des sorties">
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Aperçu des sorties" onClick={() => setPreviewingOutputs(true)}>
+          <LayoutGrid className="rg-icon" />
+        </button>
+      </Tooltip>
+      <BroadcastLinksPanel onOpenPreferences={openPreferences} />
+      <ThemeSwitcher />
+      <UpdateButton />
+      <Tooltip label="Préférences (Ctrl+,)">
+        <button
+          type="button"
+          className="rg-btn rg-btn-icon rg-btn-quiet"
+          aria-label="Préférences"
+          onClick={() => openPreferences('general')}
+        >
+          <Settings2 className="rg-icon" />
+        </button>
+      </Tooltip>
     </div>
   )
 
@@ -1402,21 +1503,9 @@ function ControlDeck() {
       data-direct={directMode || undefined}
       onClick={releaseFocus}
     >
-      <DesktopTitleBar />
+      <DesktopTitleBar search={omnibox} actions={tools} />
       <TransportBar space={workspace} black={state.mode === 'black' || Boolean(state.publicBlack)} onToggleBlack={toggleBlack}>
-        <Omnibox
-          value={query}
-          error={searchError}
-          loading={searching}
-          inputRef={searchInputRef}
-          commands={commands}
-          agendas={agendas.agendas.filter((service) => !service.template)}
-          onChange={handleQueryChange}
-          onSubmit={handleSubmit}
-          onQueue={() => selection && queueSelection(selection)}
-          onLoadAgenda={(id) => (preparing ? openService(id) : void loadService(id, agendas.agendas.find((service) => service.id === id)?.name ?? 'ce service'))}
-          onOpenSong={handleOpenSong}
-        />
+        {integratedTitleBar ? null : omnibox}
         <div className="rg-segment rg-mode" role="group" aria-label="Mode d'envoi">
           <button
             type="button"
@@ -1440,43 +1529,7 @@ function ControlDeck() {
         </div>
         <ServiceClock />
         <ServiceTimer timer={timer} stages={stages} disabled={!connected} notify={notify} />
-        <div className="rg-tools">
-          <StudioLayoutToggles />
-          {desktop ? (
-            <Tooltip label="Projeter sur un écran">
-              <button
-                type="button"
-                className="rg-btn rg-btn-icon rg-btn-quiet"
-                aria-label="Projeter sur un écran"
-                onClick={() => setProjectionStageId(previewStageId)}
-              >
-                <MonitorUp className="rg-icon" />
-              </button>
-            </Tooltip>
-          ) : null}
-          <Tooltip label="Vérification avant le culte">
-            <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Vérification avant le culte" onClick={() => setCheckingReadiness(true)}>
-              <ShieldCheck className="rg-icon" />
-            </button>
-          </Tooltip>
-          <Tooltip label="Aperçu des sorties">
-            <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Aperçu des sorties" onClick={() => setPreviewingOutputs(true)}>
-              <LayoutGrid className="rg-icon" />
-            </button>
-          </Tooltip>
-          <BroadcastLinksPanel onOpenPreferences={openPreferences} />
-          <ThemeSwitcher />
-          <Tooltip label="Préférences (Ctrl+,)">
-            <button
-              type="button"
-              className="rg-btn rg-btn-icon rg-btn-quiet"
-              aria-label="Préférences"
-              onClick={() => openPreferences('general')}
-            >
-              <Settings2 className="rg-icon" />
-            </button>
-          </Tooltip>
-        </div>
+        {integratedTitleBar ? null : tools}
       </TransportBar>
 
       {offline ? (
@@ -1495,7 +1548,7 @@ function ControlDeck() {
           <TriangleAlert className="rg-icon" aria-hidden="true" />
           <span>
             Vous n&apos;êtes pas en Direct. Envoyer{' '}
-            <strong className="rg-ref">{confirming === 'take' ? previewReference : queue[0]?.reference}</strong> au
+            <strong className="rg-ref">{confirming === 'take' ? (previewReference ?? 'le média') : queue[0]?.reference}</strong> au
             programme ?
           </span>
           <button
@@ -1564,6 +1617,7 @@ function ControlDeck() {
                   theme={state.theme}
                   recueils={{
                     items: songs.songbooks,
+                    unfiled: songs.unfiled,
                     activeId: songs.activeSongbookId,
                     setActive: songs.setActiveSongbookId,
                     create: songs.createSongbook,
@@ -1585,6 +1639,7 @@ function ControlDeck() {
                   onRefuseProposal={(id) => run(async () => void (await removeProposal(id)))}
                 />
               }
+              media={<MediaPanel pending={pendingMedia ? pendingMedia.layer : undefined} live={state.media ?? null} disabled={busy || !connected} onChoose={chooseMedia} />}
               agendas={
                 <ServiceList
                   services={agendas.agendas}

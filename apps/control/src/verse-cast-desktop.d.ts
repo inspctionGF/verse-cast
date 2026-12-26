@@ -79,6 +79,8 @@ export interface VerseCastDesktopBridge {
   onServiceFile: (callback: () => void) => () => void
   getUpdateStatus: () => Promise<DesktopUpdateStatus>
   checkForUpdates: () => Promise<DesktopUpdateStatus>
+  downloadUpdate: () => Promise<void>
+  cancelUpdateDownload: () => Promise<void>
   installUpdate: () => Promise<{ ok: boolean }>
   onUpdateStatus: (callback: (status: DesktopUpdateStatus) => void) => () => void
 }

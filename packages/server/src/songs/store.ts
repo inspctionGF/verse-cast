@@ -27,7 +27,12 @@ interface SongRow {
   timings: string | null
   /** Numéro dans le recueil consulté, ajouté par la requête. */
   number?: number | null
+  books?: string | null
 }
+
+/** Filtre de recueil : les chants qui n'en ont aucun. */
+const NO_SONGBOOK = 'aucun'
+const UNFILED = 'NOT EXISTS (SELECT 1 FROM songbook_songs WHERE song_id = s.id)'
 
 export class SongInvalidError extends Error {
   override name = 'SongInvalidError'
@@ -137,6 +142,7 @@ function toSummary(row: SongRow): SongSummary {
     author: row.author ?? undefined,
     excerpt: slide?.text.replaceAll('\n', ' / ') ?? '',
     ...(typeof row.number === 'number' ? { number: row.number } : {}),
+    ...(row.books ? { books: row.books } : {}),
     uses,
     lastUsedAt: lastUsedAt ?? undefined,
   }
@@ -220,6 +226,11 @@ export function getSong(id: string): Song | null {
   return row ? { ...toSong(row), songbookIds: songbookIdsForSong(id) } : null
 }
 
+const byTitle = (a: SongSummary, b: SongSummary) => a.title.localeCompare(b.title, 'fr', { numeric: true })
+
+export const countUnfiledSongs = (): number =>
+  (getSongsDb().prepare(`SELECT COUNT(*) AS count FROM songs s WHERE ${UNFILED}`).get() as { count: number }).count
+
 export function listSongs(query = '', songbookId?: string | null): SongSummary[] {
   const db = getSongsDb()
   const terms = query.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
@@ -234,22 +245,29 @@ export function listSongs(query = '', songbookId?: string | null): SongSummary[]
             JOIN songbook_songs ss ON ss.song_id = s.id AND ss.songbook_id = ?
             WHERE songs_fts MATCH ?
             ORDER BY bm25(songs_fts, 0, 10, 4, 1)
-            LIMIT 100
+            LIMIT 500
           `,
           )
           .all(songbookId, match) as SongRow[])
       : (db
           .prepare(
             `
-            SELECT s.* FROM songs_fts
+            SELECT s.*, (
+              SELECT GROUP_CONCAT(COALESCE(NULLIF(sb.abbreviation, ''), sb.name) || COALESCE(' ' || ss.number, ''), ' · ')
+              FROM songbook_songs ss JOIN songbooks sb ON sb.id = ss.songbook_id
+              WHERE ss.song_id = s.id
+            ) AS books FROM songs_fts
             JOIN songs s ON s.id = songs_fts.id
             WHERE songs_fts MATCH ?
             ORDER BY bm25(songs_fts, 0, 10, 4, 1)
-            LIMIT 100
+            LIMIT 500
           `,
           )
           .all(match) as SongRow[])
     return rows.map(toSummary)
+  }
+  if (songbookId === NO_SONGBOOK) {
+    return (db.prepare(`SELECT * FROM songs s WHERE ${UNFILED}`).all() as SongRow[]).map(toSummary).sort(byTitle)
   }
   if (songbookId) {
     const rows = db
@@ -265,7 +283,7 @@ export function listSongs(query = '', songbookId?: string | null): SongSummary[]
     return rows.map(toSummary)
   }
   const rows = db.prepare('SELECT * FROM songs').all() as SongRow[]
-  return rows.map(toSummary).sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true }))
+  return rows.map(toSummary).sort(byTitle)
 }
 
 export function createSong(input: SongInput): Song {

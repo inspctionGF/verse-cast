@@ -11,14 +11,12 @@ import {
   displayVerseText,
   translationBadgeLabel,
   resolveLowerThirdBarStyle,
-  resolveOverlayBackground,
-  resolveOverlayBackgroundImage,
-  resolveOverlayBackgroundOpacity,
-  resolveOverlayBackgroundSize,
   resolvePaneRenderItems,
   resolveSortedContentPanes,
   resolveBodyTextStyle,
+  resolveBackdrop,
   resolveContentTheme,
+  resolveSceneTheme,
   songCreditsLine,
   fittedSize,
   resolveTextShadow,
@@ -39,7 +37,6 @@ import {
   isVerseContainerEnabled,
   buildCanvasValues,
   isElementShown,
-  isVideoUrl,
   variablesIn,
   withoutBackground,
   type CanvasDesign,
@@ -48,7 +45,8 @@ import {
   type VerseContentBoxKind,
 } from '@verse-cast/shared'
 import { useContentScenes, useSceneFade, useTextFit } from '../hooks/overlay-scenes'
-import { CanvasLayer, LoopVideo, OverlayImage } from './CanvasLayer'
+import { BackdropLayer } from './BackdropLayer'
+import { CanvasLayer, OverlayImage } from './CanvasLayer'
 import { TimerOverlay } from './TimerOverlay'
 import { useVerseCrossfade, type VerseSnapshot } from '../hooks/useVerseCrossfade'
 import { useCanvasWebFonts, useThemeWebFont, useWebFonts } from '../hooks/useThemeWebFont'
@@ -594,26 +592,42 @@ function withoutReference(snapshot: VerseSnapshot): VerseSnapshot {
   return { ...snapshot, verses: snapshot.verses.map((verse) => ({ ...verse, reference: '' })) }
 }
 
+/** Un média de service occupe l'écran seul : sa scène garde son propre fond noir. */
+const isFullScreenMedia = (kind: SceneKind) => kind.startsWith('media:')
+
+/** Deux couches indépendantes : le fond ou le média dessous, le texte dessus. */
 export function VerseOverlay(received: VerseOverlayProps) {
-  const { state: raw } = received
+  const { state: raw, forceTransparent = false } = received
+  const ownTransparent = Boolean(raw.theme?.outputTransparent)
+  // Une sortie transparente n'a un média que si l'opérateur l'a visée ; une adresse transparente
+  // ouverte sur une sortie opaque garde, elle, sa transparence.
+  const media = forceTransparent && !ownTransparent ? undefined : raw.media
   const props = useMemo(
     () => {
       const card = raw.mode === 'verse' ? raw.verses[0]?.card : undefined
-      if (!raw.noBackground && !card?.media) return received
-      return { ...received, state: { ...raw, theme: applyCardTheme(raw.noBackground ? withoutBackground(raw.theme) : raw.theme, card) } }
+      const bare = Boolean(raw.noBackground || media)
+      if (!bare && !card?.media) return received
+      return { ...received, state: { ...raw, theme: applyCardTheme(bare ? withoutBackground(raw.theme) : raw.theme, card) } }
     },
-    [received, raw],
+    [received, raw, media],
   )
-  const { state, compact = false, forceTransparent = false } = props
+  const { state, compact = false } = props
   const { kind, outgoing, durationMs } = useContentScenes(state)
-  const transparent = forceTransparent || Boolean(state.theme?.outputTransparent)
+  const transparent = forceTransparent || ownTransparent
+  const backdrop = resolveBackdrop({ ...raw, media }, isFullScreenMedia(kind) ? 'verse' : kind, transparent)
+  const fadeMs = Math.max(0, resolveContentTheme(raw.theme ?? {}, kind).transitionMs ?? 0)
   const size = compact ? { width: '100%', height: '100%' } : { width: '1920px', height: '1080px' }
 
   return (
     <div style={{ ...size, position: 'relative', overflow: 'hidden' }}>
+      <BackdropLayer
+        backdrop={backdrop}
+        hidden={state.mode === 'black'}
+        durationMs={{ media: raw.mediaTransition === 'cut' ? 0 : fadeMs, theme: raw.transition === 'cut' ? 0 : fadeMs }}
+      />
       {outgoing ? (
-        // Sur fond opaque, l'ancienne image reste entière dessous : le fondu ne laisse pas voir le vide.
-        <SceneLayer key={outgoing.kind} fade={transparent ? 'out' : 'none'} durationMs={durationMs}>
+        // Un média opaque recouvre l'ancienne scène : elle reste entière dessous, sans laisser voir le fond.
+        <SceneLayer key={outgoing.kind} fade={isFullScreenMedia(kind) && !transparent ? 'none' : 'out'} durationMs={durationMs}>
           <OverlayScene {...props} state={outgoing.state} kind={outgoing.kind} />
         </SceneLayer>
       ) : null}
@@ -655,13 +669,11 @@ function OverlayScene(props: OverlaySceneProps) {
 }
 
 function ContentScene(props: OverlaySceneProps) {
-  const verses = resolveContentTheme(props.state.theme ?? {}, 'verse')
-  // À vide, l'accueil ne doit pas dépendre du dernier contenu passé à l'antenne.
-  const theme = props.state.mode === 'empty' && verses.canvas ? verses : resolveContentTheme(props.state.theme ?? {}, props.kind)
+  const theme = resolveSceneTheme(props.state, props.kind)
   return theme.canvas ? <CanvasScene {...props} theme={theme} design={theme.canvas} /> : <ClassicScene {...props} />
 }
 
-function CanvasScene({ state, theme, design, forceTransparent = false }: OverlaySceneProps & { theme: ThemeConfig; design: CanvasDesign }) {
+function CanvasScene({ state, kind, theme, design, forceTransparent = false }: OverlaySceneProps & { theme: ThemeConfig; design: CanvasDesign }) {
   useCanvasWebFonts(design)
   const durationMs = state.transition === 'cut' ? 0 : theme.transitionMs
   const { hidden, active, incoming, incomingOpacity } = useVerseCrossfade(state, durationMs)
@@ -687,7 +699,7 @@ function CanvasScene({ state, theme, design, forceTransparent = false }: Overlay
           incoming={!hidden && incoming ? { mode: 'verse', verses: incoming.verses, layout: incoming.layout, ...around } : null}
           incomingOpacity={incomingOpacity}
           transition={{ type: theme.transitionType ?? 'fade', durationMs }}
-          transparent={transparent}
+          transparent={transparent || !isFullScreenMedia(kind)}
           clock={state.clock}
           overlay={state.overlay}
         />
@@ -740,10 +752,6 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
   })
   const lowerThirdBarStyle = resolveLowerThirdBarStyle(theme, compact)
 
-  const backgroundImage = resolveOverlayBackgroundImage(theme, isBlack, forceTransparent)
-  const backgroundSize = resolveOverlayBackgroundSize(theme, isBlack, forceTransparent)
-  const backgroundOpacity = resolveOverlayBackgroundOpacity(theme, isBlack, forceTransparent)
-
   return (
     <div
       className={`verse-overlay-root ${variantClass}`}
@@ -752,7 +760,7 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
         height: compact ? '100%' : '1080px',
         maxWidth: compact ? '100%' : '1920px',
         maxHeight: compact ? '100%' : '1080px',
-        background: resolveOverlayBackground(theme, isBlack, forceTransparent),
+        background: isBlack ? '#000000' : 'transparent',
         color: theme.textColor,
         fontFamily,
         position: 'relative',
@@ -761,29 +769,6 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
       }}
     >
       {customStyles ? <style>{customStyles}</style> : null}
-
-      {backgroundImage && isVideoUrl(theme.backgroundImage) ? (
-        <LoopVideo
-          url={theme.backgroundImage!}
-          style={{ position: 'absolute', inset: 0, zIndex: 0, width: '100%', height: '100%', objectFit: theme.backgroundImageFit ?? 'cover', opacity: backgroundOpacity }}
-        />
-      ) : backgroundImage ? (
-        <div
-          className="vc-overlay-background-image"
-          aria-hidden
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundImage,
-            backgroundSize,
-            backgroundPosition: 'center',
-            backgroundRepeat: 'no-repeat',
-            opacity: backgroundOpacity,
-            pointerEvents: 'none',
-            zIndex: 0,
-          }}
-        />
-      ) : null}
 
       {state.overlay && !isBlack ? <OverlayImage overlay={state.overlay} /> : null}
 
@@ -970,7 +955,7 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
         <TimerLayer timer={state.timer} theme={theme} onVisibleChange={setTimerVisible} />
       ) : null}
 
-      {isEmpty && !timerVisible && !isBlack && !forceTransparent && !theme.outputTransparent && (
+      {isEmpty && !state.media && !timerVisible && !isBlack && !forceTransparent && !theme.outputTransparent && (
         <div
           style={{
             position: 'absolute',

@@ -3,10 +3,10 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QuitConfirmDialog } from './components/QuitConfirmDialog'
 import { DialogsProvider } from './components/dialogs/DialogsProvider'
 import { ServiceFileProvider } from './components/dialogs/ServiceFileProvider'
+import { AppPanelsProvider, OpenPreferences } from './components/AppPanels'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { AppThemeProvider } from './hooks/useAppTheme'
 import { NdiStateProvider } from './hooks/useNdiState'
-import { useDesktopPreferencesNavigation } from './hooks/useDesktopPreferencesNavigation'
 import { useDesktopQuitDialog } from './hooks/useDesktopQuitDialog'
 import { ControlPage } from './pages/ControlPage'
 import { CompanionPage } from './pages/CompanionPage'
@@ -15,13 +15,11 @@ import { DockPage } from './pages/DockPage'
 import { DesignerPage } from './pages/DesignerPage'
 import { TimerPage } from './pages/TimerPage'
 import { MonitorPage } from './pages/MonitorPage'
-import { PreferencesPage } from './pages/PreferencesPage'
 
 /** Écrans qui ne commandent rien : le MIDI n'y est pas écouté. */
 const PASSIVE = /^\/(monitor|companion|dock)/
 
-function DesktopPreferencesNavigation() {
-  useDesktopPreferencesNavigation()
+function MidiStarter() {
   useEffect(() => {
     if (!PASSIVE.test(window.location.pathname)) void startMidi()
   }, [])
@@ -37,7 +35,8 @@ export default function App() {
     <DialogsProvider>
     <BrowserRouter>
     <ServiceFileProvider>
-      <DesktopPreferencesNavigation />
+      <AppPanelsProvider>
+      <MidiStarter />
       <QuitConfirmDialog
         open={quitDialog.open}
         onCancel={() => quitDialog.respond(false)}
@@ -92,16 +91,10 @@ export default function App() {
             </AppErrorBoundary>
           }
         />
-        <Route
-          path="/preferences"
-          element={
-            <AppErrorBoundary>
-              <PreferencesPage />
-            </AppErrorBoundary>
-          }
-        />
+        <Route path="/preferences" element={<OpenPreferences />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </AppPanelsProvider>
     </ServiceFileProvider>
     </BrowserRouter>
     </DialogsProvider>

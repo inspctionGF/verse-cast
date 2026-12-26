@@ -3,6 +3,7 @@ import type { TimerOverlayState, TimerRun } from './timer.js'
 import type { TimerLook } from './timer-look.js'
 import type { CanvasDesign } from './canvas.js'
 import type { ScreenOverlay } from './stage-screen.js'
+import type { MediaLayer } from './media-layer.js'
 import type { SlideCard } from './slide-card.js'
 
 export type TextAlignOption = 'left' | 'center' | 'right'
@@ -200,6 +201,9 @@ export interface DisplayState {
   timer?: TimerOverlayState
   /** Image de la sortie, entre le fond et le texte. */
   overlay?: ScreenOverlay
+  /** Média envoyé seul, à la place du fond du thème. */
+  media?: MediaLayer
+  mediaTransition?: DisplayTransition
   /** Rien à l'antenne, et la sortie ne garde pas son fond dans ce cas. */
   noBackground?: boolean
   /** Ce qui vient après, sur un retour scène : élément suivant du déroulé. */

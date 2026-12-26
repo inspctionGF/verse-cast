@@ -1,0 +1,70 @@
+import { hexToRgba } from './content-panes.js'
+import type { CanvasFill } from './canvas.js'
+import { stageRole, type StageConfig } from './stage-types.js'
+import { resolveContentTheme, type SceneKind } from './theme-content.js'
+import { withoutBackground } from './stage-screen.js'
+import { resolveThemeForRender } from './theme-normalize.js'
+import type { DisplayState, ThemeConfig } from './types.js'
+
+/** Média envoyé seul : il remplace le fond du thème, et le texte continue par-dessus. */
+export interface MediaLayer {
+  url: string
+  fit: 'cover' | 'contain'
+  /** Sur du noir : moins de 1 assombrit l'image pour laisser le texte lisible. */
+  opacity: number
+}
+
+/** Tout ce qui se trouve derrière le texte. */
+export interface Backdrop {
+  /** Un changement de clé fond d'un fond à l'autre ; à clé égale, le fond est mis à jour sur place. */
+  key: string
+  /** Média envoyé par l'opérateur, et non fond du thème. */
+  own: boolean
+  /** Valeur CSS `background`. */
+  background: string
+  media: { url: string; fit: 'cover' | 'contain' | 'fill' | 'none'; opacity: number } | null
+}
+
+/**
+ * Sortie qui reçoit un média. Sans choix de l'opérateur, une sortie transparente est épargnée
+ * (le média cacherait la caméra), ainsi que le retour scène, qui doit rester lisible.
+ */
+export function acceptsMedia(stage: StageConfig, transparent: boolean, targets: string[] | null | undefined): boolean {
+  const role = stageRole(stage).id
+  if (role === 'horloge') return false
+  return targets ? targets.includes(stage.id) : role === 'public' && !transparent
+}
+
+/** Style de la scène. À vide, l'accueil ne doit pas dépendre du dernier contenu passé à l'antenne. */
+export function resolveSceneTheme(state: Pick<DisplayState, 'theme' | 'mode'>, kind: SceneKind): ThemeConfig {
+  const verses = resolveContentTheme(state.theme ?? {}, 'verse')
+  return state.mode === 'empty' && verses.canvas ? verses : resolveContentTheme(state.theme ?? {}, kind)
+}
+
+function fillLayer(fill: CanvasFill): string {
+  if (fill.type === 'solid') {
+    const color = hexToRgba(fill.color, fill.opacity)
+    return `linear-gradient(${color}, ${color}), #000`
+  }
+  if (fill.type === 'gradient') return `linear-gradient(${fill.angle}deg, ${hexToRgba(fill.from, fill.opacity)}, ${hexToRgba(fill.to, fill.opacity)}), #000`
+  return '#000'
+}
+
+export function resolveBackdrop(state: DisplayState, kind: SceneKind, transparent: boolean): Backdrop {
+  if (state.media) {
+    const { url, fit, opacity } = state.media
+    return { key: url, own: true, background: '#000', media: { url, fit, opacity } }
+  }
+  const theme = resolveSceneTheme(state.noBackground ? { ...state, theme: withoutBackground(state.theme) } : state, kind)
+  const plain = `fond:${kind === 'song' && state.theme?.song ? 'song' : 'verse'}`
+  if (theme.canvas) {
+    const fill = theme.canvas.background
+    if (transparent) return { key: 'transparent', own: false, background: 'transparent', media: null }
+    const media = fill.type === 'image' && fill.url ? { url: fill.url, fit: fill.fit, opacity: fill.opacity } : null
+    return { key: media?.url ?? plain, own: false, background: fillLayer(fill), media }
+  }
+  const style = resolveThemeForRender(theme)
+  const media = style.backgroundImage ? { url: style.backgroundImage, fit: style.backgroundImageFit ?? 'cover', opacity: style.backgroundImageOpacity ?? 1 } : null
+  const background = transparent ? 'transparent' : style.backgroundGradient || style.backgroundColor
+  return { key: media?.url ?? (transparent ? 'transparent' : plain), own: false, background, media }
+}

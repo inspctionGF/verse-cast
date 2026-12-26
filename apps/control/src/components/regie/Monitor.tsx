@@ -18,7 +18,8 @@ interface MonitorProps {
 export function Monitor({ kind, state, empty, reference, detail, actions, safeArea = false, error }: MonitorProps) {
   const isProgram = kind === 'program'
   const black = state?.mode === 'black'
-  const tally = state?.mode === 'verse'
+  const media = Boolean(state?.media) && !black
+  const tally = state?.mode === 'verse' || media
   const Icon = isProgram ? MonitorPlay : Eye
   const stageState = useMemo(
     () => (state ? { ...state, theme: normalizeThemeConfig(state.theme) } : null),

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 const KEYS = {
   translation: 'verse-cast:translation',
@@ -48,56 +48,58 @@ function writeBool(key: string, value: boolean): void {
   }
 }
 
-export function useDeckSettings() {
-  const [translation, setTranslationState] = useState(() => readString(KEYS.translation, 'LSG'))
-  const [dualMode, setDualModeState] = useState(() => readBool(KEYS.dualMode, false))
-  const [secondaryTranslation, setSecondaryTranslationState] = useState(() =>
-    readString(KEYS.secondaryTranslation, 'KWK'),
-  )
-  const [searchAllTranslations, setSearchAllTranslationsState] = useState(() =>
-    readBool(KEYS.searchAll, false),
-  )
-
-  const [versesPerScreen, setVersesPerScreenState] = useState(() => {
-    const stored = Number(readString(KEYS.versesPerScreen, '1'))
-    return VERSES_PER_SCREEN.includes(stored) ? stored : 1
-  })
-
-  const setTranslation = useCallback((value: string) => {
-    setTranslationState(value)
-    writeString(KEYS.translation, value)
-  }, [])
-
-  const setDualMode = useCallback((value: boolean) => {
-    setDualModeState(value)
-    writeBool(KEYS.dualMode, value)
-  }, [])
-
-  const setSecondaryTranslation = useCallback((value: string) => {
-    setSecondaryTranslationState(value)
-    writeString(KEYS.secondaryTranslation, value)
-  }, [])
-
-  const setSearchAllTranslations = useCallback((value: boolean) => {
-    setSearchAllTranslationsState(value)
-    writeBool(KEYS.searchAll, value)
-  }, [])
-
-  const setVersesPerScreen = useCallback((value: number) => {
-    setVersesPerScreenState(value)
-    writeString(KEYS.versesPerScreen, String(value))
-  }, [])
-
+function readSettings() {
+  const versesPerScreen = Number(readString(KEYS.versesPerScreen, '1'))
   return {
-    translation,
-    setTranslation,
-    dualMode,
-    setDualMode,
-    secondaryTranslation,
-    setSecondaryTranslation,
-    searchAllTranslations,
-    setSearchAllTranslations,
-    versesPerScreen,
-    setVersesPerScreen,
+    translation: readString(KEYS.translation, 'LSG'),
+    dualMode: readBool(KEYS.dualMode, false),
+    secondaryTranslation: readString(KEYS.secondaryTranslation, 'KWK'),
+    searchAllTranslations: readBool(KEYS.searchAll, false),
+    versesPerScreen: VERSES_PER_SCREEN.includes(versesPerScreen) ? versesPerScreen : 1,
   }
+}
+
+type DeckSettings = ReturnType<typeof readSettings>
+
+// Un seul état pour toute la page : les Préférences s'ouvrent par-dessus la régie, qui doit suivre aussitôt.
+let settings = readSettings()
+const listeners = new Set<() => void>()
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function change(patch: Partial<DeckSettings>) {
+  settings = { ...settings, ...patch }
+  listeners.forEach((listener) => listener())
+}
+
+const actions = {
+  setTranslation(translation: string) {
+    writeString(KEYS.translation, translation)
+    change({ translation })
+  },
+  setDualMode(dualMode: boolean) {
+    writeBool(KEYS.dualMode, dualMode)
+    change({ dualMode })
+  },
+  setSecondaryTranslation(secondaryTranslation: string) {
+    writeString(KEYS.secondaryTranslation, secondaryTranslation)
+    change({ secondaryTranslation })
+  },
+  setSearchAllTranslations(searchAllTranslations: boolean) {
+    writeBool(KEYS.searchAll, searchAllTranslations)
+    change({ searchAllTranslations })
+  },
+  setVersesPerScreen(versesPerScreen: number) {
+    writeString(KEYS.versesPerScreen, String(versesPerScreen))
+    change({ versesPerScreen })
+  },
+}
+
+export function useDeckSettings() {
+  return { ...useSyncExternalStore(subscribe, () => settings), ...actions }
 }

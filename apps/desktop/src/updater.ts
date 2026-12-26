@@ -1,8 +1,10 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { createRequire } from 'node:module'
+import type { CancellationToken as DownloadToken } from 'builder-util-runtime'
 
 const require = createRequire(import.meta.url)
 const { autoUpdater } = require('electron-updater') as typeof import('electron-updater')
+const { CancellationToken } = require('builder-util-runtime') as typeof import('builder-util-runtime')
 
 export type DesktopUpdatePhase =
   | 'unsupported'
@@ -32,6 +34,7 @@ type GetControlWindow = () => BrowserWindow | null
 let getControlWindow: GetControlWindow = () => null
 let status: DesktopUpdateStatus = createInitialStatus()
 let checkInFlight: Promise<DesktopUpdateStatus> | null = null
+let downloadToken: DownloadToken | null = null
 
 function createInitialStatus(): DesktopUpdateStatus {
   return {
@@ -82,36 +85,17 @@ function formatReleaseNotes(notes: unknown): string | null {
   return null
 }
 
-function showUpdateDownloadedDialog(): void {
-  const parent = getControlWindow()
-  const version = status.availableVersion ?? 'nouvelle'
-  const options = {
-    type: 'info' as const,
-    title: 'Mise à jour prête',
-    message: `VerseCast NDI ${version} a été téléchargée.`,
-    detail:
-      'Redémarrez l\'application pour terminer l\'installation. Vos réglages et données seront conservés.',
-    buttons: ['Plus tard', 'Redémarrer maintenant'],
-    defaultId: 1,
-    cancelId: 0,
-    noLink: true,
-  }
-
-  const promise =
-    parent && !parent.isDestroyed()
-      ? dialog.showMessageBox(parent, options)
-      : dialog.showMessageBox(options)
-
-  void promise.then(({ response }) => {
-    if (response === 1) {
-      autoUpdater.quitAndInstall(false, true)
-    }
-  })
-}
-
 function formatUpdaterError(raw: string): string {
   const text = raw.trim()
   if (!text) return 'Impossible de vérifier les mises à jour pour le moment.'
+
+  if (/ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EPIPE|socket hang up|net::ERR_/i.test(text)) {
+    return 'La connexion a été interrompue. Vérifiez Internet, puis réessayez.'
+  }
+
+  if (/sha512|checksum/i.test(text)) {
+    return 'Le fichier reçu est incomplet ou abîmé. Relancez le téléchargement.'
+  }
 
   if (text.includes('404') && (text.includes('releases') || text.includes('releases.atom'))) {
     return (
@@ -133,7 +117,8 @@ function formatUpdaterError(raw: string): string {
 }
 
 function wireAutoUpdaterEvents(): void {
-  autoUpdater.autoDownload = true
+  // Rien n'est téléchargé sans accord : la connexion sert peut-être à la diffusion.
+  autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.allowDowngrade = false
 
@@ -157,6 +142,7 @@ function wireAutoUpdaterEvents(): void {
       availableVersion: info.version ?? null,
       releaseNotes: formatReleaseNotes(info.releaseNotes),
       releaseDate: info.releaseDate ?? null,
+      total: info.files?.[0]?.size ?? null,
       errorMessage: null,
     })
   })
@@ -186,12 +172,17 @@ function wireAutoUpdaterEvents(): void {
       percent: 100,
       errorMessage: null,
     })
-    showUpdateDownloadedDialog()
+  })
+
+  autoUpdater.on('update-cancelled', () => {
+    patchStatus({ phase: 'available', percent: null, bytesPerSecond: null, transferred: null })
   })
 
   autoUpdater.on('error', (error) => {
+    // Un téléchargement ou une installation qui échoue se relance sans nouvelle recherche.
+    const phase = status.phase === 'downloading' ? 'available' : status.phase === 'downloaded' ? 'downloaded' : 'error'
     patchStatus({
-      phase: 'error',
+      phase,
       errorMessage: formatUpdaterError(error.message || 'Impossible de vérifier les mises à jour.'),
     })
   })
@@ -206,6 +197,7 @@ async function runUpdateCheck(): Promise<DesktopUpdateStatus> {
   }
 
   if (checkInFlight) return checkInFlight
+  if (status.phase === 'downloading' || status.phase === 'downloaded') return status
 
   checkInFlight = autoUpdater
     .checkForUpdates()
@@ -230,6 +222,14 @@ export function checkForAppUpdates(): Promise<DesktopUpdateStatus> {
   return runUpdateCheck()
 }
 
+export function downloadAvailableUpdate(): void {
+  if (status.phase !== 'available') return
+  patchStatus({ phase: 'downloading', percent: 0, transferred: 0, bytesPerSecond: null, errorMessage: null })
+  downloadToken = new CancellationToken()
+  // L'échec et l'annulation arrivent aussi par les événements « error » et « update-cancelled ».
+  autoUpdater.downloadUpdate(downloadToken).catch(() => undefined)
+}
+
 export function installDownloadedUpdate(): void {
   if (status.phase !== 'downloaded') return
   autoUpdater.quitAndInstall(false, true)
@@ -240,6 +240,10 @@ export function registerDesktopUpdaterIpc(getWindow: GetControlWindow): void {
 
   ipcMain.handle('desktop:update-get-status', () => getDesktopUpdateStatus())
   ipcMain.handle('desktop:update-check', () => checkForAppUpdates())
+  ipcMain.handle('desktop:update-download', () => downloadAvailableUpdate())
+  ipcMain.handle('desktop:update-cancel', () => {
+    if (status.phase === 'downloading') downloadToken?.cancel()
+  })
   ipcMain.handle('desktop:update-install', () => {
     installDownloadedUpdate()
     return { ok: true as const }

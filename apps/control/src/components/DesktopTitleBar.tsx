@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVerseCastDesktop } from '../hooks/useVerseCastDesktop'
 import { useAppTheme } from '../hooks/useAppTheme'
@@ -88,7 +88,7 @@ function DesktopMenuDropdown({
   )
 }
 
-export function DesktopTitleBar() {
+export function DesktopTitleBar({ search, actions }: { search?: ReactNode; actions?: ReactNode } = {}) {
   const desktop = useVerseCastDesktop()
   const { theme } = useAppTheme()
   const [sections, setSections] = useState<DesktopMenuSectionDto[]>([])
@@ -153,9 +153,12 @@ export function DesktopTitleBar() {
             </button>
           ))}
         </nav>
+        <div className="vc-desktop-titlebar-drag" aria-hidden="true" />
+        {search ? <div className="vc-desktop-titlebar-search">{search}</div> : null}
         <div className="vc-desktop-titlebar-drag" aria-hidden="true">
-          <span className="vc-desktop-titlebar-label">VerseCast - Contrôle</span>
+          {search ? null : <span className="vc-desktop-titlebar-label">VerseCast - Contrôle</span>}
         </div>
+        {actions ? <div className="vc-desktop-titlebar-actions">{actions}</div> : null}
       </header>
 
       {activeSection && anchorRect ? (

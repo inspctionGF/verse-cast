@@ -1,6 +1,6 @@
 {
   "name": "@verse-cast/desktop",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "private": true,
   "description": "VerseCast NDI — application bureau (contrôle + sortie OBS)",
   "main": "dist/main.js",
@@ -158,6 +158,7 @@
     "@stagetimerio/grandiose": "^0.2.0",
     "@verse-cast/server": "*",
     "@verse-cast/shared": "*",
+    "builder-util-runtime": "^9.7.0",
     "electron-updater": "^6.8.9",
     "koffi": "^2.16.2"
   },

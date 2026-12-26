@@ -70,6 +70,12 @@ contextBridge.exposeInMainWorld('verseCastDesktop', {
   checkForUpdates() {
     return ipcRenderer.invoke('desktop:update-check')
   },
+  downloadUpdate() {
+    return ipcRenderer.invoke('desktop:update-download')
+  },
+  cancelUpdateDownload() {
+    return ipcRenderer.invoke('desktop:update-cancel')
+  },
   installUpdate() {
     return ipcRenderer.invoke('desktop:update-install')
   },

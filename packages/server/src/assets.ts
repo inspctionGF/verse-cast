@@ -130,11 +130,19 @@ export const mediaExists = (url: string): boolean =>
 export const listUploads = (): string[] =>
   existsSync(getAssetsPath()) ? readdirSync(getAssetsPath()).filter(isMedia).map((file) => `/uploads/${file}`) : []
 
+let liveMedia: () => string[] = () => []
+
+/** Le programme n'est pas enregistré sur le disque : le serveur indique lui-même les médias à l'antenne. */
+export function setLiveMediaSource(source: () => string[]): void {
+  liveMedia = source
+}
+
 /** Thèmes et sorties qui se servent d'une image. */
 function mediaUsers(): Array<{ label: string; content: string }> {
   const { customThemes, stages = [], stageThemeDrafts = [], themeDraft } = readSettingsFile()
   const stageName = (id: string) => stages.find((stage) => stage.id === id)?.name ?? id
   return [
+    { label: 'l’antenne', content: JSON.stringify(liveMedia()) },
     ...customThemes.map((preset) => ({ label: `thème « ${preset.name} »`, content: JSON.stringify(preset.theme) })),
     ...stages.map((stage) => ({ label: `sortie « ${stage.name} »`, content: JSON.stringify(stage) })),
     ...stageThemeDrafts.map((draft) => ({ label: `brouillon de « ${stageName(draft.stageId)} »`, content: JSON.stringify(draft.theme) })),

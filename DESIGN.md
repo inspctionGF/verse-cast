@@ -420,7 +420,8 @@ Règles de disposition :
 
 - **Moniteur pasteur** (`/monitor`, `styles/monitor.css`) : lu debout, de loin. Le texte est composé pour lui, à la plus grande taille qui tient (`useFittedText`), aligné à gauche ; ce n'est pas une copie de la sortie. En bas : Ensuite, minuteur, heure. L'écran noir ne lui retire pas son texte. Les commandes disparaissent après 3,5 s sans mouvement.
 - **Compagnon** (`/companion`, `styles/companion.css`) : un opérateur complet, tenu d'une main. Bible (livre, chapitre, verset, passage, version), Chants, Déroulé et agendas : tout se prépare et se projette sans la régie, avec ses règles (aperçu puis envoi, la suite se prépare seule, « Direct » saute l'aperçu). L'aperçu reste au-dessus du bouton, quel que soit l'onglet. Le grand bouton du bas nomme toujours ce qui va partir (« Envoyer » ou « Suivant »). Le bouton plein écran, à côté d'Écran noir, bascule la page en plein écran ; l'écran reste allumé pendant la session (Wake Lock, ou vidéo invisible quand le réseau local n’est pas en HTTPS). Cibles de 44 px au moins, champs de 16 px au moins.
-- **Préférences** (`styles/preferences.css`) : une ligne par réglage, libellé à gauche, commande à droite (`SettingGroup`, `SettingRow`). Pas de carte ni de bandeau d'accueil. L'aide ne dit que ce que le libellé ne dit pas.
+- **Préférences** (`PreferencesDialog.tsx`, `styles/preferences.css`) : un grand modal par-dessus l'écran en cours, jamais une page (`useAppPanels().openPreferences`). Une ligne par réglage, libellé à gauche, commande à droite (`SettingGroup`, `SettingRow`). Pas de carte ni de bandeau d'accueil. L'aide ne dit que ce que le libellé ne dit pas.
+- **Mise à jour** (`UpdateDialog.tsx`) : un modal annonce la version et ses nouveautés, une fois par lancement. Rien n'est téléchargé sans accord. Le téléchargement continue modal fermé, suivi par un bouton de la barre du haut ; quand il finit, rien ne s'ouvre tout seul.
 
 ---
 
@@ -541,3 +542,9 @@ Reste à faire : dispositions nommées, mode Confort, panneaux détachables, lat
 - Tout s'enregistre seul. L'état s'affiche en toutes lettres ; une erreur reste visible avec « Réessayer ».
 - Rien ne part à l'antenne depuis cet espace sans confirmation. « Passer au Direct » charge une copie, sans rien projeter.
 - Au Direct, un élément passé reste à gauche du déroulé, sans fond et avec une coche.
+
+## Couche média
+
+- Le texte et le média se choisissent séparément et se rejoignent à la sortie. L'onglet Médias du Navigateur prépare le fond (bordure verte), « Envoyer » le met au Programme (bordure rouge) avec le texte en Aperçu, ou seul.
+- Changer de verset ou de chant ne touche pas au média. « Vider le programme » retire le texte ; « Retirer le média » rend le fond du thème.
+- L'ancien fond reste à l'écran tant que le nouveau n'est pas prêt : jamais d'image noire pendant un chargement.

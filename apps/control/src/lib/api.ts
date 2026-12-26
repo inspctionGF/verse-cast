@@ -31,6 +31,7 @@ import type {
   AutoplayState,
   ControlCommand,
   MediaItem,
+  MediaLayer,
   ObsConnection,
   ObsScenes,
   OscSettings,
@@ -273,6 +274,15 @@ export function fetchHistory(): Promise<{ history: HistoryEntry[] }> {
 
 export function fetchMedia(): Promise<{ media: MediaItem[] }> {
   return requestJson('/api/assets')
+}
+
+/** Pose un média derrière le texte ; `null` rend le fond du thème. */
+export function sendMediaLayer(media: MediaLayer | null, options: { stageIds?: string[]; transition?: DisplayTransition } = {}): Promise<{ ok: boolean }> {
+  return requestJson('/api/media-layer', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ media, ...options }),
+  })
 }
 
 export function uploadMediaFile(file: File): Promise<{ url: string }> {
@@ -609,7 +619,8 @@ export function fetchSongs(query = '', songbook?: string | null): Promise<{ song
   return requestJson(`/api/songs?${params}`)
 }
 
-export function fetchSongbooks(): Promise<{ songbooks: Songbook[] }> {
+/** `unfiled` : nombre de chants sans recueil. */
+export function fetchSongbooks(): Promise<{ songbooks: Songbook[]; unfiled: number }> {
   return requestJson('/api/songbooks')
 }
 

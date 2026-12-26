@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, BookPlus, CalendarDays, ChevronRight, History, Music, Search } from 'lucide-react'
+import { BookOpen, BookPlus, CalendarDays, ChevronRight, History, Images, Music, Search } from 'lucide-react'
 import type { BookTreeItem } from '@verse-cast/shared'
 
-export type NavigatorTab = 'library' | 'songs' | 'agendas' | 'history'
+export type NavigatorTab = 'library' | 'songs' | 'media' | 'agendas' | 'history'
 
 interface NavigatorProps {
   tab: NavigatorTab
@@ -13,6 +13,7 @@ interface NavigatorProps {
   onOpenChapter: (book: BookTreeItem, chapter: number) => void
   history: ReactNode
   songs: ReactNode
+  media: ReactNode
   agendas: ReactNode
   onImportBibles: () => void
 }
@@ -20,6 +21,7 @@ interface NavigatorProps {
 const TABS = [
   { id: 'library', label: 'Bible', icon: BookOpen },
   { id: 'songs', label: 'Chants', icon: Music },
+  { id: 'media', label: 'Médias', icon: Images },
   { id: 'agendas', label: 'Services', icon: CalendarDays },
   { id: 'history', label: 'Historique', icon: History },
 ] as const
@@ -134,7 +136,7 @@ function Library({
   )
 }
 
-export function Navigator({ tab, onTabChange, history, songs, agendas, onImportBibles, ...library }: NavigatorProps) {
+export function Navigator({ tab, onTabChange, history, songs, media, agendas, onImportBibles, ...library }: NavigatorProps) {
   return (
     <div className="rg-panel">
       <div className="rg-tabs" role="tablist" aria-label="Navigateur">
@@ -150,6 +152,9 @@ export function Navigator({ tab, onTabChange, history, songs, agendas, onImportB
       </div>
       <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'songs'}>
         {songs}
+      </div>
+      <div className="rg-nav-body" role="tabpanel" hidden={tab !== 'media'}>
+        {tab === 'media' ? media : null}
       </div>
       <div className="rg-nav-body rg-agendas vc-scroll" role="tabpanel" hidden={tab !== 'agendas'}>
         {agendas}

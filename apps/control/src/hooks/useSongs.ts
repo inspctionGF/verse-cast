@@ -34,6 +34,8 @@ interface UseSongsOptions {
   version: string
 }
 
+/** Valeur du recueil actif pour les chants qui n'en ont aucun. */
+export const NO_SONGBOOK = 'aucun'
 const SEARCH_DELAY_MS = 160
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 
@@ -49,31 +51,46 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
   const [songs, setSongs] = useState<SongSummary[] | null>(null)
   const [revision, setRevision] = useState(0)
   const [songbooks, setSongbooks] = useState<Songbook[]>([])
+  const [unfiled, setUnfiled] = useState(0)
   const [activeSongbookId, setActiveSongbookId] = useState<string | null>(null)
+  const search = query.trim()
 
   useEffect(() => {
+    // Sans recherche ni recueil, le panneau montre les recueils : inutile de charger tous les chants.
+    if (!search && !activeSongbookId) {
+      setSongs(null)
+      return
+    }
     let cancelled = false
     const timer = window.setTimeout(
       () => {
-        fetchSongs(query.trim(), activeSongbookId)
+        // Une recherche porte toujours sur toute la bibliothèque.
+        fetchSongs(search, search ? null : activeSongbookId)
           .then((data) => {
             if (!cancelled) setSongs(data.songs)
           })
           .catch(console.error)
       },
-      query ? SEARCH_DELAY_MS : 0,
+      search ? SEARCH_DELAY_MS : 0,
     )
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [query, revision, version, activeSongbookId])
+  }, [search, revision, version, activeSongbookId])
+
+  const openSongbook = useCallback((id: string | null) => {
+    setSongs(null)
+    setQuery('')
+    setActiveSongbookId(id)
+  }, [])
 
   const reloadSongbooks = useCallback(() => {
     fetchSongbooks()
-      .then(({ songbooks: list }) => {
+      .then(({ songbooks: list, unfiled: count }) => {
         setSongbooks(list)
-        setActiveSongbookId((current) => (current && !list.some((book) => book.id === current) ? null : current))
+        setUnfiled(count)
+        setActiveSongbookId((current) => (current && current !== NO_SONGBOOK && !list.some((book) => book.id === current) ? null : current))
       })
       .catch(console.error)
   }, [])
@@ -119,6 +136,7 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
         errors: reports.flatMap((item) => item.errors),
       }
       reload()
+      reloadSongbooks()
       const parts = [
         `${plural(report.imported.length, 'chant')} importé${report.imported.length > 1 ? 's' : ''}`,
         report.duplicates.length > 0 ? `${report.duplicates.length} déjà présent(s)` : '',
@@ -128,7 +146,7 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
       ]
       notify(parts.filter(Boolean).join(' · '), report.errors.length > 0 ? 'error' : 'success')
     },
-    [reload, notify],
+    [reload, reloadSongbooks, notify],
   )
 
   const announceSongbooks = useCallback(
@@ -272,7 +290,8 @@ export function useSongs({ run, notify, version }: UseSongsOptions) {
     importInstalledEasyWorship,
     songbooks,
     activeSongbookId,
-    setActiveSongbookId,
+    setActiveSongbookId: openSongbook,
+    unfiled,
     refresh,
     createSongbook: createBook,
     updateSongbook: updateBook,

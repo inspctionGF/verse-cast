@@ -26,7 +26,7 @@ import { getStageRegistry, onSongLimitsChange } from './settings/stages.js'
 import { moveAgendaSongs } from './settings/agendas.js'
 import { broadcastSession } from './display/push.js'
 import { getSong } from './songs/store.js'
-import { assetsDirectoryReady } from './assets.js'
+import { assetsDirectoryReady, setLiveMediaSource } from './assets.js'
 import { registerControlRoutes } from './routes/control.js'
 import { listProposals } from './songs/proposals.js'
 import { registerMediaRoutes } from './routes/media.js'
@@ -89,9 +89,10 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
 
   await app.register(fastifyWebsocket)
   await registerApiRoutes(app, programManager, stageManager, sessionManager, wsHub, port)
-  registerMediaRoutes(app)
-  registerServiceRoutes(app)
   const context = { programManager, stageManager, sessionManager, wsHub }
+  registerMediaRoutes(app, context)
+  setLiveMediaSource(() => stageManager.mediaUrls())
+  registerServiceRoutes(app)
   registerTimerRoutes(app, timerManager, context)
   onSongLimitsChange((before, after) => {
     const move = (cue: SongCue): SongCue => {
@@ -111,6 +112,9 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
       root: ASSETS_DIR,
       prefix: `${VERSE_CAST_UPLOADS_PREFIX}/`,
       decorateReply: false,
+      // Un fichier importé a un nom unique et ne change jamais : l'écran ne le redemande pas.
+      maxAge: '30d',
+      immutable: true,
     })
   }
 

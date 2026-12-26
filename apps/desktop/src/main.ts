@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
+import { autoUpdater as nativeUpdater, app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -912,6 +912,11 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     void createWindows()
   }
+})
+
+// L'installateur est déjà lancé : redemander s'il faut quitter le bloquerait.
+nativeUpdater.on('before-quit-for-update', () => {
+  isQuitting = true
 })
 
 app.on('before-quit', (event) => {

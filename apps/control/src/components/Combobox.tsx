@@ -311,7 +311,8 @@ export function Combobox({
               })
             )}
           </div>,
-          document.body,
+          // Un modal rend inerte tout ce qui est hors de lui : le menu doit s'ouvrir dedans.
+          triggerRef.current?.closest('dialog') ?? document.body,
         )
       : null
 

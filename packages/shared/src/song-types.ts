@@ -36,6 +36,8 @@ export interface SongSummary {
   excerpt: string
   /** Numéro dans le recueil consulté ; absent pour la bibliothèque entière. */
   number?: number
+  /** Recueils où se trouve le chant, avec son numéro ; présent dans une recherche. */
+  books?: string
   /** Nombre de cultes où le chant a été projeté. */
   uses: number
   lastUsedAt?: number

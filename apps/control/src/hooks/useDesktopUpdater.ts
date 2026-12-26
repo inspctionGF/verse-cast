@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopUpdateStatus } from '../verse-cast-desktop'
+import { useAutoDownloadUpdates } from './useAutoDownloadUpdates'
 import { useVerseCastDesktop } from './useVerseCastDesktop'
 
 export function useDesktopUpdater() {
   const desktop = useVerseCastDesktop()
+  const { autoDownload } = useAutoDownloadUpdates()
   const [status, setStatus] = useState<DesktopUpdateStatus | null>(null)
+  const autoStartedFor = useRef<string | null>(null)
 
   useEffect(() => {
     if (!desktop) {
@@ -28,6 +31,15 @@ export function useDesktopUpdater() {
     }
   }, [desktop])
 
+  // Une version disponible se télécharge d'elle-même en arrière-plan, une fois par version.
+  useEffect(() => {
+    if (!desktop || !autoDownload) return
+    if (status?.phase !== 'available' || !status.availableVersion) return
+    if (autoStartedFor.current === status.availableVersion) return
+    autoStartedFor.current = status.availableVersion
+    void desktop.downloadUpdate()
+  }, [desktop, autoDownload, status])
+
   const checkForUpdates = useCallback(async () => {
     if (!desktop) return null
     const next = await desktop.checkForUpdates()
@@ -35,15 +47,16 @@ export function useDesktopUpdater() {
     return next
   }, [desktop])
 
+  const downloadUpdate = useCallback(async () => desktop?.downloadUpdate(), [desktop])
+  const cancelDownload = useCallback(async () => desktop?.cancelUpdateDownload(), [desktop])
+
   const installUpdate = useCallback(async () => {
     if (!desktop) return
     await desktop.installUpdate()
   }, [desktop])
 
-  return {
-    isDesktop: Boolean(desktop),
-    status,
-    checkForUpdates,
-    installUpdate,
-  }
+  return useMemo(
+    () => ({ isDesktop: Boolean(desktop), status, checkForUpdates, downloadUpdate, cancelDownload, installUpdate }),
+    [desktop, status, checkForUpdates, downloadUpdate, cancelDownload, installUpdate],
+  )
 }

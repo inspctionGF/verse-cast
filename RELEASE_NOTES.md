@@ -1,38 +1,69 @@
-## VerseCast NDI 1.0.9
+## VerseCast NDI 1.1.0
 
-Version centrée sur le confort de régie en direct : le moniteur pasteur passe
-en plein écran fidèle, les liens de diffusion gagnent une présentation en
-cartes plus lisible, et l'application prépare ses installeurs multiplateformes
-(Windows, macOS, Linux).
+Version majeure centrée sur les chants et la préparation du culte : VerseCast
+dispose désormais d’une bibliothèque de chants complète avec recueils et
+catalogue en ligne, d’un espace de préparation de services, d’un atelier de
+design avec canevas libre et d’un minuteur intégré. Le tout reste utilisable
+hors ligne pendant le culte.
 
-### Améliorations
+### Chants et recueils
 
-- **Moniteur pasteur plein écran** : le verset occupe désormais tout l'écran à
-  la bonne échelle (rendu fidèle 1920×1080, identique à la sortie réelle), avec
-  seulement une fine bande d'informations en surimpression (état, référence,
-  traduction et stage suivi). Plus de panneaux ni de cadres qui réduisaient la
-  zone de lecture.
-- **Liens de diffusion en deux colonnes** : la section « Sorties disponibles »
-  s'affiche en cartes sur deux colonnes pour repérer plus vite chaque lien
-  (stages, moniteur pasteur, compagnon, API LAN).
-- **Fenêtre des liens entièrement défilable** : la fenêtre des liens de
-  diffusion défile désormais de bout en bout (en-tête, liens, compagnon, QR et
-  préférences), sans jamais dépasser la hauteur de l'écran.
-- **État du moniteur plus clair** : une pastille colorée signale en un coup
-  d'œil le direct, l'attente, l'écran noir ou la perte de connexion, avec un
-  voile dédié quand le serveur est injoignable.
+- **Bibliothèque de chants native** : les chants partagent le déroulé, les
+  services, les thèmes, les sorties et la télécommande avec les versets. La
+  diapositive à l’antenne est figée au moment de l’envoi : modifier un chant ne
+  change jamais l’écran en direct.
+- **Éditeur de chants réécrit** : édition des diapositives avec la traduction
+  côte à côte, sections et ordre de passage, annuler/rétablir, collage de
+  paroles de recueil ou de grille d’accords, import Word, PowerPoint, RTF,
+  texte, LRC, `.ldsong` et EasyWorship.
+- **Recueils personnels** : créez, renommez et supprimez vos recueils, ajoutez
+  des chants existants ou créez-en directement dedans, filtrez la bibliothèque
+  par recueil et affichez les numéros d’origine. Supprimer un recueil ou en
+  retirer un chant ne supprime jamais le chant.
+- **Catalogue en ligne** : un modal d’import unique (Recueils / Bibles) liste
+  les ressources disponibles avec leur état installé. Cochez ce que vous voulez
+  télécharger ; les imports de fichiers locaux `.vpc` et `.json` restent
+  disponibles, même sans connexion.
+- **Lignes par écran pour chaque sortie** : choisissez de 1 à 12 lignes, le
+  bloc entier ou le découpage du chant, séparément pour le Grand écran et pour
+  OBS. Le chant avance au rythme de la sortie la plus fine, chaque sortie garde
+  son propre écran et le changement s’applique en direct sans couper les
+  paroles à l’antenne.
+
+### Régie et préparation
+
+- **Services** : les agendas deviennent de véritables services composés de
+  parties, temps, annonces et médias, avec enregistrement automatique,
+  annulation et report du Direct vers le service. Les fichiers `.vsct`
+  emportent chants, thèmes et médias, et s’ouvrent depuis le système.
+- **Atelier Design** : styles des versets et des chants séparés, brouillons
+  visibles en direct ou non, canevas libre en 1920 × 1080 avec calques,
+  alignement, guides, polices et réglages par objet.
+- **Minuteur du culte** : programme et étapes, affichage plein écran ou dans un
+  coin sur les sorties choisies, dépassement visible uniquement par l’équipe.
+- **Médias** : médiathèque locale, recherche d’images en ligne et copie hors
+  ligne automatique, fonds et images propres à chaque sortie.
+- **Sorties** : rôles Public, Retour scène et Horloge, envoi ciblé vers
+  certaines sorties, NDI par sortie, passages de versets sur plusieurs écrans
+  et contrôle de ce que chaque sortie montre des versets et des chants.
+- **Télécommande et contrôles** : propositions de chants depuis un téléphone,
+  langues bilingues, contrôle MIDI, OSC et clicker, défilement automatique des
+  chants et vérification de préparation avant le culte.
+- **Fiabilité** : passage à Electron 45 et better-sqlite3 13, rendu NDI exact
+  en 1920 × 1080 sous Windows, maintien de l’écran éveillé plus robuste et
+  corrections de la régie en direct.
 
 ### Build et distribution
 
-- **Installeurs macOS et Linux** : ajout des cibles de génération `.dmg`
-  (macOS Intel et Apple Silicon) ainsi que `AppImage` et `.deb` (Linux), en
-  complément de l'installeur Windows.
-- **Publication multiplateforme automatisée** : un flux d'intégration continue
-  construit et publie chaque système (Windows, macOS, Linux) dans la même
-  release.
+- **Bible importée** : les traductions ajoutées depuis le catalogue ou un
+  fichier sont conservées dans une base complémentaire, fusionnée en lecture
+  avec la base biblique livrée. La base livrée reste intacte.
+- **Catalogue par défaut** : `https://versecast.tech/catalogue/`, avec le
+  dossier `catalogue/` généré par `scripts/build-catalog.mjs`.
 
 ### Installation
 
-Téléchargez `VerseCast-NDI-1.0.9-Setup.exe` ci-dessous, puis suivez
-l'assistant d'installation. Vos réglages et vos données sont conservés lors de
-la mise à jour depuis une version précédente.
+Téléchargez `VerseCast-NDI-1.1.0-Setup.exe` ci-dessous, puis suivez
+l’assistant d’installation. Vos réglages, vos chants, vos recueils et vos
+traductions importées sont conservés lors de la mise à jour depuis une version
+précédente.
