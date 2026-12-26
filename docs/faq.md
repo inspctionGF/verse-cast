@@ -84,6 +84,10 @@ Un minuteur sans fin est oublié après 6 heures ; un minuteur en cours est cons
 
 VerseCast NDI est distribué sous **double licence MIT ou Apache 2.0**, au choix. Voir `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE` et `NOTICE`. Le code de LyricDisplay (GPL-3.0) ne doit pas être copié ni fusionné ; voir [Contribuer](https://github.com/inspctionGF/verse-cast/blob/main/CONTRIBUTING.md).
 
+## Comment ouvrir la documentation depuis l’application ?
+
+Utilisez le bouton **Documentation** (icône livre) de la barre d’outils, la touche `F1`, **Préférences → À propos → Aide → Documentation**, ou le menu **Aide → Documentation VerseCast** dans l’application bureau. Le site est servi localement sous `/docs/` et fonctionne hors ligne. Le menu **Aide → Guide OBS** ouvre directement le guide OBS.
+
 ## Comment contribuer ou signaler un problème ?
 
 Lisez [Contribuer](https://github.com/inspctionGF/verse-cast/blob/main/CONTRIBUTING.md). Pour un problème de sécurité, suivez [SECURITY.md](https://github.com/inspctionGF/verse-cast/blob/main/SECURITY.md) et n’ouvrez pas d’issue publique détaillée.

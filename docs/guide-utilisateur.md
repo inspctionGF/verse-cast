@@ -24,6 +24,18 @@ En production unifiée ou dans l’application bureau, tout est servi sur `http:
 
 L’application bureau ouvre la fenêtre **Contrôle** ; les sorties peuvent être ouvertes dans le navigateur, dans OBS ou sur un écran de projection.
 
+## Ouvrir la documentation
+
+La documentation est intégrée à l’application et fonctionne hors ligne :
+
+- bouton **Documentation** (icône livre) dans la barre d’outils de la régie ;
+- raccourci `F1` ;
+- **Préférences → À propos → Aide → Documentation → Ouvrir** ;
+- menu **Aide → Documentation VerseCast** dans l’application bureau ;
+- adresse directe `/docs/` (par exemple `http://localhost:3847/docs/` en production unifiée).
+
+Dans l’application bureau, la documentation s’ouvre dans une fenêtre dédiée ; dans un navigateur, elle s’ouvre dans un nouvel onglet. Le menu **Aide → Guide OBS** ouvre directement le guide OBS.
+
 ## Les cinq espaces
 
 La barre supérieure propose cinq espaces, accessibles par `Ctrl+1` à `Ctrl+5` :
@@ -170,6 +182,7 @@ Ouvrez **Espace Préparation** (`Ctrl+2`).
 | `Ctrl+B` | Afficher ou masquer le navigateur |
 | `Ctrl+I` | Afficher ou masquer l’inspecteur |
 | `Ctrl+,` | Préférences |
+| `F1` | Ouvrir la documentation |
 | `?` | Afficher l’aide des raccourcis |
 
 Le détail des raccourcis est aussi accessible par le bouton `?` et dans `apps/control/src/components/regie/shortcuts.ts`.

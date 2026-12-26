@@ -2,6 +2,13 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## Non publié
+
+- **Documentation intégrée** : le site VitePress est construit avec l’application et servi localement sous `/docs/`.
+- **Accès depuis la régie** : bouton **Documentation** dans la barre d’outils, raccourci `F1`, commande dans la palette `Ctrl+K` et entrée dans **Préférences → À propos**.
+- **Accès depuis le bureau** : menu **Aide → Documentation VerseCast** (fenêtre dédiée) et **Aide → Guide OBS**.
+- **Application bureau** : le site est embarqué dans `resources/docs/` et fonctionne hors ligne.
+
 ## 1.1.1
 
 Améliorations des chants en direct, du compagnon sur téléphone, de l’interface et de la fiabilité.

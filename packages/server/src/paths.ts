@@ -96,6 +96,13 @@ export function getRendererDistPath(): string {
   return join(getMonorepoRoot(), 'apps/renderer/dist')
 }
 
+export function getDocsDistPath(): string {
+  if (process.env.DOCS_DIST) {
+    return process.env.DOCS_DIST
+  }
+  return join(getMonorepoRoot(), 'docs/.vitepress/dist')
+}
+
 export function getUserDataPath(): string {
   if (process.env.APPDATA) {
     return join(process.env.APPDATA, 'VerseCast')

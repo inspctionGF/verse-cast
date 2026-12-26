@@ -12,6 +12,11 @@ const SERVER_PKG = JSON.parse(
   readFileSync(join(ROOT, 'packages/server/package.json'), 'utf8'),
 )
 
+if (!existsSync(join(ROOT, 'docs/.vitepress/dist/index.html'))) {
+  console.error('Documentation non compilée : exécutez "npm run docs:build" avant de préparer le paquet bureau.')
+  process.exit(1)
+}
+
 function resolveModulePath(name) {
   if (name.startsWith('@')) {
     const scoped = join(ROOT, 'node_modules', name)

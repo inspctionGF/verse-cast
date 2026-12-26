@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld('verseCastDesktop', {
   setAppTheme(theme) {
     return ipcRenderer.invoke('desktop:set-app-theme', theme)
   },
+  openDocs() {
+    return ipcRenderer.invoke('desktop:open-docs')
+  },
   getNdiInfo() {
     return ipcRenderer.invoke('desktop:ndi-get-info')
   },

@@ -130,8 +130,9 @@ Points clés :
 ### Production unifiée
 
 - `npm run build` compile les paquets et les applications.
-- `npm start` sert le contrôle à `/`, le renderer à `/output/`, les médias à `/uploads/` et `/fonds/`.
+- `npm start` sert le contrôle à `/`, le renderer à `/output/`, les médias à `/uploads/` et `/fonds/`, et le site de documentation à `/docs/`.
 - Les routes inconnues hors `/api` et `/ws` renvoient l’application de contrôle ou le renderer selon le préfixe.
+- Le site de documentation est généré dans `docs/.vitepress/dist` (ou `resources/docs` en application bureau) et servi par `@fastify/static` sous `/docs/`.
 - La compression gzip est appliquée aux textes, JSON et SVG de plus de 1 Ko si le client l’accepte.
 
 ### Application bureau

@@ -6,7 +6,8 @@ export default withMermaid({
   title: 'VerseCast NDI',
   description: 'Documentation de la régie et de la projection VerseCast NDI',
   lang: 'fr-FR',
-  cleanUrls: true,
+  base: '/docs/',
+  cleanUrls: false,
   lastUpdated: false,
   ignoreDeadLinks: [/^http:\/\/localhost:\d+/, /^http:\/\/127\.0\.0\.1/],
   themeConfig: {

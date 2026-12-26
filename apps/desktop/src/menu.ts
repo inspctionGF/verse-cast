@@ -2,12 +2,9 @@ import {
   app,
   BrowserWindow,
   Menu,
-  dialog,
   shell,
   type MenuItemConstructorOptions,
 } from 'electron'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 
 let applicationMenu: Menu | null = null
 let actionHandlers: Record<string, () => void> = {}
@@ -28,6 +25,7 @@ export interface ApplicationMenuOptions {
   openServiceFile: () => void
   openPreferences: () => void
   openAbout: () => void
+  openDocs: (path?: string) => void
   checkForUpdates: () => void
   requestQuit: () => void
 }
@@ -87,26 +85,6 @@ function formatAccelerator(accelerator?: string): string | undefined {
     .replace(/CommandOrControl\+/g, 'Ctrl+')
 }
 
-function openObsGuide(resourcesRoot: string): void {
-  const candidates = [
-    join(resourcesRoot, 'docs', 'OBS.fr.md'),
-    join(resourcesRoot, '..', 'docs', 'OBS.fr.md'),
-  ]
-  const docPath = candidates.find((path) => existsSync(path))
-  if (docPath) {
-    void shell.openPath(docPath)
-    return
-  }
-  void dialog.showMessageBox({
-    type: 'info',
-    title: 'Guide OBS',
-    message: 'Guide OBS indisponible dans cette installation.',
-    detail:
-      'Consultez la documentation du dépôt VerseCast (docs/OBS.fr.md) pour configurer la source Navigateur transparente ou NDI.',
-    buttons: ['OK'],
-  })
-}
-
 function buildActionHandlers(options: ApplicationMenuOptions): Record<string, () => void> {
   return {
     'file.open-service': () => options.openServiceFile(),
@@ -152,7 +130,8 @@ function buildActionHandlers(options: ApplicationMenuOptions): Record<string, ()
     },
     'window.minimize': () => focusedWindow()?.minimize(),
     'window.close': () => focusedWindow()?.close(),
-    'help.obs-guide': () => openObsGuide(options.getResourcesRoot()),
+    'help.docs': () => options.openDocs(),
+    'help.obs-guide': () => options.openDocs('/docs/OBS.fr.html'),
     'help.user-data': () => {
       void shell.openPath(app.getPath('userData'))
     },
@@ -232,6 +211,8 @@ function buildMenuSections(options: ApplicationMenuOptions): MenuSectionDef[] {
   ]
 
   const helpItems: MenuSectionDef['items'] = [
+    { id: 'help.docs', label: 'Documentation VerseCast', accelerator: 'F1' },
+    'separator',
     { id: 'help.check-updates', label: 'Rechercher les mises à jour…' },
     'separator',
     { id: 'help.obs-guide', label: 'Guide OBS' },

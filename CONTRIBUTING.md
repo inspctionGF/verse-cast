@@ -96,7 +96,7 @@ Les tests couvrent notamment : versets, chants, recueils, services `.vsct`, cont
 
 ## Documentation
 
-Le site est généré par VitePress à partir des fichiers Markdown de `docs/`. Ne créez pas une seconde source de contenu : modifiez les fichiers `docs/*.md`.
+Le site est généré par VitePress à partir des fichiers Markdown de `docs/` et servi par l’application sous `/docs/`. Ne créez pas une seconde source de contenu : modifiez les fichiers `docs/*.md`. `npm run docs:build` reconstruit le site ; `npm run build`, `npm run dev` et `npm run dev:desktop` le construisent aussi.
 
 - Nouveaux documents en français.
 - Les documents en créole haïtien existants (`INSTALLATION.ht.md`, `OBS.ht.md`, `ONBOARDING-SCRIPT.ht.md`) sont préservés.

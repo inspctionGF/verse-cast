@@ -54,6 +54,13 @@
         ]
       },
       {
+        "from": "../../docs/.vitepress/dist",
+        "to": "docs",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
         "from": ".pack/server",
         "to": "server",
         "filter": [

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { LayoutGrid, ShieldCheck, Eraser, Eye, Frame, ImageOff, MonitorUp, Radio, Settings2, TriangleAlert, WifiOff, X } from 'lucide-react'
+import { BookOpen, LayoutGrid, ShieldCheck, Eraser, Eye, Frame, ImageOff, MonitorUp, Radio, Settings2, TriangleAlert, WifiOff, X } from 'lucide-react'
 import type {
   BookTreeItem,
   DisplayState,
@@ -1143,6 +1143,14 @@ function ControlDeck() {
     runCommand({ type: direction }).catch((error: unknown) => notify(error instanceof Error ? error.message : 'Action impossible.'))
   }
 
+  const openDocs = () => {
+    if (desktop?.openDocs) {
+      void desktop.openDocs()
+      return
+    }
+    window.open('/docs/', '_blank', 'noopener,noreferrer')
+  }
+
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
     if (event.defaultPrevented) return
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
@@ -1188,6 +1196,7 @@ function ControlDeck() {
       Escape: () => (confirming ? setConfirming(null) : toggleBlack()),
       c: () => setTransition('cut'),
       f: () => setTransition('fade'),
+      F1: openDocs,
       '?': () => setShowShortcuts(true),
     }
     if (/^[0-6]$/.test(key) && workspace === 'direct' && !event.altKey) {
@@ -1199,7 +1208,7 @@ function ControlDeck() {
     }
     const isArrow = key.startsWith('Arrow') && !control?.closest('[role="tablist"]')
     const action = isArrow ? () => moveInGrid(key) : actions[key]
-    if (!action || workspace === 'sorties' && !['b', 'Escape', '?'].includes(key)) return
+    if (!action || workspace === 'sorties' && !['b', 'Escape', '?', 'F1'].includes(key)) return
     event.preventDefault()
     if (event.repeat && !isArrow) return
     action()
@@ -1247,6 +1256,7 @@ function ControlDeck() {
     ...(desktop ? [{ id: 'project', label: 'Projeter sur un écran', run: () => setProjectionStageId(previewStageId) }] : []),
     { id: 'theme', label: appTheme === 'dark' ? 'Interface claire' : 'Interface sombre', run: toggleTheme },
     { id: 'prefs', label: 'Préférences', shortcut: 'Ctrl+,', run: () => openPreferences('general') },
+    { id: 'docs', label: 'Documentation', shortcut: 'F1', run: openDocs },
     { id: 'help', label: 'Raccourcis clavier', shortcut: '?', run: () => setShowShortcuts(true) },
   ]
 
@@ -1501,6 +1511,11 @@ function ControlDeck() {
         </button>
       </Tooltip>
       <BroadcastLinksPanel onOpenPreferences={openPreferences} />
+      <Tooltip label="Documentation (F1)">
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Documentation" onClick={openDocs}>
+          <BookOpen className="rg-icon" />
+        </button>
+      </Tooltip>
       <ThemeSwitcher />
       <UpdateButton />
       <Tooltip label="Préférences (Ctrl+,)">

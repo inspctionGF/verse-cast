@@ -124,7 +124,7 @@ Le serveur lit par défaut `https://versecast.tech/catalogue/` ; modifiez `CATAL
 
 ## Site de documentation
 
-Le site est généré par VitePress à partir des fichiers Markdown de `docs/` :
+Le site est généré par VitePress à partir des fichiers Markdown de `docs/` avec la base `/docs/` :
 
 ```bash
 npm run docs:dev
@@ -132,9 +132,11 @@ npm run docs:build
 npm run docs:preview
 ```
 
-`npm run docs:build` écrit le site statique dans `docs/.vitepress/dist/`. Le dossier `docs/` reste la seule source de contenu. Les documents racine `CONTRIBUTING.md`, `CHANGELOG.md` et `SECURITY.md` sont liés depuis le site vers GitHub ; ils ne sont pas dupliqués.
+`npm run docs:build` écrit le site statique dans `docs/.vitepress/dist/`. Le serveur le sert automatiquement sous `/docs/` lorsqu’il existe ; `npm run build` et les scripts `predev` le construisent avant le lancement. En application bureau empaquetée, le dossier est copié dans `resources/docs/` et le serveur le sert avec `DOCS_DIST`.
 
-Le site peut être publié sur n’importe quel hébergement statique (GitHub Pages, Netlify, serveur web classique). L’adresse officielle et le workflow de publication ne sont pas définis dans le dépôt : **à confirmer**.
+Le dossier `docs/` reste la seule source de contenu. Les documents racine `CONTRIBUTING.md`, `CHANGELOG.md` et `SECURITY.md` sont liés depuis le site vers GitHub ; ils ne sont pas dupliqués.
+
+Le site peut être publié sur n’importe quel hébergement statique (GitHub Pages, Netlify, serveur web classique). Pour un hébergement à la racine d’un domaine, adaptez `base` dans `docs/.vitepress/config.mts` (actuellement `/docs/`). L’adresse officielle et le workflow de publication ne sont pas définis dans le dépôt : **à confirmer**.
 
 ## Mises à jour de l’application bureau
 

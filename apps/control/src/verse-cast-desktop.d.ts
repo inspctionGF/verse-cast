@@ -65,6 +65,7 @@ export interface VerseCastDesktopBridge {
   onQuitDialogRequest: (callback: () => void) => () => void
   respondQuitDialog: (confirmed: boolean) => Promise<void>
   setAppTheme: (theme: 'light' | 'dark') => Promise<void>
+  openDocs: () => Promise<void>
   getNdiInfo: () => Promise<DesktopNdiInfo>
   stopNdi: () => Promise<void>
   restartNdi: () => Promise<void>

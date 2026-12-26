@@ -27,6 +27,7 @@ Le serveur charge le fichier `.env` situé à la racine du monorepo au démarrag
 | `TIMER_PATH` | Réglages et exécution du minuteur | Non | `timer.json` à côté de `settings.json` | `C:\VerseCast\data\timer.json` |
 | `CONTROL_DIST` | Build du panneau opérateur | Non | `<racine>/apps/control/dist` | `C:\VerseCast\apps\control\dist` |
 | `RENDERER_DIST` | Build de la sortie | Non | `<racine>/apps/renderer/dist` | `C:\VerseCast\apps\renderer\dist` |
+| `DOCS_DIST` | Build du site de documentation servi sous `/docs/` | Non | `<racine>/docs/.vitepress/dist` | `C:\VerseCast\docs` |
 | `CATALOG_URL` | Adresse du manifeste `index.json` du catalogue | Non | `https://versecast.tech/catalogue/` | `https://exemple.test/catalogue/` |
 | `GOOGLE_FONTS_API_KEY` | Clé Google Fonts Developer | Non | Aucune ; repli sur l’endpoint public de métadonnées | `cle-google-fonts-fictive` |
 | `VERSE_CAST_ROOT` | Racine d’exécution empaquetée ; influe sur les chemins utilisateur | Interne | Non définie en développement | `C:\Program Files\VerseCast NDI\resources` |

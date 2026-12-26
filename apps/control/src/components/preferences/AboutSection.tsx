@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react'
+import { BookOpen } from 'lucide-react'
 import { VERSECAST_COPYRIGHT, VERSECAST_CREDITS, VERSECAST_LICENSE_LABEL, VERSECAST_SUPPORT, type NetworkInfo } from '@verse-cast/shared'
+import { useVerseCastDesktop } from '../../hooks/useVerseCastDesktop'
 import { fetchNetworkInfo } from '../../lib/api'
 import { CopyButton, SettingGroup, SettingRow } from './layout'
 import { UpdatesSection } from './UpdatesSection'
 
 export function AboutSection({ appVersion, isDesktop }: { appVersion?: string | null; isDesktop: boolean }) {
   const [network, setNetwork] = useState<NetworkInfo | null>(null)
+  const desktop = useVerseCastDesktop()
   useEffect(() => {
     fetchNetworkInfo().then(setNetwork).catch(console.error)
   }, [])
+
+  function openDocs() {
+    if (desktop?.openDocs) {
+      void desktop.openDocs()
+      return
+    }
+    window.open('/docs/', '_blank', 'noopener,noreferrer')
+  }
 
   const diagnostic = network
     ? [
@@ -23,6 +34,12 @@ export function AboutSection({ appVersion, isDesktop }: { appVersion?: string | 
     <>
       <UpdatesSection appVersion={appVersion} />
       <SettingGroup title="Aide">
+        <SettingRow label="Documentation" hint="Guide intégré : installation, utilisation, OBS et dépannage">
+          <button type="button" className="rg-btn" onClick={openDocs}>
+            <BookOpen className="rg-icon-sm" aria-hidden="true" />
+            Ouvrir
+          </button>
+        </SettingRow>
         {VERSECAST_SUPPORT.channels.map((channel) => (
           <SettingRow key={channel.label} label={channel.label}>
             {channel.href ? (

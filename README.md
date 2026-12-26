@@ -78,13 +78,15 @@ npm run dist:desktop:publish
 
 ## Documentation
 
-La documentation complète est dans [`docs/`](docs/). Elle est également publiée comme site statique généré à partir des mêmes fichiers Markdown :
+La documentation complète est dans [`docs/`](docs/). Elle est également publiée comme site statique généré à partir des mêmes fichiers Markdown et servi par l’application sous `/docs/` (bouton **Documentation** ou `F1` dans la régie, menu **Aide → Documentation VerseCast** dans le bureau) :
 
 ```bash
 npm run docs:dev
 npm run docs:build
 npm run docs:preview
 ```
+
+En développement, le site est accessible sur `http://localhost:3848/docs/` ; en production unifiée et en application bureau, sur `http://localhost:3847/docs/`.
 
 Pages principales :
 

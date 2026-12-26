@@ -17,5 +17,6 @@ export const SHORTCUTS: ReadonlyArray<{ keys: readonly string[]; label: string }
   { keys: ['Ctrl+B'], label: 'Afficher ou masquer le navigateur' },
   { keys: ['Ctrl+I'], label: "Afficher ou masquer l'inspecteur" },
   { keys: ['Ctrl+,'], label: 'Préférences' },
+  { keys: ['F1'], label: 'Ouvrir la documentation' },
   { keys: ['?'], label: 'Afficher cette aide' },
 ]

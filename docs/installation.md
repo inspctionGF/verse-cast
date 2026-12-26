@@ -81,7 +81,7 @@ La base est ouverte en lecture seule par le serveur. `data/bible.sqlite` est ign
 npm run dev
 ```
 
-Le script `predev` libère les ports 3847 à 3849, puis compile `@verse-cast/shared`. Il refuse de démarrer si l’application installée est ouverte. Le serveur écoute sur `PORT=3847` et le mode multi-ports est activé par `VERSE_CAST_MULTI_DEV=1`.
+Le script `predev` libère les ports 3847 à 3849, compile `@verse-cast/shared` et construit le site de documentation. Il refuse de démarrer si l’application installée est ouverte. Le serveur écoute sur `PORT=3847` et le mode multi-ports est activé par `VERSE_CAST_MULTI_DEV=1`.
 
 **Résultat attendu :**
 
@@ -94,6 +94,7 @@ Le script `predev` libère les ports 3847 à 3849, puis compile `@verse-cast/sha
 | Compagnon | http://localhost:3848/companion |
 | Design | http://localhost:3848/designer |
 | Minuteur | http://localhost:3848/minuteur |
+| Documentation | http://localhost:3848/docs/ |
 
 Vérifiez l’API :
 
@@ -121,9 +122,9 @@ npm start
 
 **Résultat attendu :**
 
-- `npm run build` produit `packages/shared/dist`, `apps/control/dist`, `apps/renderer/dist`, `packages/server/dist` et `apps/desktop/dist` ;
+- `npm run build` produit `packages/shared/dist`, `apps/control/dist`, `apps/renderer/dist`, `packages/server/dist`, `apps/desktop/dist` et le site de documentation dans `docs/.vitepress/dist` ;
 - `npm start` démarre `packages/server/dist/index.js` sur le port `3847` ;
-- toutes les pages sont accessibles sur `http://localhost:3847/` : `/`, `/output/`, `/monitor`, `/companion`, `/dock`, `/designer`, `/minuteur` ;
+- toutes les pages sont accessibles sur `http://localhost:3847/` : `/`, `/output/`, `/monitor`, `/companion`, `/dock`, `/designer`, `/minuteur` et `/docs/` ;
 - les médias importés sont servis sous `/uploads/` et les fonds fournis sous `/fonds/`.
 
 Le serveur écoute par défaut sur `0.0.0.0`. Réservez l’accès au réseau local de l’église et n’exposez pas directement le port sur Internet. Voir [Déploiement](deploiement.md) et [Configuration](configuration.md).

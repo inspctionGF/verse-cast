@@ -71,6 +71,7 @@ const SERVER_RESTART_HEALTH_INTERVAL_MS = 500
 const SERVER_STABLE_MS = 30_000
 
 let controlWindow: BrowserWindow | null = null
+let docsWindow: BrowserWindow | null = null
 let splashWindow: BrowserWindow | null = null
 let stageOutputs: StageOutputController | null = null
 let pastorMonitor: PastorMonitorController | null = null
@@ -192,6 +193,10 @@ ipcMain.handle('desktop:quit-dialog-result', (_event, confirmed: boolean) => {
 ipcMain.handle('desktop:set-app-theme', (_event, theme: unknown) => {
   if (theme !== 'light' && theme !== 'dark') return
   applyControlTitleBarTheme(theme)
+})
+
+ipcMain.handle('desktop:open-docs', () => {
+  openDocsWindow()
 })
 
 ipcMain.handle('desktop:ndi-get-info', () => getDesktopNdiInfo())
@@ -347,6 +352,40 @@ function openPreferencesModal(section = 'ndi'): void {
   controlWindow.webContents.send('desktop:open-preferences', section)
 }
 
+function openDocsWindow(target = '/docs/'): void {
+  const path = target.startsWith('/docs') ? target : `/docs/${target.replace(/^\/+/, '')}`
+  const url = `${getApiBase()}${path}`
+  if (docsWindow && !docsWindow.isDestroyed()) {
+    void docsWindow.loadURL(url)
+    docsWindow.show()
+    docsWindow.focus()
+    return
+  }
+  const appIcon = resolveAppIconPath()
+  const win = new BrowserWindow({
+    width: 1200,
+    height: 860,
+    minWidth: 820,
+    minHeight: 560,
+    title: 'VerseCast — Documentation',
+    autoHideMenuBar: true,
+    backgroundColor: APP_TITLE_BAR_THEMES.dark.backgroundColor,
+    show: false,
+    ...(appIcon ? { icon: appIcon } : {}),
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    },
+  })
+  docsWindow = win
+  win.once('ready-to-show', () => win.show())
+  win.on('closed', () => {
+    if (docsWindow === win) docsWindow = null
+  })
+  void win.loadURL(url)
+}
+
 function getResourcesRoot(): string {
   if (app.isPackaged) {
     return process.resourcesPath
@@ -440,6 +479,7 @@ function buildServerEnv(): NodeJS.ProcessEnv {
     AGENDAS_PATH: agendasPath,
     CONTROL_DIST: join(resourcesRoot, 'control'),
     RENDERER_DIST: join(resourcesRoot, 'renderer'),
+    DOCS_DIST: join(resourcesRoot, 'docs'),
     NODE_PATH: join(resourcesRoot, 'node_modules'),
   }
 }
@@ -888,6 +928,7 @@ app.whenReady().then(async () => {
       },
       openPreferences: () => openPreferencesModal('general'),
       openAbout: () => openPreferencesModal('about'),
+      openDocs: openDocsWindow,
       checkForUpdates: () => {
         openPreferencesModal('about')
         void checkForAppUpdates()

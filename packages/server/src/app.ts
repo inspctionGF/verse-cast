@@ -15,6 +15,7 @@ import {
   getAssetsPath,
   getBundledMediaPath,
   getControlDistPath,
+  getDocsDistPath,
   getRendererDistPath,
 } from './paths.js'
 import {
@@ -55,6 +56,7 @@ export interface VerseCastServer {
 export async function createServer(options: ServerOptions = {}): Promise<VerseCastServer> {
   const CONTROL_DIST = getControlDistPath()
   const RENDERER_DIST = getRendererDistPath()
+  const DOCS_DIST = getDocsDistPath()
   const ASSETS_DIR = getAssetsPath()
   const port = options.port ?? Number(process.env.PORT ?? VERSE_CAST_API_PORT)
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
@@ -122,6 +124,11 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
   }
 
   await app.register(fastifyStatic, { root: getBundledMediaPath(), prefix: '/fonds/', decorateReply: false })
+
+  if (existsSync(DOCS_DIST)) {
+    await app.register(fastifyStatic, { root: DOCS_DIST, prefix: '/docs/', decorateReply: false })
+    app.get('/docs', async (_request, reply) => reply.redirect('/docs/'))
+  }
 
   app.get('/ws', { websocket: true }, (socket) => {
     wsHub.add(socket)

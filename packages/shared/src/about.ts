@@ -51,8 +51,8 @@ export const VERSECAST_SUPPORT = {
     'Pour l\'installation, la configuration OBS/NDI ou le dépannage réseau, consultez la documentation incluse ou contactez Jean Kemy Morose.',
   channels: [
     {
-      label: 'Documentation',
-      value: 'docs/INSTALLATION.fr.md · docs/OBS.fr.md',
+      label: 'Documentation sur GitHub',
+      value: 'Guide et dépôt',
       href: `${VERSECAST_REPO_URL}/tree/main/docs`,
     },
     {
