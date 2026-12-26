@@ -234,126 +234,128 @@ export function ImportDialog({
             </div>
 
             {tab === 'songbooks' ? (
-              <>
-                {songbooks.length === 0 ? (
-                  <p className="rg-empty">Aucun recueil disponible dans le catalogue.</p>
-                ) : (
-                  <ul className="rg-bible-files vc-scroll" aria-label="Recueils du catalogue">
-                    {songbooks.map((item) => (
-                      <li key={item.id}>
-                        <label className="rg-bible-check">
-                          <input
-                            type="checkbox"
-                            checked={selectedSongbooks.has(item.id)}
-                            disabled={importing || busy}
-                            onChange={() => toggle(setSelectedSongbooks, item.id)}
-                          />
-                          <span className="rg-bible-file-name">{item.name}</span>
-                          <span className="rg-bible-file-meta">
-                            {[item.abbreviation, `${item.songs} chants`, item.language, formatBytes(item.size), item.installed ? 'Installé' : '']
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="rg-bible-upload">
-                  <button type="button" className="rg-btn" disabled={importing || busy} onClick={() => songFileRef.current?.click()}>
-                    <Upload className="rg-icon-sm" aria-hidden="true" />
-                    Choisir des fichiers sur cet ordinateur
-                  </button>
-                  <span className="rg-hint">Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc ou bases EasyWorship</span>
-                  <input
-                    ref={songFileRef}
-                    type="file"
-                    accept=".docx,.pptx,.rtf,.txt,.lrc,.ldsong,.vpc,.db"
-                    multiple
-                    hidden
-                    onChange={(event) => {
-                      const picked = [...(event.target.files ?? [])]
-                      event.target.value = ''
-                      void importLocalSongs(picked)
-                    }}
-                  />
-                </div>
-              </>
+              songbooks.length === 0 ? (
+                <p className="rg-empty">Aucun recueil disponible dans le catalogue.</p>
+              ) : (
+                <ul className="rg-bible-files vc-scroll" aria-label="Recueils du catalogue">
+                  {songbooks.map((item) => (
+                    <li key={item.id}>
+                      <label className="rg-bible-check">
+                        <input
+                          type="checkbox"
+                          checked={selectedSongbooks.has(item.id)}
+                          disabled={importing || busy}
+                          onChange={() => toggle(setSelectedSongbooks, item.id)}
+                        />
+                        <span className="rg-bible-file-name">{item.name}</span>
+                        <span className="rg-bible-file-meta">
+                          {[item.abbreviation, `${item.songs} chants`, item.language, formatBytes(item.size), item.installed ? 'Installé' : '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )
             ) : (
-              <>
-                {bibles.length === 0 ? (
-                  <p className="rg-empty">Aucune Bible disponible dans le catalogue.</p>
-                ) : (
-                  <ul className="rg-bible-files vc-scroll" aria-label="Bibles du catalogue">
-                    {bibles.map((item) => (
-                      <li key={item.id}>
-                        <label className="rg-bible-check">
-                          <input
-                            type="checkbox"
-                            checked={selectedBibles.has(item.id)}
-                            disabled={importing || busy}
-                            onChange={() => toggle(setSelectedBibles, item.id)}
-                          />
-                          <span className="rg-bible-file-name">
-                            {item.code} — {item.name}
-                          </span>
-                          <span className="rg-bible-file-meta">
-                            {[`${item.books} livres`, `${item.verses} versets`, item.language, formatBytes(item.size), item.installed ? 'Installée' : '']
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="rg-bible-upload">
-                  <button type="button" className="rg-btn" disabled={importing || busy} onClick={() => bibleFileRef.current?.click()}>
-                    <BookPlus className="rg-icon-sm" aria-hidden="true" />
-                    Choisir des fichiers .vpc ou .json
-                  </button>
-                  <input
-                    ref={bibleFileRef}
-                    type="file"
-                    accept=".vpc,.json"
-                    multiple
-                    hidden
-                    onChange={(event) => {
-                      const picked = [...(event.target.files ?? [])]
-                      event.target.value = ''
-                      void importLocalBibles(picked)
-                    }}
-                  />
-                </div>
-                {imported.length > 0 ? (
-                  <section className="rg-bible-imported" aria-label="Traductions importées">
-                    <h3 className="rg-label">Traductions importées</h3>
-                    <ul className="vc-scroll">
-                      {imported.map((translation) => (
-                        <li key={translation.code}>
-                          <span className="rg-bible-result-info">
-                            <strong>
-                              {translation.code} — {translation.name}
-                            </strong>
-                            <small>{translation.language}</small>
-                          </span>
-                          <button
-                            type="button"
-                            className="rg-btn rg-btn-icon rg-btn-quiet"
-                            data-tip="Supprimer cette traduction importée"
-                            aria-label={`Supprimer ${translation.name}`}
-                            disabled={importing || busy}
-                            onClick={() => removeTranslation(translation)}
-                          >
-                            <Trash2 className="rg-icon-sm" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ) : null}
-              </>
+              bibles.length === 0 ? (
+                <p className="rg-empty">Aucune Bible disponible dans le catalogue.</p>
+              ) : (
+                <ul className="rg-bible-files vc-scroll" aria-label="Bibles du catalogue">
+                  {bibles.map((item) => (
+                    <li key={item.id}>
+                      <label className="rg-bible-check">
+                        <input
+                          type="checkbox"
+                          checked={selectedBibles.has(item.id)}
+                          disabled={importing || busy}
+                          onChange={() => toggle(setSelectedBibles, item.id)}
+                        />
+                        <span className="rg-bible-file-name">
+                          {item.code} — {item.name}
+                        </span>
+                        <span className="rg-bible-file-meta">
+                          {[`${item.books} livres`, `${item.verses} versets`, item.language, formatBytes(item.size), item.installed ? 'Installée' : '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )
             )}
+          </>
+        )}
+
+        {tab === 'songbooks' ? (
+          <div className="rg-bible-upload">
+            <button type="button" className="rg-btn" disabled={importing || busy} onClick={() => songFileRef.current?.click()}>
+              <Upload className="rg-icon-sm" aria-hidden="true" />
+              Choisir des fichiers sur cet ordinateur
+            </button>
+            <span className="rg-hint">Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc ou bases EasyWorship</span>
+            <input
+              ref={songFileRef}
+              type="file"
+              accept=".docx,.pptx,.rtf,.txt,.lrc,.ldsong,.vpc,.db"
+              multiple
+              hidden
+              onChange={(event) => {
+                const picked = [...(event.target.files ?? [])]
+                event.target.value = ''
+                void importLocalSongs(picked)
+              }}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="rg-bible-upload">
+              <button type="button" className="rg-btn" disabled={importing || busy} onClick={() => bibleFileRef.current?.click()}>
+                <BookPlus className="rg-icon-sm" aria-hidden="true" />
+                Choisir des fichiers .vpc ou .json
+              </button>
+              <input
+                ref={bibleFileRef}
+                type="file"
+                accept=".vpc,.json"
+                multiple
+                hidden
+                onChange={(event) => {
+                  const picked = [...(event.target.files ?? [])]
+                  event.target.value = ''
+                  void importLocalBibles(picked)
+                }}
+              />
+            </div>
+            {imported.length > 0 ? (
+              <section className="rg-bible-imported" aria-label="Traductions importées">
+                <h3 className="rg-label">Traductions importées</h3>
+                <ul className="vc-scroll">
+                  {imported.map((translation) => (
+                    <li key={translation.code}>
+                      <span className="rg-bible-result-info">
+                        <strong>
+                          {translation.code} — {translation.name}
+                        </strong>
+                        <small>{translation.language}</small>
+                      </span>
+                      <button
+                        type="button"
+                        className="rg-btn rg-btn-icon rg-btn-quiet"
+                        data-tip="Supprimer cette traduction importée"
+                        aria-label={`Supprimer ${translation.name}`}
+                        disabled={importing || busy}
+                        onClick={() => removeTranslation(translation)}
+                      >
+                        <Trash2 className="rg-icon-sm" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </>
         )}
 

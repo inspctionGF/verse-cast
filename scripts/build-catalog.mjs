@@ -116,4 +116,4 @@ try {
 } catch (error) {
   console.warn(`Archive ZIP non créée : ${error instanceof Error ? error.message : error}`)
 }
-console.log('Téléversez le contenu de ce dossier dans public_html/catalogue/ sur versecast.tech.')
+console.log('Copiez le contenu de ce dossier dans public/catalogue/ du site versecast.tech, puis redéployez le site.')
