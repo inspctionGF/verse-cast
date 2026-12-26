@@ -20,6 +20,8 @@ Ce fichier recense les incohérences et problèmes observés lors de l’explora
 | C14 | Installation hors ligne | Le fonctionnement hors ligne est réel après installation, mais `npm run db:import` nécessite un accès réseau au premier import si le cache et la base sont absents. | Précision ajoutée dans README, installation et FAQ. | Documenté |
 | C15 | `docs/LANDING-PAGE.fr.md`, `docs/SITE-WEB.fr.md`, `docs/CHECKLIST-PILOTE.fr.md` | Documents historiques/annexes avec versions 1.0.x, libellés ou parcours antérieurs. | Conservés comme annexes, signalés comme non contractuels dans l’index ; versions non mises à jour. | À confirmer |
 | C16 | `VerseCast_NDI_PRD.md` | Document de spécification en anglais, version 1.0, potentiellement divergent du code 1.1.1. | Conservé comme référence historique ; statut à confirmer (Q11). | À confirmer |
+| C17 | `packages/bible-data/src/import.ts`, `package.json` | `npm run db:import` lit `@verse-cast/shared` depuis `dist` ; dans un clone vierge, il échoue si `npm run build -w @verse-cast/shared` n’a pas été exécuté avant. | Guide d’installation, README et CONTRIBUTING ajoutent la compilation de `shared` avant `db:import`. | Documenté ; script à améliorer éventuellement |
+| C18 | `package-lock.json`, npm 12 | Avec une configuration npm 12 qui bloque les dépendances Git (`allow-git=none`), `npm install` échoue sur `@electron/node-gyp` (`EALLOWGIT`). L’option `--allow-git=all` a permis l’installation dans la vérification. | Signalé dans installation, README et CONTRIBUTING. Ne pas modifier la politique npm globale sans décision explicite. | Documenté ; configuration à confirmer |
 
 ## Remarque sur les tests de la phase 4
 

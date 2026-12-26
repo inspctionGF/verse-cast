@@ -4,7 +4,7 @@ Les questions ci-dessous sont marquées « À CONFIRMER » dans la documentation
 
 | ID | Question | Contexte / éléments observés | Statut |
 |---|---|---|---|
-| Q1 | Quelle est la version minimale officielle de Node.js et de npm ? | La documentation existante annonce Node.js 20+ et npm 10+ ; aucun champ `engines` n’est présent ; la CI utilise Node.js 22 ; npm 12 a été observé sur le poste de vérification. | À CONFIRMER |
+| Q1 | Quelle est la version minimale officielle de Node.js et de npm ? | La documentation existante annonce Node.js 20+ et npm 10+ ; aucun champ `engines` n’est présent ; la CI utilise Node.js 22 ; npm 12 a été observé sur le poste de vérification et demande `--allow-git=all` lorsque les dépendances Git sont bloquées. | À CONFIRMER |
 | Q2 | Quelle version doit être affichée comme version de référence ? | La racine, le serveur, le contrôle, le renderer et le shared sont en `1.0.0` ; `apps/desktop/package.json` et `RELEASE_NOTES.md` sont en `1.1.1` ; les tags montent jusqu’à `v1.1.1`. | À CONFIRMER |
 | Q3 | Quels systèmes d’exploitation sont officiellement supportés ? | La documentation parle de Windows/macOS et de Linux en développement ; `electron-builder` configure Windows NSIS, macOS DMG et Linux AppImage/deb. | À CONFIRMER |
 | Q4 | Quels sont les prérequis NDI exacts ? | Le code utilise `@stagetimerio/grandiose`, mentionne NDI Tools et un runtime NDI ; la documentation existante parle du SDK NDI. | À CONFIRMER |

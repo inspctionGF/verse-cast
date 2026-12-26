@@ -40,9 +40,25 @@ Pour une installation reproductible à partir du verrouillage :
 npm ci
 ```
 
-**Résultat attendu :** `node_modules/` est créé et la commande se termine sans erreur. Les modules natifs `better-sqlite3` et, pour le bureau, `@stagetimerio/grandiose` sont installés.
+Avec npm 12 et une configuration qui bloque les dépendances Git, l’installation peut échouer avec `EALLOWGIT` : `electron-builder` dépend de `@electron/node-gyp` via une URL Git verrouillée dans `package-lock.json`. Dans ce cas, utilisez :
 
-### 3. Construire la base biblique
+```bash
+npm install --allow-git=all
+```
+
+**Résultat attendu :** `node_modules/` est créé et la commande se termine sans erreur. Les modules natifs `better-sqlite3` et, pour le bureau, `@stagetimerio/grandiose` sont installés. Des avertissements `install-scripts` peuvent apparaître avec npm 12 ; les builds et les tests ont fonctionné dans la vérification.
+
+### 3. Compiler les types partagés
+
+```bash
+npm run build -w @verse-cast/shared
+```
+
+`packages/shared` est consommé depuis `dist` par le serveur et par `db:import`. Sans cette étape, `npm run db:import` échoue avec `Cannot find module .../@verse-cast/shared/dist/index.js`.
+
+**Résultat attendu :** `packages/shared/dist/index.js` et les fichiers de déclaration sont générés.
+
+### 4. Construire la base biblique
 
 ```bash
 npm run db:import
@@ -59,7 +75,7 @@ Cette commande exécute `packages/bible-data/src/import.ts`. Elle télécharge l
 
 La base est ouverte en lecture seule par le serveur. `data/bible.sqlite` est ignoré par Git.
 
-### 4. Lancer le mode développement
+### 5. Lancer le mode développement
 
 ```bash
 npm run dev
@@ -87,7 +103,7 @@ curl http://localhost:3847/api/health
 
 **Résultat attendu :** `{"ok":true}`.
 
-### 5. Vérifier le fonctionnement
+### 6. Vérifier le fonctionnement
 
 Ouvrez http://localhost:3848, recherchez `Jean 3:16`, sélectionnez un résultat et utilisez **Envoyer** ou la touche `Entrée`. La sortie doit afficher le verset sur http://localhost:3849/output/.
 
@@ -97,6 +113,7 @@ Le mode production sert toutes les interfaces depuis le seul port API. Il est ad
 
 ```bash
 npm install
+npm run build -w @verse-cast/shared
 npm run db:import
 npm run build
 npm start

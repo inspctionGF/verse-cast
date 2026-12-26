@@ -16,11 +16,12 @@ Merci de votre intérêt pour VerseCast NDI. Ce guide présente l’installation
 git clone https://github.com/inspctionGF/verse-cast.git
 cd verse-cast
 npm install
+npm run build -w @verse-cast/shared
 npm run db:import
 npm run dev
 ```
 
-Consultez [docs/installation.md](docs/installation.md) pour les prérequis, les modes de lancement et les résultats attendus. `npm run db:import` nécessite Internet la première fois.
+Consultez [docs/installation.md](docs/installation.md) pour les prérequis, les modes de lancement et les résultats attendus. `npm run db:import` nécessite Internet la première fois et lit `@verse-cast/shared` depuis `dist`. Avec npm 12, si `npm install` renvoie `EALLOWGIT`, utilisez `npm install --allow-git=all` (dépendance Git `@electron/node-gyp`).
 
 ## Structure du projet
 

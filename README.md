@@ -29,9 +29,12 @@ Prérequis : Node.js 22 recommandé (version utilisée en CI), npm 10 ou plus r�
 git clone https://github.com/inspctionGF/verse-cast.git
 cd verse-cast
 npm install
+npm run build -w @verse-cast/shared
 npm run db:import
 npm run dev
 ```
+
+Avec npm 12 et une configuration qui bloque les dépendances Git, `npm install` peut échouer avec `EALLOWGIT` à cause de `@electron/node-gyp` (dépendance de `electron-builder`). Dans ce cas, utilisez `npm install --allow-git=all`.
 
 URLs de développement :
 
