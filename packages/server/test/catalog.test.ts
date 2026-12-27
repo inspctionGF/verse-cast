@@ -142,7 +142,8 @@ test('un site sans catalogue est distingué d’une panne de connexion', async (
   const { clearCatalogCache } = await import('../src/catalog.js')
   clearCatalogCache()
   const missing = (await server.call('GET', '/api/catalog')).body
-  assert.match(missing.error, /pas publié/i)
+  assert.match(missing.error, /pas encore disponible/i)
+  assert.doesNotMatch(JSON.stringify(missing), /https?:/)
   assert.deepEqual(missing.songbooks, [])
   process.env.CATALOG_URL = catalogUrl
   clearCatalogCache()
@@ -154,6 +155,7 @@ test('un catalogue injoignable laisse l’import local possible', async () => {
   clearCatalogCache()
   const offline = (await server.call('GET', '/api/catalog')).body
   assert.match(offline.error, /injoignable/i)
+  assert.doesNotMatch(JSON.stringify(offline), /https?:/)
   assert.deepEqual(offline.songbooks, [])
   assert.equal((await server.call('POST', '/api/catalog/import', { songbooks: ['recueil-chiffre'] })).status, 502)
   process.env.CATALOG_URL = catalogUrl

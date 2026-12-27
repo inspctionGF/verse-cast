@@ -13,7 +13,7 @@ import {
 import { useDesktopDisplays } from '../../hooks/useDesktopDisplays'
 import { useNdiState } from '../../hooks/useNdiState'
 import { syncStage } from '../../lib/api'
-import { receptionOf, stageOutputUrl } from '../../lib/stage-outputs'
+import { projectionLabel, receptionOf, stageOutputUrl } from '../../lib/stage-outputs'
 import { Combobox } from '../Combobox'
 import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
@@ -175,7 +175,7 @@ export function OutputsMatrix({
               </button>
             ))}
           </div>
-          <div className="rg-canvas-menu">
+          <div className="rg-canvas-menu" data-tour="add-output">
             <button type="button" className="rg-btn" disabled={full} aria-expanded={adding} data-tip={full ? `Maximum ${MAX_STAGES} sorties` : 'Ajouter une sortie'} onClick={() => setAdding(!adding)}>
               <Plus className="rg-icon-sm" aria-hidden="true" />
               Ajouter
@@ -210,7 +210,7 @@ export function OutputsMatrix({
             reception={reception(current)}
             themeOptions={themeOptions}
             translationOptions={translationOptions}
-            display={isDesktop ? (displays.find((item) => item.id === current.electron?.displayId)?.label ?? '') : null}
+            display={isDesktop ? projectionLabel(current, displays) : null}
             deletable={stages.length > 1}
             onToggleLive={onToggleLive}
             onUpdateStage={onUpdateStage}
@@ -246,7 +246,6 @@ export function OutputsMatrix({
                 const ndi = ndiStates[stage.id] ?? null
                 const received = reception(stage)
                 const role = stageRole(stage)
-                const display = displays.find((item) => item.id === stage.electron?.displayId)
                 return (
                   <tr key={stage.id}>
                     <th scope="row">
@@ -354,7 +353,7 @@ export function OutputsMatrix({
                       <td>
                         <button type="button" className="rg-btn" onClick={() => onOpenProjection(stage.id)}>
                           <MonitorPlay className="rg-icon-sm" aria-hidden="true" />
-                          {display?.label ?? 'Choisir'}
+                          {projectionLabel(stage, displays) || 'Choisir'}
                         </button>
                       </td>
                     ) : null}

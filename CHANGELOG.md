@@ -2,6 +2,35 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## 1.2.0
+
+Projection sur plusieurs écrans, arrière-plan et visite guidée.
+
+### Projection sur plusieurs écrans
+
+- **Plusieurs écrans par sortie** : une fenêtre par écran choisi ; un écran n’appartient qu’à une sortie.
+- **Identifier les écrans** : numéro affiché quelques secondes sur chaque écran.
+- **Arrêt séparé** : écran par écran, ou tous à la fois.
+- **Reprendre la dernière projection** : les derniers écrans validés sont gardés, même après un arrêt.
+- **Limite** : 12 sorties au lieu de 6 ; touches `1` à `9` pour cibler un envoi.
+- **Réglages et API** : `electron.displayIds` et `electron.lastDisplayIds` remplacent `electron.displayId`, converti à la lecture.
+
+### Application bureau
+
+- **Arrière-plan** : icône près de l’horloge, fermeture sans arrêt de la diffusion, ouverture avec la session (Windows et macOS).
+- **Désinstallation** : l’entrée de démarrage de Windows est effacée, sauf lors d’une mise à jour.
+- **Écran de démarrage** : nouveau visuel, résultat réel de chaque étape, police et photo embarquées.
+
+### Visite guidée et nouveautés
+
+- **Visite guidée** : six chapitres couvrant les cinq espaces et les outils, reprise à l’étape interrompue, bouton **Aide** dans chaque espace.
+- **Nouveautés** : annonces non bloquantes, affichées une fois et consultables depuis `Ctrl+K`.
+- **Direct protégé** : rien ne s’ouvre seul si du contenu est à l’antenne au lancement.
+
+### Catalogue en ligne
+
+- **Indisponibilité** : messages sans détail technique, import de fichiers locaux rappelé.
+
 ## 1.1.2
 
 Documentation intégrée, ajustement des textes à leur cadre et réglages dans des volets.
@@ -73,7 +102,7 @@ Télécharger `VerseCast-NDI-1.1.1-Setup.exe` dans la release, puis suivre l’a
 
 ## Versions antérieures
 
-Tags présents dans le dépôt : `v1.0.1`, `v1.0.5`, `v1.0.6`, `v1.0.7`, `v1.0.8`, `v1.0.9`, `v1.1.0`, `v1.1.1`.
+Tags présents dans le dépôt : `v1.0.1`, `v1.0.5`, `v1.0.6`, `v1.0.7`, `v1.0.8`, `v1.0.9`, `v1.1.0`, `v1.1.1`, `1.1.2`.
 
 Les notes détaillées des versions antérieures ne sont pas toutes présentes dans `RELEASE_NOTES.md`. Consultez les releases GitHub du dépôt pour l’historique complet. **À CONFIRMER** : faut-il reconstituer ces entrées à partir des tags et des pull requests ?
 

@@ -4,7 +4,7 @@ import type { DisplayState, DisplayTransition, ThemeConfig, VersePayload } from 
 
 export const DEFAULT_STAGE_ID = 'main'
 export const STREAM_STAGE_ID = 'stream'
-export const MAX_STAGES = 6
+export const MAX_STAGES = 12
 
 export interface StageContentOverride {
   translation?: string | null
@@ -46,7 +46,10 @@ export interface StageNdiConfig {
 
 export interface StageElectronConfig {
   openOnStart: boolean
-  displayId?: string | null
+  /** Écrans physiques où cette sortie est projetée, même débranchés. */
+  displayIds?: string[]
+  /** Derniers écrans validés par l'opérateur, pour « Reprendre » ; un arrêt ne les efface pas. */
+  lastDisplayIds?: string[]
 }
 
 export interface StageConfig {
@@ -145,7 +148,7 @@ export function createDefaultStages(activeThemeId = 'default'): StageConfig[] {
       },
       electron: {
         openOnStart: false,
-        displayId: null,
+        displayIds: [],
       },
     },
     {
@@ -168,7 +171,7 @@ export function createDefaultStages(activeThemeId = 'default'): StageConfig[] {
       },
       electron: {
         openOnStart: false,
-        displayId: null,
+        displayIds: [],
       },
     },
   ]

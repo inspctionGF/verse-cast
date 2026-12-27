@@ -88,7 +88,8 @@ const updateStageBody = z.object({
   electron: z
     .object({
       openOnStart: z.boolean().optional(),
-      displayId: z.string().nullable().optional(),
+      displayIds: z.array(z.string().min(1)).max(64).optional(),
+      lastDisplayIds: z.array(z.string().min(1)).max(64).optional(),
     })
     .optional(),
 })

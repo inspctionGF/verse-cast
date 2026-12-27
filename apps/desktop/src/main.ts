@@ -2,7 +2,7 @@ import { autoUpdater as nativeUpdater, app, BrowserWindow, dialog, ipcMain, scre
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { existsSync, mkdirSync, createWriteStream } from 'node:fs'
+import { existsSync, mkdirSync, createWriteStream, readdirSync, readFileSync } from 'node:fs'
 import {
   VERSE_CAST_API_PORT,
   VERSE_CAST_CONTROL_PORT,
@@ -11,10 +11,12 @@ import {
 import { StageOutputController } from './stage-output-controller.js'
 import { PastorMonitorController } from './pastor-monitor-controller.js'
 import { listInstalledFonts } from './system-fonts.js'
+import { identifyDisplays } from './display-identifier.js'
 import { hasExternalDisplay, listDesktopDisplays } from './displays.js'
 import { applyNdiAutoStart, getDesktopNdiInfo, reportNdiInfoToServer } from './ndi/desktop-api.js'
 import { installApplicationMenu, getDesktopMenuSections, runDesktopMenuAction } from './menu.js'
 import { resolveAppIconPath } from './app-icon.js'
+import { BackgroundMode } from './background-mode.js'
 import { createServerWatchdog, type ServerWatchdog } from './server-watchdog.js'
 import { findServiceFile, ServiceFiles } from './service-files.js'
 import {
@@ -23,11 +25,11 @@ import {
   checkForAppUpdates,
 } from './updater.js'
 import {
-  SPLASH_STEPS,
+  SPLASH_SIZE,
   SPLASH_TIMING,
   buildSplashHtml,
-  type SplashStepId,
 } from './splash.js'
+import { describeBible, describeNdi, describeOutputs, describeSongs } from './splash-status.js'
 
 const INTEGRATED_TITLE_BAR_HEIGHT = 40
 
@@ -78,10 +80,18 @@ let pastorMonitor: PastorMonitorController | null = null
 let serverProcess: ChildProcess | null = null
 let serverWatchdog: ServerWatchdog | null = null
 let isQuitting = false
+let startupDone = false
+/** Lancé par le système sans fenêtre ; un double-clic pendant le démarrage l'annule. */
+let startHidden = false
 
 const serviceFiles = new ServiceFiles({
   apiBase: `http://localhost:${PORT}`,
   getControlWindow: () => controlWindow,
+})
+
+const background = new BackgroundMode({
+  getWindow: () => controlWindow,
+  quit: () => void requestQuit(controlWindow),
 })
 
 // Une seule régie à la fois : un second lancement lui transmet son fichier. La sortie seule n'est pas concernée.
@@ -97,9 +107,8 @@ app.on('second-instance', (_event, argv, cwd) => {
     serviceFiles.open(file)
     return
   }
-  if (!controlWindow || controlWindow.isDestroyed() || !controlWindow.isVisible()) return
-  if (controlWindow.isMinimized()) controlWindow.restore()
-  controlWindow.focus()
+  if (startupDone) background.show()
+  else startHidden = false
 })
 
 // macOS transmet un double-clic par cet événement, parfois avant que l'application soit prête.
@@ -109,7 +118,8 @@ app.on('open-file', (event, path) => {
 })
 
 ipcMain.handle('desktop:service-file-take', () => serviceFiles.take())
-let pendingQuitResolver: ((confirmed: boolean) => void) | null = null
+type QuitChoice = 'cancel' | 'background' | 'quit'
+let pendingQuitResolver: ((choice: QuitChoice) => void) | null = null
 
 const nativeQuitDialogOptions = {
   type: 'question' as const,
@@ -122,12 +132,12 @@ const nativeQuitDialogOptions = {
   noLink: true,
 }
 
-async function showNativeQuitDialog(parent?: BrowserWindow | null): Promise<boolean> {
-  const parentWindow = parent && !parent.isDestroyed() ? parent : null
+async function showNativeQuitDialog(parent?: BrowserWindow | null): Promise<QuitChoice> {
+  const parentWindow = parent && !parent.isDestroyed() && parent.isVisible() ? parent : null
   const { response } = parentWindow
     ? await dialog.showMessageBox(parentWindow, nativeQuitDialogOptions)
     : await dialog.showMessageBox(nativeQuitDialogOptions)
-  return response === 1
+  return response === 1 ? 'quit' : 'cancel'
 }
 
 function getQuitDialogWindow(): BrowserWindow | null {
@@ -135,15 +145,16 @@ function getQuitDialogWindow(): BrowserWindow | null {
   return null
 }
 
-async function showCustomQuitDialog(): Promise<boolean> {
+async function showCustomQuitDialog(): Promise<QuitChoice> {
   const win = getQuitDialogWindow()
-  if (!win || win.webContents.isLoading()) {
+  // Régie masquée : sa question resterait invisible.
+  if (!win || win.webContents.isLoading() || !win.isVisible() || win.isMinimized()) {
     return showNativeQuitDialog(win)
   }
 
-  return new Promise<boolean>((resolve) => {
+  return new Promise<QuitChoice>((resolve) => {
     if (pendingQuitResolver) {
-      pendingQuitResolver(false)
+      pendingQuitResolver('cancel')
     }
     pendingQuitResolver = resolve
     win.webContents.send('desktop:show-quit-dialog')
@@ -151,11 +162,12 @@ async function showCustomQuitDialog(): Promise<boolean> {
 }
 
 async function requestQuit(parent?: BrowserWindow | null): Promise<void> {
-  const confirmed = getQuitDialogWindow()
+  const choice = getQuitDialogWindow()
     ? await showCustomQuitDialog()
     : await showNativeQuitDialog(parent)
 
-  if (confirmed) {
+  if (choice === 'background') background.hide()
+  if (choice === 'quit') {
     isQuitting = true
     app.quit()
   }
@@ -170,7 +182,8 @@ function attachMainWindowCloseGuard(win: BrowserWindow): void {
   win.on('close', (event) => {
     if (isQuitting) return
     event.preventDefault()
-    void requestQuit(win)
+    if (win === controlWindow && background.closesToTray) background.hide()
+    else void requestQuit(win)
   })
 }
 
@@ -184,11 +197,15 @@ ipcMain.handle('desktop:menu-run', (_event, actionId: string) => {
   runDesktopMenuAction(actionId)
 })
 
-ipcMain.handle('desktop:quit-dialog-result', (_event, confirmed: boolean) => {
+ipcMain.handle('desktop:quit-dialog-result', (_event, choice: unknown) => {
   const resolver = pendingQuitResolver
   pendingQuitResolver = null
-  resolver?.(confirmed)
+  resolver?.(choice === 'quit' || choice === 'background' ? choice : 'cancel')
 })
+
+ipcMain.handle('desktop:background-get', () => background.state())
+
+ipcMain.handle('desktop:background-set', (_event, patch: unknown) => background.update(patch))
 
 ipcMain.handle('desktop:set-app-theme', (_event, theme: unknown) => {
   if (theme !== 'light' && theme !== 'dark') return
@@ -236,26 +253,16 @@ ipcMain.handle('desktop:displays-list', () => ({
 
 ipcMain.handle('desktop:list-installed-fonts', async () => listInstalledFonts())
 
-ipcMain.handle(
-  'desktop:stage-project',
-  async (_event, payload: { stageId?: unknown; displayId?: unknown }) => {
-    if (typeof payload?.stageId !== 'string') {
-      return { ok: false as const }
-    }
-    const outputs = await ensureStageOutputs()
-    const displayId =
-      payload.displayId === null || payload.displayId === undefined
-        ? null
-        : String(payload.displayId)
-    if (displayId) {
-      await outputs.projectStageToDisplay(payload.stageId, displayId)
-    } else {
-      await outputs.stopStageProjection(payload.stageId)
-    }
-    notifyDisplaysChanged()
-    return { ok: true as const }
-  },
-)
+ipcMain.handle('desktop:displays-identify', () => identifyDisplays())
+
+ipcMain.handle('desktop:stage-project', async (_event, payload: { stageId?: unknown; displayIds?: unknown; remember?: unknown }) => {
+  const { stageId, displayIds, remember } = payload ?? {}
+  if (typeof stageId !== 'string' || !Array.isArray(displayIds)) return { ok: false as const }
+  const outputs = await ensureStageOutputs()
+  await outputs.setStageDisplays(stageId, displayIds.map(String), remember === true)
+  notifyDisplaysChanged()
+  return { ok: true as const }
+})
 
 function installDisplayListeners(): void {
   const onDisplaysChanged = () => {
@@ -287,14 +294,15 @@ async function clearPersistedStageProjections(apiBase: string): Promise<void> {
     const response = await fetch(`${apiBase}/api/stages`)
     if (!response.ok) return
     const payload = (await response.json()) as {
-      registry?: { stages?: Array<{ id: string; electron?: { displayId?: string | null } }> }
+      registry?: { stages?: Array<{ id: string; electron?: { displayIds?: string[]; lastDisplayIds?: string[] } }> }
     }
     for (const stage of payload.registry?.stages ?? []) {
-      if (!stage.electron?.displayId) continue
+      if (!stage.electron?.displayIds?.length) continue
+      const { displayIds, lastDisplayIds = displayIds } = stage.electron
       await fetch(`${apiBase}/api/stages/${stage.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ electron: { displayId: null } }),
+        body: JSON.stringify({ electron: { displayIds: [], lastDisplayIds } }),
       })
     }
   } catch {
@@ -648,17 +656,34 @@ function reloadControlWindow(): void {
 
 let splashReady: Promise<void> | null = null
 let resolveSplashReady: (() => void) | null = null
-let splashCreatedAt = 0
-let splashShownAt = 0
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** Police de la régie, déjà livrée avec elle : l'écran de démarrage ne dépend pas d'internet. */
+function readSplashFont(): string | null {
+  const root = getResourcesRoot()
+  const folder = app.isPackaged ? join(root, 'control', 'assets') : join(root, 'node_modules', '@fontsource-variable', 'instrument-sans', 'files')
+  try {
+    const file = readdirSync(folder).find((name) => /^instrument-sans-latin-wght-normal.*\.woff2$/.test(name))
+    return file ? readFileSync(join(folder, file)).toString('base64') : null
+  } catch {
+    return null
+  }
+}
+
+function readSplashPhoto(): string | null {
+  try {
+    return readFileSync(join(__dirname, '..', 'assets', 'splash.jpg')).toString('base64')
+  } catch {
+    return null
+  }
+}
+
 function createSplashWindow(): BrowserWindow {
   const splash = new BrowserWindow({
-    width: 560,
-    height: 430,
+    ...SPLASH_SIZE,
     frame: false,
     transparent: true,
     resizable: false,
@@ -677,8 +702,6 @@ function createSplashWindow(): BrowserWindow {
     },
   })
 
-  splashCreatedAt = Date.now()
-  splashShownAt = 0
   splashReady = new Promise<void>((resolve) => {
     resolveSplashReady = resolve
   })
@@ -692,7 +715,6 @@ function createSplashWindow(): BrowserWindow {
   splash.once('ready-to-show', () => {
     if (!splash.isDestroyed()) {
       splash.show()
-      splashShownAt = Date.now()
     }
     markReady()
   })
@@ -704,7 +726,7 @@ function createSplashWindow(): BrowserWindow {
   setTimeout(markReady, 2500)
 
   void splash.loadURL(
-    `data:text/html;charset=utf-8,${encodeURIComponent(buildSplashHtml(SPLASH_STEPS))}`,
+    `data:text/html;charset=utf-8,${encodeURIComponent(buildSplashHtml({ font: readSplashFont(), photo: readSplashPhoto(), version: app.getVersion() }))}`,
   )
 
   splash.on('closed', () => {
@@ -731,24 +753,22 @@ async function runSplashJs(script: string): Promise<void> {
   }
 }
 
-async function runSplashStep<T>(stepId: SplashStepId, action: () => Promise<T>): Promise<T> {
-  const splash = splashWindow
-  if (!splash || splash.isDestroyed()) return action()
+const splashSay = (text: string) => runSplashJs(`window.vcSplash?.say(${JSON.stringify(text)})`)
+
+/** Annonce l'étape, l'exécute, puis montre ce qu'elle a donné : l'écran ne dit rien qui ne soit arrivé. */
+async function runSplashStep<T>(label: string, action: () => Promise<T>, describe: (result: T) => string): Promise<T> {
+  if (!splashWindow || splashWindow.isDestroyed()) return action()
 
   await waitForSplashReady()
-  const payload = JSON.stringify(stepId)
-  const startedAt = Date.now()
-  await runSplashJs(`window.vcSplash?.activate(${payload})`)
+  await splashSay(label)
   try {
     const result = await action()
-    const elapsed = Date.now() - startedAt
-    if (elapsed < SPLASH_TIMING.stepMinMs) {
-      await sleep(SPLASH_TIMING.stepMinMs - elapsed)
-    }
-    await runSplashJs(`window.vcSplash?.complete(${payload})`)
+    await splashSay(describe(result))
+    await sleep(SPLASH_TIMING.resultMs)
     return result
   } catch (error) {
-    await runSplashJs(`window.vcSplash?.fail(${payload})`)
+    await splashSay(`Échec : ${label.charAt(0).toLowerCase()}${label.slice(1)}`)
+    await sleep(SPLASH_TIMING.failureMs)
     throw error
   }
 }
@@ -760,11 +780,6 @@ async function closeSplashWindow(): Promise<void> {
     return
   }
 
-  await runSplashJs(
-    `(() => { const el = document.getElementById('vc-splash'); if (el) el.classList.add('vc-hide'); })();`,
-  )
-  await sleep(SPLASH_TIMING.fadeMs)
-
   if (!splash.isDestroyed()) {
     splash.destroy()
   }
@@ -775,35 +790,20 @@ async function closeSplashWindow(): Promise<void> {
   resolveSplashReady = null
 }
 
-/** Laisse le splash le temps d'être lu, affiche « Prêt », puis referme en fondu. */
-async function finishSplashWindow(): Promise<void> {
-  const splash = splashWindow
-  if (!splash || splash.isDestroyed()) {
-    splashWindow = null
-    return
-  }
-
-  await waitForSplashReady()
-  const shownAt = splashShownAt || splashCreatedAt
-  const remaining = SPLASH_TIMING.minVisibleMs - (Date.now() - shownAt)
-  if (remaining > 0) await sleep(remaining)
-
-  await runSplashJs(`window.vcSplash?.finish()`)
-  await sleep(SPLASH_TIMING.finalHoldMs)
-  await closeSplashWindow()
+/** Premier accès à la base biblique : ouvre le fichier et charge les livres de la première traduction. */
+async function warmUpBible(apiBase: string): Promise<Array<{ code: string }> | null> {
+  const translations = await readApi<Array<{ code: string }>>(`${apiBase}/api/translations`)
+  if (translations?.[0]) await readApi(`${apiBase}/api/books?translation=${encodeURIComponent(translations[0].code)}`)
+  return translations
 }
 
-/** Premier accès à la base biblique : ouvre le fichier et charge les livres de la première traduction. */
-async function warmUpBible(apiBase: string): Promise<void> {
+/** `null` : le serveur n'a pas répondu, il le fera dès qu'il sera prêt. */
+async function readApi<T>(url: string): Promise<T | null> {
   try {
-    const response = await fetch(`${apiBase}/api/translations`)
-    if (!response.ok) return
-    const translations = (await response.json()) as Array<{ code?: string }>
-    const code = translations[0]?.code
-    if (!code) return
-    await fetch(`${apiBase}/api/books?translation=${encodeURIComponent(code)}`)
+    const response = await fetch(url)
+    return response.ok ? ((await response.json()) as T) : null
   } catch {
-    // Le serveur répondra dès qu'il sera prêt.
+    return null
   }
 }
 
@@ -909,7 +909,8 @@ app.whenReady().then(async () => {
   if (!isPrimaryInstance) return
   try {
     if (process.env.VERSE_CAST_OUTPUT_ONLY !== '1') {
-      createSplashWindow()
+      startHidden = background.startsHidden
+      if (!startHidden) createSplashWindow()
     }
 
     installApplicationMenu({
@@ -942,41 +943,60 @@ app.whenReady().then(async () => {
       },
     })
 
-    await runSplashStep('server', async () => {
-      await startEmbeddedServer()
-      if (skipServer) {
+    await runSplashStep(
+      'Démarrage du serveur local',
+      async () => {
+        await startEmbeddedServer()
+        if (!skipServer) return true
         const ready = await waitForHealth()
         if (!ready) {
           console.warn('[verse-cast] API indisponible au démarrage — le NDI sera synchronisé dès que le serveur répondra.')
         }
-      }
-    })
+        return ready
+      },
+      (ready) => (ready ? `Serveur prêt sur le port ${PORT}` : 'Serveur injoignable'),
+    )
 
     const apiBase = `http://localhost:${PORT}`
 
-    await runSplashStep('bible', () => warmUpBible(apiBase))
+    await runSplashStep('Ouverture de la base biblique', () => warmUpBible(apiBase), describeBible)
 
-    await runSplashStep('ndi', async () => {
-      await reportNdiInfoToServer(apiBase)
-      await clearPersistedStageProjections(apiBase)
-      await applyNdiAutoStart(apiBase)
-    })
+    await runSplashStep(
+      'Ouverture de la bibliothèque de chants',
+      () => readApi<{ songbooks: unknown[]; unfiled: number }>(`${apiBase}/api/songbooks`),
+      describeSongs,
+    )
 
-    await runSplashStep('outputs', async () => {
-      await startStageOutputs()
-    })
+    await runSplashStep(
+      'Détection du module NDI',
+      async () => {
+        await reportNdiInfoToServer(apiBase)
+        await clearPersistedStageProjections(apiBase)
+        await applyNdiAutoStart(apiBase)
+        return readApi<{ state?: { enabled: boolean } }>(`${apiBase}/api/ndi`)
+      },
+      (ndi) => describeNdi(getDesktopNdiInfo(), ndi?.state?.enabled ?? false),
+    )
+
+    await runSplashStep(
+      'Ouverture des sorties',
+      async () => {
+        await startStageOutputs()
+        return readApi<{ registry: { stages: Array<{ enabled: boolean }> } }>(`${apiBase}/api/stages`)
+      },
+      (outputs) => describeOutputs(outputs?.registry.stages ?? null, listDesktopDisplays().length),
+    )
 
     if (process.env.VERSE_CAST_OUTPUT_ONLY !== '1') {
-      await runSplashStep('interface', async () => {
-        await createControlWindow(false)
-      })
+      await runSplashStep('Chargement de la régie', () => createControlWindow(false), () => 'Régie prête')
     }
 
-    await finishSplashWindow()
+    await closeSplashWindow()
 
     if (process.env.VERSE_CAST_OUTPUT_ONLY !== '1') {
-      controlWindow?.show()
-      controlWindow?.focus()
+      background.start()
+      startupDone = true
+      if (!startHidden) background.show()
       serviceFiles.start()
     }
 
@@ -1001,9 +1021,8 @@ app.on('window-all-closed', () => {
 })
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    void createWindows()
-  }
+  if (BrowserWindow.getAllWindows().length === 0) void createWindows()
+  else if (startupDone) background.show()
 })
 
 // L'installateur est déjà lancé : redemander s'il faut quitter le bloquerait.
@@ -1018,6 +1037,7 @@ app.on('before-quit', (event) => {
     return
   }
 
+  background.stop()
   stageOutputs?.stop()
   stageOutputs = null
   if (pastorMonitor?.getWindow() && !pastorMonitor.getWindow()?.isDestroyed()) {

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "projection-plusieurs-ecrans",
+    "badge": "Nouveau",
+    "title": "Une sortie sur plusieurs écrans",
+    "description": "Cochez les écrans de la salle : la même image s’affiche en plein écran sur chacun.",
+    "image": { "src": "/nouveautes/projection.webp", "alt": "Fenêtre de projection avec plusieurs écrans cochés" },
+    "action": { "label": "Choisir les écrans", "command": "project" },
+    "desktopOnly": true
+  },
+  {
+    "id": "arriere-plan",
+    "badge": "Nouveau",
+    "title": "VerseCast continue en arrière-plan",
+    "description": "Fermez la régie sans couper la projection, ou ouvrez VerseCast avec votre session. Tout se règle dans Préférences, Général.",
+    "action": { "label": "Ouvrir les préférences", "command": "prefs" },
+    "desktopOnly": true
+  },
+  {
+    "id": "documentation-integree",
+    "badge": "Nouveau",
+    "title": "Le guide est dans l’application",
+    "description": "Installation, OBS, dépannage : tout se lit sans internet. La touche F1 l’ouvre à tout moment.",
+    "action": { "label": "Ouvrir le guide", "command": "docs" }
+  },
+  {
+    "id": "reglages-precis",
+    "badge": "Amélioré",
+    "title": "Des réglages plus précis dans Design",
+    "description": "Cliquez sur un curseur pour saisir sa valeur exacte, ou collez un code couleur comme #A1B2C3.",
+    "image": { "src": "/nouveautes/design.webp", "alt": "Sélecteur de couleur ouvert dans l’espace Design" },
+    "action": { "label": "Essayer", "command": "space-design" }
+  }
+]

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useOnboardingTour } from '../components/onboarding/OnboardingProvider'
 
 export type StudioWorkspaceId = 'direct' | 'preparation' | 'sorties'
 export type StudioLayoutMode = 'wide' | 'split' | 'compact'
@@ -160,10 +161,15 @@ export function StudioLayoutProvider({
     }
   }, [workspace])
 
-  const state = useMemo<StudioLayoutState>(
-    () => ({ ...layouts[workspace], workspace, mode }),
-    [layouts, workspace, mode],
-  )
+  // La visite guidée montre un panneau le temps d'une étape, sans changer la disposition enregistrée.
+  const tourView = useOnboardingTour().stop?.view
+  const state = useMemo<StudioLayoutState>(() => {
+    const layout = layouts[workspace]
+    const shown = tourView
+      ? { view: tourView, navigatorOpen: tourView === 'navigator' || layout.navigatorOpen, sideOpen: tourView === 'side' || layout.sideOpen }
+      : null
+    return { ...layout, ...shown, workspace, mode }
+  }, [layouts, workspace, mode, tourView])
 
   return (
     <StudioLayoutActionsContext.Provider value={actions}>

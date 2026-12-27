@@ -48,6 +48,9 @@ import { Inspector, type InspectorContent } from '../components/regie/Inspector'
 import { MediaPanel } from '../components/regie/MediaPanel'
 import { Monitor } from '../components/regie/Monitor'
 import { Multiview } from '../components/regie/Multiview'
+import { useOnboardingTour } from '../components/onboarding/OnboardingProvider'
+import { useOnboarding } from '../components/onboarding/useOnboarding'
+import { WhatsNew } from '../components/onboarding/WhatsNew'
 import { Navigator, type NavigatorTab } from '../components/regie/Navigator'
 import { Omnibox, type OmniboxCommand } from '../components/regie/Omnibox'
 import { OutputsMatrix } from '../components/regie/OutputsMatrix'
@@ -1151,6 +1154,13 @@ function ControlDeck() {
     window.open('/docs/', '_blank', 'noopener,noreferrer')
   }
 
+  const onboarding = useOnboarding({
+    ready: connected && workspace === 'direct',
+    onAir: directMode || state.mode !== 'empty' || Boolean(state.media),
+    isDesktop: Boolean(desktop),
+  })
+  const { stop: tourStop, startTour, resumeAt } = useOnboardingTour()
+
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
     if (event.defaultPrevented) return
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
@@ -1199,7 +1209,7 @@ function ControlDeck() {
       F1: openDocs,
       '?': () => setShowShortcuts(true),
     }
-    if (/^[0-6]$/.test(key) && workspace === 'direct' && !event.altKey) {
+    if (/^[0-9]$/.test(key) && workspace === 'direct' && !event.altKey) {
       const stage = targetableStages(stages)[Number(key) - 1]
       if (key !== '0' && !stage) return
       event.preventDefault()
@@ -1257,6 +1267,8 @@ function ControlDeck() {
     { id: 'theme', label: appTheme === 'dark' ? 'Interface claire' : 'Interface sombre', run: toggleTheme },
     { id: 'prefs', label: 'Préférences', shortcut: 'Ctrl+,', run: () => openPreferences('general') },
     { id: 'docs', label: 'Documentation', shortcut: 'F1', run: openDocs },
+    { id: 'tour', label: resumeAt ? `Reprendre la visite guidée (${resumeAt})` : 'Revoir la visite guidée', run: () => startTour() },
+    { id: 'news', label: 'Voir les nouveautés', run: onboarding.openNews },
     { id: 'help', label: 'Raccourcis clavier', shortcut: '?', run: () => setShowShortcuts(true) },
   ]
 
@@ -1493,6 +1505,7 @@ function ControlDeck() {
           <button
             type="button"
             className="rg-btn rg-btn-icon rg-btn-quiet"
+            data-tour="project"
             aria-label="Projeter sur un écran"
             onClick={() => setProjectionStageId(previewStageId)}
           >
@@ -1501,18 +1514,18 @@ function ControlDeck() {
         </Tooltip>
       ) : null}
       <Tooltip label="Vérification avant le culte">
-        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Vérification avant le culte" onClick={() => setCheckingReadiness(true)}>
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tour="readiness" aria-label="Vérification avant le culte" onClick={() => setCheckingReadiness(true)}>
           <ShieldCheck className="rg-icon" />
         </button>
       </Tooltip>
       <Tooltip label="Aperçu des sorties">
-        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Aperçu des sorties" onClick={() => setPreviewingOutputs(true)}>
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tour="previews" aria-label="Aperçu des sorties" onClick={() => setPreviewingOutputs(true)}>
           <LayoutGrid className="rg-icon" />
         </button>
       </Tooltip>
       <BroadcastLinksPanel onOpenPreferences={openPreferences} />
       <Tooltip label="Documentation (F1)">
-        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Documentation" onClick={openDocs}>
+        <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" data-tour="docs" aria-label="Documentation" onClick={openDocs}>
           <BookOpen className="rg-icon" />
         </button>
       </Tooltip>
@@ -1522,6 +1535,7 @@ function ControlDeck() {
         <button
           type="button"
           className="rg-btn rg-btn-icon rg-btn-quiet"
+          data-tour="preferences"
           aria-label="Préférences"
           onClick={() => openPreferences('general')}
         >
@@ -1623,7 +1637,7 @@ function ControlDeck() {
           grid={center}
           navigator={
             <Navigator
-              tab={navigatorTab}
+              tab={tourStop?.tab ?? navigatorTab}
               onTabChange={setNavigatorTab}
               books={books}
               openBook={passage?.order ?? null}
@@ -1838,6 +1852,13 @@ function ControlDeck() {
           onClose={() => setProjectionStageId(null)}
           onProjected={() => void refreshStages()}
           onOpenPreviews={() => setPreviewingOutputs(true)}
+        />
+      ) : null}
+      {onboarding.news.length > 0 ? (
+        <WhatsNew
+          items={onboarding.news}
+          onAction={(id) => commands.find((command) => command.id === id)?.run()}
+          onClose={onboarding.closeNews}
         />
       ) : null}
       {notice ? <Toast message={notice.message} tone={notice.tone} /> : null}

@@ -6,7 +6,7 @@ export const SHORTCUTS: ReadonlyArray<{ keys: readonly string[]; label: string }
   { keys: ['Maj+R', 'C', 'P', 'A', 'I', 'F'], label: 'Aller au refrain, couplet, pont, pré-refrain, intro ou final' },
   { keys: ['B', 'Échap', '.'], label: 'Écran noir, puis retour' },
   { keys: ['←', '↑', '↓', '→'], label: 'Parcourir la grille en aperçu' },
-  { keys: ['1 à 6', '0'], label: 'Choisir les écrans du prochain envoi, ou tous' },
+  { keys: ['1 à 9', '0'], label: 'Choisir les écrans du prochain envoi, ou tous' },
   { keys: ['Q'], label: "Ajouter l'aperçu au déroulé" },
   { keys: ['C', 'F'], label: 'Transition coupe ou fondu' },
   { keys: ['Ctrl+K'], label: 'Rechercher ou lancer une commande' },

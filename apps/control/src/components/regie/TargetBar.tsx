@@ -45,7 +45,7 @@ export function TargetBar({ stages, stageStates, liveStageIds, targets, onChange
             data-included={targets === null || undefined}
             data-tally={(live && state?.mode === 'verse') || undefined}
             disabled={!live}
-            data-tip={`${stage.name} seulement, ou en plus (${index + 1})`}
+            data-tip={`${stage.name} seulement, ou en plus${index < 9 ? ` (${index + 1})` : ''}`}
             onClick={() => onChange(targets === null ? [stage.id] : toggleTarget(stages, targets, stage.id))}
           >
             <strong>{stage.name}</strong>

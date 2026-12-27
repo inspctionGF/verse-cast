@@ -4,10 +4,12 @@ import { LogOut, Monitor, Radio } from 'lucide-react'
 interface QuitConfirmDialogProps {
   open: boolean
   onCancel: () => void
+  /** Masque la régie sans rien arrêter. */
+  onBackground: () => void
   onConfirm: () => void
 }
 
-export function QuitConfirmDialog({ open, onCancel, onConfirm }: QuitConfirmDialogProps) {
+export function QuitConfirmDialog({ open, onCancel, onBackground, onConfirm }: QuitConfirmDialogProps) {
   const titleId = useId()
   const descId = useId()
   const ref = useRef<HTMLDialogElement>(null)
@@ -68,6 +70,9 @@ export function QuitConfirmDialog({ open, onCancel, onConfirm }: QuitConfirmDial
             onClick={onCancel}
           >
             Annuler
+          </button>
+          <button type="button" className="vc-btn vc-btn-secondary vc-quit-modal-btn" onClick={onBackground}>
+            Garder en arrière-plan
           </button>
           <button type="button" className="vc-btn vc-btn-danger vc-quit-modal-btn" onClick={onConfirm}>
             Quitter

@@ -133,7 +133,7 @@ export function createStage(name: string, templateStageId?: string, role: StageR
   stage.id = id
   stage.name = name.trim() || 'Nouvelle sortie'
   // Deux sorties ne doivent pas se disputer le même projecteur.
-  stage.electron = { openOnStart: false, displayId: null }
+  stage.electron = { openOnStart: false, displayIds: [] }
 
   registry.stages.push(stage)
   if (stage.enabled) {
@@ -179,6 +179,8 @@ export function updateStage(stageId: string, patch: StageConfigPatch): StageConf
   if (index === -1) return null
 
   const current = registry.stages[index]!
+  const claimed = patch.electron?.displayIds && [...new Set(patch.electron.displayIds)]
+  const remembered = patch.electron?.lastDisplayIds && [...new Set(patch.electron.lastDisplayIds)]
   const next: StageConfig = {
     ...current,
     ...patch,
@@ -187,15 +189,24 @@ export function updateStage(stageId: string, patch: StageConfigPatch): StageConf
     ndi: { ...current.ndi, ...patch.ndi },
     electron: {
       openOnStart: current.electron?.openOnStart ?? false,
-      displayId: current.electron?.displayId ?? null,
+      displayIds: [],
       ...current.electron,
       ...patch.electron,
+      ...(claimed && { displayIds: claimed }),
+      ...(remembered && { lastDisplayIds: remembered }),
     },
     contentOverride: patch.contentOverride ?? current.contentOverride,
     ...nextThemeOverrides(current, patch),
   }
 
   registry.stages[index] = next
+  // Un écran ne montre qu'une sortie : la nouvelle le retire à celle qui l'occupait.
+  for (const stage of registry.stages) {
+    if (stage === next || !stage.electron) continue
+    const { displayIds, lastDisplayIds } = stage.electron
+    if (claimed && displayIds) stage.electron.displayIds = displayIds.filter((id) => !claimed.includes(id))
+    if (remembered && lastDisplayIds) stage.electron.lastDisplayIds = lastDisplayIds.filter((id) => !remembered.includes(id))
+  }
 
   if (next.enabled && !registry.liveStageIds.includes(next.id)) {
     registry.liveStageIds.push(next.id)

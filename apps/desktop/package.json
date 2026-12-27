@@ -1,6 +1,6 @@
 {
   "name": "@verse-cast/desktop",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "private": true,
   "description": "VerseCast NDI — application bureau (contrôle + sortie OBS)",
   "main": "dist/index.js",
@@ -26,6 +26,7 @@
     },
     "files": [
       "dist/**/*",
+      "assets/**/*",
       "preload.cjs",
       "package.json"
     ],

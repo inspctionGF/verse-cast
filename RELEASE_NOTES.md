@@ -1,62 +1,59 @@
-## VerseCast NDI 1.1.2
+## VerseCast NDI 1.2.0
 
-La documentation est désormais embarquée dans l’application, les textes
-s’ajustent à leur cadre et les réglages se manipulent dans des volets.
+Une sortie peut maintenant occuper plusieurs écrans, VerseCast peut rester
+ouvert en arrière-plan, et une visite guidée présente toute l’application.
 
-### Documentation intégrée
+### Projection sur plusieurs écrans
 
-- **Guide complet hors ligne** : le guide utilisateur, l’installation, le
-  guide OBS, l’API, l’architecture, le dépannage et la FAQ sont livrés avec
-  l’application, sous `/docs/`. Tout fonctionne sans internet.
-- **Depuis la régie** : bouton **Documentation** dans la barre supérieure,
-  raccourci `F1`, commande dans la palette `Ctrl+K` et entrée dans
-  **Préférences → À propos**.
-- **Depuis le bureau** : menu **Aide → Documentation VerseCast** (fenêtre
-  dédiée) et **Aide → Guide OBS**.
-- **Installation vérifiée** : les étapes d’une installation neuve et les
-  notes sur les versions ont été revues sur une copie propre du dépôt.
+- **Plusieurs écrans par sortie** : dans **Projeter sur un écran**, cochez les
+  écrans de la salle. La même image s’affiche en plein écran sur chacun.
+- **Identifier les écrans** : un grand numéro apparaît quelques secondes sur
+  chaque écran. Il passe par-dessus la projection : utilisez-le avant le
+  culte.
+- **Arrêt écran par écran** : arrêtez un seul écran ou tous à la fois. `Échap`
+  sur un écran projeté n’arrête que celui-ci.
+- **Reprendre la dernière projection** : un bouton remet chaque sortie sur
+  ses derniers écrans. Rien n’est projeté d’office au lancement.
+- **Jusqu’à 12 sorties**, au lieu de 6. Les touches `1` à `9` choisissent les
+  sorties du prochain envoi.
 
-### Textes des versets et chants
+### Démarrage et arrière-plan
 
-- **Le texte tient dans sa zone** : dans les thèmes classiques, le texte
-  rapetisse maintenant pour tenir dans les cadres à position libre, le cadre
-  du texte, les éléments posés (textes, traduction) et les panneaux de
-  contenu. L’option « Réduire si ça dépasse » s’applique à tous ces cadres.
-- **Canevas plus intelligent** : lorsqu’une référence ou un titre est posé
-  sur le haut ou le bas de la zone du verset, le texte s’arrête à sa place
-  et rapetisse pour occuper la place restante. La première ligne ne passe
-  plus sous la référence.
-- **Mesure fiable** : l’ajustement tient compte des polices web chargées
-  après l’affichage, d’un redimensionnement du cadre et d’un texte trop
-  large.
-- **Badge de traduction** : il suit aussi la réduction automatique dans un
-  cadre.
+- **Garder en arrière-plan** : la croix peut masquer la régie sans couper la
+  projection, le NDI, OBS ni le compagnon. Cliquez sur l’icône près de
+  l’horloge pour la rouvrir.
+- **Ouvrir avec l’ordinateur** : VerseCast peut se lancer avec votre session,
+  avec ou sans fenêtre, sous Windows et macOS.
+- Ces choix sont désactivés au départ. Ils se trouvent dans
+  **Préférences → Général → Démarrage et arrière-plan**.
+- **Nouvel écran de démarrage** : il indique ce que chaque étape a trouvé
+  (traductions, chants, NDI, sorties) et s’affiche sans internet.
 
-### Réglages
+### Visite guidée et nouveautés
 
-- **Curseurs dans un volet** : chaque curseur s’affiche dans une pastille
-  avec sa valeur. Un clic ouvre un volet avec un curseur dessiné sur mesure,
-  une saisie numérique exacte et les bornes min/max. Le glisser-déposer, les
-  flèches, `Début`, `Fin` et `Échap` fonctionnent.
-- **Sélecteur de couleur** : le volet propose un carré saturation/luminosité,
-  une bande de teinte, un aperçu et un champ hexadécimal (`#abc` ou
-  `#A1B2C3`), à la place du sélecteur du navigateur.
-- **Curseur de la grille** : le nombre de colonnes utilise le même curseur
-  dessiné sur mesure, en ligne dans la barre de la grille.
-- **Infobulles** : elles s’affichent au-dessus de leur bouton quand il
-  manque de place en dessous (barre du bas du canevas, par exemple) et
-  restent au-dessus des panneaux, des volets et des modales.
+- **Visite de toute l’application** : six chapitres, Direct, Préparation,
+  Sorties, Design, Minuteur et Outils. Elle s’ouvre à la première
+  utilisation, sauf si du contenu est à l’antenne.
+- **Reprise** : une visite interrompue reprend à la même étape. Le bouton
+  **Aide**, à côté d’**Écran noir**, la relance depuis chaque espace.
+- **Nouveautés** : une carte en bas à gauche présente les nouvelles fonctions
+  une seule fois, sans bloquer la régie.
 
-### Projection sur un écran
+### Catalogue en ligne
 
-- **Écran débranché** : sa projection se ferme au lieu de recouvrir la régie,
-  puis revient seule quand l’écran est rebranché.
-- **Résolution modifiée** : la projection se replace si l’écran change de
-  taille, d’échelle ou de position.
+- **Messages plus clairs** quand le catalogue est indisponible. L’import de
+  vos propres fichiers reste proposé.
+
+### Après la mise à jour
+
+- Si une projection était active à la fermeture de l’ancienne version,
+  **Reprendre la dernière projection** la remet sur son écran.
+- La visite guidée s’affiche une fois, même si vous utilisez déjà VerseCast :
+  **Passer** la ferme.
 
 ### Installation
 
-Téléchargez `VerseCast-NDI-1.1.2-Setup.exe` ci-dessous, puis suivez
+Téléchargez `VerseCast-NDI-1.2.0-Setup.exe` ci-dessous, puis suivez
 l’assistant d’installation. Vos réglages, vos chants, vos recueils et vos
 traductions importées sont conservés lors de la mise à jour depuis une
 version précédente.

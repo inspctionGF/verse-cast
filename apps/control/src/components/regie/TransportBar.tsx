@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
-import { Hourglass, ListChecks, MonitorPlay, Palette, Radio, Square, type LucideIcon } from 'lucide-react'
+import { CircleHelp, Hourglass, ListChecks, MonitorPlay, Palette, Radio, Square, type LucideIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { StudioWorkspaceId } from '../../contexts/StudioLayoutContext'
 import { useAppTheme } from '../../hooks/useAppTheme'
+import { useOnboardingTour } from '../onboarding/OnboardingProvider'
 
 export type TransportSpace = StudioWorkspaceId | 'design' | 'minuteur'
 
@@ -24,6 +25,8 @@ interface TransportBarProps {
 export function TransportBar({ space, black, onToggleBlack, children }: TransportBarProps) {
   const navigate = useNavigate()
   const { theme } = useAppTheme()
+  const { startTour, resumeAt } = useOnboardingTour()
+  const helpLabel = resumeAt ? `Aide : reprendre la visite (${resumeAt})` : 'Aide : visite guidée'
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -63,7 +66,18 @@ export function TransportBar({ space, black, onToggleBlack, children }: Transpor
       <div className="rg-transport-body">{children}</div>
       <button
         type="button"
+        className="rg-btn rg-btn-icon rg-btn-quiet"
+        data-tour="help"
+        data-tip={helpLabel}
+        aria-label={helpLabel}
+        onClick={() => startTour(space)}
+      >
+        <CircleHelp className="rg-icon" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
         className="rg-black"
+        data-tour="black"
         aria-pressed={black}
         data-tip={black ? "Revenir à l'antenne (B ou Échap)" : 'Écran noir (B ou Échap)'}
         onClick={onToggleBlack}

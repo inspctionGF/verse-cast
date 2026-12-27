@@ -35,7 +35,7 @@ interface OutputPanelProps {
   reception: Reception
   themeOptions: Option[]
   translationOptions: Option[]
-  /** Écran physique choisi ; `null` hors de l'application de bureau. */
+  /** Écrans physiques choisis ; `null` hors de l'application de bureau. */
   display: string | null
   deletable: boolean
   onToggleLive: (stageId: string, enabled: boolean) => void
@@ -269,10 +269,10 @@ export function OutputPanel({
           ) : null}
           {display === null ? null : (
             <div className="rg-form-row">
-              <span>Projecteur</span>
+              <span>Projection</span>
               <button type="button" className="rg-btn" onClick={() => onOpenProjection(stage.id)}>
                 <MonitorPlay className="rg-icon-sm" aria-hidden="true" />
-                {display || 'Choisir un écran'}
+                {display || 'Choisir les écrans'}
               </button>
             </div>
           )}

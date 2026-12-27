@@ -166,13 +166,13 @@
   color: var(--rg-danger);
 }
 
-:is(.pf, .up) .pf-primary {
+:is(.pf, .up, .ob) .pf-primary {
   border-color: var(--rg-select);
   background: var(--rg-select);
   color: var(--rg-on-accent);
 }
 
-:is(.pf, .up) .pf-primary:hover:not(:disabled) {
+:is(.pf, .up, .ob) .pf-primary:hover:not(:disabled) {
   border-color: var(--rg-select-hover);
   background: var(--rg-select-hover);
   color: var(--rg-on-accent);

@@ -19,8 +19,14 @@ contextBridge.exposeInMainWorld('verseCastDesktop', {
     ipcRenderer.on('desktop:show-quit-dialog', handler)
     return () => ipcRenderer.removeListener('desktop:show-quit-dialog', handler)
   },
-  respondQuitDialog(confirmed) {
-    return ipcRenderer.invoke('desktop:quit-dialog-result', confirmed)
+  respondQuitDialog(choice) {
+    return ipcRenderer.invoke('desktop:quit-dialog-result', choice)
+  },
+  getBackgroundState() {
+    return ipcRenderer.invoke('desktop:background-get')
+  },
+  setBackgroundState(patch) {
+    return ipcRenderer.invoke('desktop:background-set', patch)
   },
   setAppTheme(theme) {
     return ipcRenderer.invoke('desktop:set-app-theme', theme)
@@ -43,11 +49,11 @@ contextBridge.exposeInMainWorld('verseCastDesktop', {
   listInstalledFonts() {
     return ipcRenderer.invoke('desktop:list-installed-fonts')
   },
-  projectStage(stageId, displayId) {
-    return ipcRenderer.invoke('desktop:stage-project', { stageId, displayId })
+  projectStage(stageId, displayIds, remember) {
+    return ipcRenderer.invoke('desktop:stage-project', { stageId, displayIds, remember })
   },
-  stopStageProjection(stageId) {
-    return ipcRenderer.invoke('desktop:stage-project', { stageId, displayId: null })
+  identifyDisplays() {
+    return ipcRenderer.invoke('desktop:displays-identify')
   },
   onDisplaysChanged(callback) {
     const handler = (_event, payload) => callback(payload)

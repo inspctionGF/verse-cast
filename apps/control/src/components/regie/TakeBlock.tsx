@@ -32,6 +32,7 @@ export function TakeBlock({
       <button
         type="button"
         className="rg-take-main"
+        data-tour="take"
         data-busy={busy || undefined}
         disabled={!canTake}
         onClick={onTake}

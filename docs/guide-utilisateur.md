@@ -36,6 +36,18 @@ La documentation est intégrée à l’application et fonctionne hors ligne :
 
 Dans l’application bureau, la documentation s’ouvre dans une fenêtre dédiée ; dans un navigateur, elle s’ouvre dans un nouvel onglet. Le menu **Aide → Guide OBS** ouvre directement le guide OBS.
 
+## Visite guidée et nouveautés
+
+À la première ouverture de la régie, une visite présente toute l’application en six chapitres : Direct, Préparation, Sorties, Design, Minuteur et Outils. Elle change d’espace toute seule, puis revient à votre point de départ. Cliquez sur un chapitre pour y aller directement. **Suivant**, **Précédent** ou les flèches `←` `→` la parcourent ; **Passer** ou `Échap` la ferme. Pendant la visite, le reste de la régie est inactif.
+
+Pour la revoir, cliquez sur le bouton **Aide** (point d’interrogation) à côté d’**Écran noir** : elle s’ouvre au chapitre de l’espace affiché. Vous pouvez aussi taper « visite » dans la recherche (`Ctrl+K`).
+
+Une visite interrompue reprend à l’étape où vous l’avez laissée, même après avoir fermé VerseCast. Pour repartir du début, cliquez sur le chapitre **Direct**.
+
+Les nouveautés s’affichent ensuite en bas à gauche, sans bloquer la régie. Chacune ne se présente qu’une fois sur chaque navigateur ; la croix les ferme toutes. Pour les relire, tapez « nouveautés » dans la recherche.
+
+Rien ne s’ouvre seul si du contenu est à l’antenne au lancement.
+
 ## Les cinq espaces
 
 La barre supérieure propose cinq espaces, accessibles par `Ctrl+1` à `Ctrl+5` :
@@ -59,7 +71,7 @@ En haut de la régie, le sélecteur **Mode d’envoi** propose :
 
 Le bouton **Envoyer** envoie l’aperçu au programme. **Suivant** avance dans le chant à l’antenne, puis dans le déroulé. Le libellé sous **Suivant** indique ce qui partira.
 
-Le bloc **Envoyer vers** permet de choisir les sorties du prochain envoi : **Toutes** ou une ou plusieurs sorties. Les sorties non visées gardent leur contenu. Les touches `1` à `6` sélectionnent une sortie ; `0` revient à toutes.
+Le bloc **Envoyer vers** permet de choisir les sorties du prochain envoi : **Toutes** ou une ou plusieurs sorties. Les sorties non visées gardent leur contenu. Les touches `1` à `9` sélectionnent une sortie ; `0` revient à toutes.
 
 ## Rechercher et projeter un verset
 
@@ -171,7 +183,7 @@ Ouvrez **Espace Préparation** (`Ctrl+2`).
 | `Maj+R`, `Maj+C`, `Maj+P`, `Maj+A`, `Maj+I`, `Maj+F` | Aller au refrain, couplet, pont, pré-refrain, intro ou final |
 | `B`, `Échap`, `.` | Écran noir, puis retour |
 | `←`, `↑`, `↓`, `→` | Parcourir la grille en aperçu |
-| `1` à `6`, `0` | Choisir les écrans du prochain envoi, ou tous |
+| `1` à `9`, `0` | Choisir les écrans du prochain envoi, ou tous |
 | `Q` | Ajouter l’aperçu au déroulé |
 | `C`, `F` | Transition coupe ou fondu |
 | `Ctrl+K` | Rechercher ou lancer une commande |
@@ -199,7 +211,7 @@ Ouvrez **Espace Sorties** (`Ctrl+3`).
 | `scene` | Retour scène | Garde le texte et la suite même en écran noir ; reçoit le prochain élément |
 | `horloge` | Horloge | Ignore le programme ; affiche l’heure et le minuteur |
 
-Jusqu’à 6 sorties peuvent être créées. Chaque sortie a un nom, un thème, une résolution, une transparence, un état actif/coupé, un fond ou une image propres, une éventuelle image de superposition, un état NDI et, en application bureau, un écran de projection.
+Jusqu’à 12 sorties peuvent être créées. Chaque sortie a un nom, un thème, une résolution, une transparence, un état actif/coupé, un fond ou une image propres, une éventuelle image de superposition, un état NDI et, en application bureau, un ou plusieurs écrans de projection.
 
 ### Contenu par sortie
 
@@ -238,9 +250,23 @@ Chaque sortie NDI a son propre processus. Les noms de sources NDI doivent être 
 
 ### Projeter sur un écran
 
-Dans l’application bureau, le bouton **Projeter sur un écran** ouvre la fenêtre de choix de l’écran. Une sortie projetée s’affiche en plein écran sur l’écran choisi. Un écran ne montre qu’une sortie à la fois.
+Dans l’application bureau, le bouton **Projeter sur un écran** ouvre la fenêtre de choix des écrans. Choisissez une sortie, cochez un ou plusieurs écrans, puis validez. La sortie s’affiche en plein écran sur chacun. Un écran ne montre qu’une sortie à la fois.
 
-Si l’écran est débranché, sa projection se ferme sans recouvrir la régie. Elle revient seule quand il est rebranché, tant que l’application reste ouverte. Sous Windows, réglez l’affichage sur **Étendre** (`Win+P`), pas sur **Dupliquer**.
+Une sortie sert ainsi de groupe d’écrans. Exemple pour une salle à sept écrans :
+
+| Sortie | Écrans |
+|---|---|
+| Grand écran (`public`) | Les 4 écrans de la salle |
+| Retour scène (`scene`) | Les 2 écrans de la scène |
+| Horloge (`horloge`) | Le dernier écran |
+
+**Identifier les écrans** affiche quelques secondes un grand numéro sur chaque écran, le même que dans la fenêtre de choix. Ce numéro passe par-dessus la projection : utilisez-le avant le culte.
+
+Dans **En cours**, chaque écran s’arrête séparément ; **Tout arrêter** les coupe tous. `Échap` sur un écran projeté n’arrête que celui-ci.
+
+Le nombre d’écrans dépend de la carte graphique de l’ordinateur. S’il en manque, placez un répartiteur (splitter) HDMI derrière un port pour les écrans qui montrent la même image, ou ouvrez le lien de la sortie dans le navigateur d’un autre appareil du réseau.
+
+Si un écran est débranché, seule sa projection se ferme, sans recouvrir la régie. Elle revient seule quand il est rebranché, tant que l’application reste ouverte. Rien n’est projeté d’office au lancement : **Reprendre la dernière projection**, en bas de cette fenêtre, remet chaque sortie sur les derniers écrans validés. **Arrêter**, **Tout arrêter** et `Échap` ne les font pas oublier. Le bouton n’apparaît que si au moins un de ces écrans est branché. Sous Windows, réglez l’affichage sur **Étendre** (`Win+P`), pas sur **Dupliquer**.
 
 ## Design des thèmes
 
@@ -360,6 +386,17 @@ Le MIDI est lu par le navigateur de la régie ; l’OSC est reçu par le serveur
 | **À propos** | Mises à jour, aide, diagnostic, crédits, licence |
 
 Les couleurs rouge, verte et ambre restent réservées à Programme, Aperçu et Suivant, quel que soit le thème de l’interface.
+
+### Démarrage et arrière-plan
+
+Dans l’application bureau, **Préférences → Général → Démarrage et arrière-plan** propose :
+
+- **Ouvrir avec Windows** : VerseCast se lance à l’ouverture de la session. **Démarrer en arrière-plan** le fait sans afficher de fenêtre ;
+- **Garder en arrière-plan à la fermeture** : la croix masque la régie au lieu de proposer de quitter.
+
+En arrière-plan, le serveur, les projections, le NDI, OBS et le compagnon continuent. Cliquez sur l’icône VerseCast près de l’horloge pour rouvrir la régie ; clic droit puis **Quitter** pour tout arrêter. Windows range parfois l’icône derrière la flèche `^`.
+
+Sans ce réglage, la question posée à la fermeture propose aussi **Garder en arrière-plan**. « Ouvrir avec Windows » n’apparaît que dans l’application installée.
 
 ## Voir aussi
 

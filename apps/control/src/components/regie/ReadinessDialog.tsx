@@ -75,9 +75,9 @@ export function ReadinessDialog({ stages, liveStageIds, receivers, connected, bl
     ...stages.map((stage) => checkStage(stage, liveStageIds.includes(stage.id), receivers[stage.id] ?? 0, ndiStates[stage.id] ?? null, { onOpenOutputs: leave(onOpenOutputs) })),
   ]
   for (const stage of isDesktop ? stages : []) {
-    const id = stage.electron?.displayId
-    if (id && !displays.some((display) => display.id === id)) {
-      checks.push({ id: `ecran-${stage.id}`, level: 'error', title: `Projecteur de ${stage.name}`, detail: 'Il n’est plus détecté. Rebranchez-le ou choisissez un autre écran.', action: { label: 'Choisir', run: leave(() => onOpenProjection(stage.id)) } })
+    const missing = stage.electron?.displayIds?.filter((id) => !displays.some((display) => display.id === id)).length ?? 0
+    if (missing > 0) {
+      checks.push({ id: `ecran-${stage.id}`, level: 'error', title: `Projecteur de ${stage.name}`, detail: missing > 1 ? `${missing} écrans ne sont plus détectés. Rebranchez-les ou arrêtez leur projection.` : 'Un écran n’est plus détecté. Rebranchez-le ou arrêtez sa projection.', action: { label: 'Choisir', run: leave(() => onOpenProjection(stage.id)) } })
     }
   }
   if (black) checks.push({ id: 'noir', level: 'warning', title: 'Écran noir', detail: 'Il est actif : l’assemblée ne voit rien.', action: { label: 'Retirer', run: onToggleBlack } })

@@ -4,6 +4,7 @@ import { app, BrowserWindow as ElectronBrowserWindow, screen } from 'electron'
 import type { StageConfig } from '@verse-cast/shared'
 import { buildStageOutputUrl } from '@verse-cast/shared'
 import { NdiHostProcess } from './ndi/host-process.js'
+import { planStageWindows, projectionKey, type PlannedWindow } from './stage-windows.js'
 import { hideWindowFromAltTab, restoreWindowInAltTab } from './win32-hide-alt-tab.js'
 
 interface StageOutputControllerOptions {
@@ -13,27 +14,20 @@ interface StageOutputControllerOptions {
   waitForUrl: (url: string, attempts?: number) => Promise<boolean>
 }
 
-function buildStageSyncKey(stage: StageConfig): string {
-  return JSON.stringify({
-    openOnStart: stage.electron?.openOnStart,
-    displayId: stage.electron?.displayId ?? null,
-    displayFound: resolveDisplayBounds(stage) !== null,
-    transparent: stage.output.transparent,
-    width: stage.output.width,
-    height: stage.output.height,
-    name: stage.name,
-  })
+interface StageWindow extends PlannedWindow {
+  stage: StageConfig
+  win: BrowserWindow
+  visibilityKey?: string
 }
 
 const NDI_ENABLED = process.env.NDI_ENABLED !== '0'
+const OUTPUT_ONLY = process.env.VERSE_CAST_OUTPUT_ONLY === '1'
 const OFFSCREEN_POSITION = -32000
 /**
  * Une fenêtre de rendu hors écran n'est jamais visible. Placée à l'origine et sans cadre épais, elle
  * garde sa taille exacte en 1920 × 1080 même quand Windows agrandit l'affichage (125 %, 150 %).
  */
 const OFFSCREEN_RENDER_POSITION = 0
-
-type StageWindowMode = 'background' | 'projection' | 'preview'
 
 function resolveStageOutputUrl(baseOutputUrl: string, stage: StageConfig): string {
   const root = baseOutputUrl.split('?')[0] ?? baseOutputUrl
@@ -54,13 +48,11 @@ function outputUrlsMatch(currentUrl: string, expectedUrl: string): boolean {
   }
 }
 
-function resolveDisplayBounds(stage: StageConfig): Electron.Rectangle | null {
-  if (!stage.electron?.displayId) return null
-  const target = screen
-    .getAllDisplays()
-    .find((display) => String(display.id) === stage.electron?.displayId)
-  if (!target) return null
-  return { ...target.bounds }
+const connectedDisplayIds = () => screen.getAllDisplays().map((display) => String(display.id))
+
+function displayBounds(displayId: string | null): Electron.Rectangle | null {
+  const target = screen.getAllDisplays().find((display) => String(display.id) === displayId)
+  return target ? { ...target.bounds } : null
 }
 
 function sameBounds(a: Electron.Rectangle, b: Electron.Rectangle): boolean {
@@ -68,114 +60,54 @@ function sameBounds(a: Electron.Rectangle, b: Electron.Rectangle): boolean {
 }
 
 export class StageOutputController {
-  private readonly windows = new Map<string, BrowserWindow>()
+  /** Une fenêtre par écran : une même sortie peut en occuper plusieurs. */
+  private readonly windows = new Map<string, StageWindow>()
   /** Une sortie NDI vit dans son propre processus, que sa fenêtre soit projetée ou non. */
   private readonly ndiHosts = new Map<string, { key: string; host: NdiHostProcess }>()
   private ndiSync: Promise<void> = Promise.resolve()
   private stopped = false
-  private readonly stageConfigs = new Map<string, StageConfig>()
-  private readonly windowModes = new Map<string, StageWindowMode>()
   private syncTimer: NodeJS.Timeout | null = null
-  private ndiWatchTimer: NodeJS.Timeout | null = null
-  private syncInFlight: Promise<void> | null = null
-  private readonly ensureWindowByStage = new Map<string, Promise<void>>()
-  private readonly syncedStageKeys = new Map<string, string>()
-  private readonly appliedVisibilityKeys = new Map<string, string>()
+  private pendingSync: Promise<StageConfig[] | null> | null = null
+  /** Les changements se suivent : une synchronisation partie avant un choix ne doit pas l'annuler. */
+  private queue: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly options: StageOutputControllerOptions) {}
 
   start(): void {
-    this.syncTimer = setInterval(() => void this.syncFromServer(), 5000)
-    this.ndiWatchTimer = setInterval(() => void this.watchNdiWindowState(), 2000)
+    this.syncTimer = setInterval(() => void this.syncFromServer(), 2000)
   }
 
   stop(): void {
     this.stopped = true
     if (this.syncTimer) clearInterval(this.syncTimer)
     this.syncTimer = null
-    if (this.ndiWatchTimer) clearInterval(this.ndiWatchTimer)
-    this.ndiWatchTimer = null
     for (const { host } of this.ndiHosts.values()) host.kill()
-    for (const win of this.windows.values()) {
-      if (!win.isDestroyed()) win.destroy()
-    }
+    this.hideAllStages()
     this.ndiHosts.clear()
-    this.windows.clear()
-    this.stageConfigs.clear()
-    this.windowModes.clear()
-    this.syncedStageKeys.clear()
-    this.appliedVisibilityKeys.clear()
-  }
-
-  async ensureStageBackground(stageId: string): Promise<void> {
-    await this.reconcileStageById(stageId)
-  }
-
-  async openStage(stage: StageConfig): Promise<void> {
-    await this.ensureStageWindow(stage, { mode: 'preview' })
-    this.applyStageVisibility(stage.id)
   }
 
   async openStageById(stageId: string): Promise<void> {
-    const stage = await this.fetchStage(stageId)
-    if (stage) await this.openStage(stage)
-  }
-
-  closeStage(stageId: string): void {
-    const win = this.windows.get(stageId)
-    if (win && !win.isDestroyed()) {
-      win.destroy()
-    }
-    this.windows.delete(stageId)
-    this.stageConfigs.delete(stageId)
-    this.windowModes.delete(stageId)
-    this.syncedStageKeys.delete(stageId)
-    this.appliedVisibilityKeys.delete(stageId)
-  }
-
-  reloadStage(stageId: string): void {
-    const win = this.windows.get(stageId)
-    if (win && !win.isDestroyed()) {
-      win.webContents.reload()
-    }
+    await this.enqueue(async () => {
+      const stage = await this.fetchStage(stageId)
+      // Déjà projetée : elle est visible, une fenêtre de plus la doublerait.
+      if (!stage || this.windowsOf(stageId).some((entry) => entry.mode === 'projection')) return
+      await this.ensureWindow(stage, { key: stageId, mode: 'preview', displayId: null })
+    })
   }
 
   reloadAll(): void {
-    for (const stageId of this.windows.keys()) {
-      this.reloadStage(stageId)
+    for (const { win } of this.windows.values()) {
+      if (!win.isDestroyed()) win.webContents.reload()
     }
-  }
-
-  getWindow(stageId: string): BrowserWindow | null {
-    const win = this.windows.get(stageId)
-    if (!win || win.isDestroyed()) return null
-    return win
   }
 
   getPrimaryWindow(): BrowserWindow | null {
-    return this.getWindow('main') ?? this.windows.values().next().value ?? null
-  }
-
-  showPrimaryStage(): void {
-    void this.ensureStageBackground('main')
-  }
-
-  hidePrimaryStage(): void {
-    this.closeStage('main')
-  }
-
-  showStage(stageId: string): void {
-    void this.ensureStageBackground(stageId)
-  }
-
-  hideStage(stageId: string): void {
-    this.closeStage(stageId)
+    const [first] = [...this.windowsOf('main'), ...this.windows.values()]
+    return first && !first.win.isDestroyed() ? first.win : null
   }
 
   hideAllStages(): void {
-    for (const stageId of [...this.windows.keys()]) {
-      this.hideStage(stageId)
-    }
+    for (const key of [...this.windows.keys()]) this.closeWindow(key)
   }
 
   async restartNdi(): Promise<void> {
@@ -183,34 +115,45 @@ export class StageOutputController {
     await this.syncNdiHosts(await this.fetchAllStages(), await this.fetchGlobalNdiEnabled())
   }
 
-  async projectStageToDisplay(stageId: string, displayId: string): Promise<void> {
-    await this.ensureStageLive(stageId)
-    const previous = await this.fetchAllStages()
-    const from = previous.find((item) => item.id === stageId)?.electron?.displayId
-    // Une fenêtre déjà en plein écran ne change pas d'écran : on la recrée sur le nouveau.
-    if (from && from !== displayId) this.detachStageWindow(stageId)
-    await this.patchStageElectron(stageId, { displayId })
-    const stage = await this.fetchStage(stageId)
-    if (!stage) return
-    await this.ensureStageWindow(stage, { forceReload: true })
-    await this.pushStageState(stageId)
-    this.applyStageVisibility(stageId)
+  /**
+   * Projette une sortie sur ces écrans et la retire des autres. Liste vide : plus aucune projection.
+   * `remember` : choix à retrouver avec « Reprendre » ; un arrêt n'en est pas un.
+   */
+  async setStageDisplays(stageId: string, displayIds: string[], remember = false): Promise<void> {
+    await this.enqueue(async () => {
+      if (displayIds.length > 0) await this.ensureStageLive(stageId)
+      const before = await this.fetchAllStages()
+      await this.patchStageElectron(stageId, { displayIds, ...(remember && { lastDisplayIds: displayIds }) })
+      const stages = await this.fetchAllStages()
+      const stage = stages.find((item) => item.id === stageId)
+      if (!stage) return
+      const opened = displayIds.filter((id) => !this.windows.has(projectionKey(stageId, id)))
+      await this.reconcileStage(stage)
+      if (displayIds.length > 0) await this.pushStageState(stageId)
 
-    // La sortie recouvre la régie : elle prend le clavier pour qu'Échap la referme.
-    const parent = this.options.getParentWindow?.()
-    if (parent && String(screen.getDisplayMatching(parent.getBounds()).id) === displayId) {
-      this.getWindow(stageId)?.focus()
-    }
+      // La sortie recouvre la régie : elle prend le clavier pour qu'Échap la referme.
+      const parent = this.options.getParentWindow?.()
+      const parentDisplay = parent && String(screen.getDisplayMatching(parent.getBounds()).id)
+      if (parentDisplay && opened.includes(parentDisplay)) {
+        this.windows.get(projectionKey(stageId, parentDisplay))?.win.focus()
+      }
 
-    // Un écran ne montre qu'une sortie : la nouvelle remplace celle qui l'occupait.
-    for (const item of previous) {
-      if (item.id !== stageId && item.electron?.displayId === displayId) await this.stopStageProjection(item.id)
-    }
+      // Un écran ne montre qu'une sortie : la nouvelle, déjà affichée, remplace celle qui l'occupait.
+      for (const item of stages) {
+        const lost = before.find((old) => old.id === item.id)?.electron?.displayIds?.some((id) => displayIds.includes(id))
+        if (item.id !== stageId && lost) await this.reconcileStage(item)
+      }
+    })
   }
 
-  async stopStageProjection(stageId: string): Promise<void> {
-    await this.patchStageElectron(stageId, { displayId: null })
-    await this.reconcileStageById(stageId)
+  /** Échap sur un écran : lui seul s'arrête, les autres écrans de la sortie continuent. */
+  private async leaveDisplay(stageId: string, displayId: string): Promise<void> {
+    this.closeWindow(projectionKey(stageId, displayId))
+    await this.enqueue(async () => {
+      const stage = await this.fetchStage(stageId)
+      const displayIds = stage?.electron?.displayIds?.filter((id) => id !== displayId)
+      if (displayIds) await this.patchStageElectron(stageId, { displayIds })
+    })
   }
 
   /**
@@ -218,116 +161,62 @@ export class StageOutputController {
    * l'écran reste enregistré, et la projection revient quand il est rebranché.
    */
   async handleDisplaysChanged(): Promise<void> {
-    for (const [stageId, mode] of [...this.windowModes]) {
-      const stage = this.stageConfigs.get(stageId)
-      if (mode !== 'projection' || !stage) continue
-      if (resolveDisplayBounds(stage)) this.applyStageVisibility(stageId)
-      else this.closeStage(stageId)
+    for (const entry of [...this.windows.values()]) {
+      if (entry.mode !== 'projection') continue
+      if (displayBounds(entry.displayId)) this.applyVisibility(entry)
+      else this.closeWindow(entry.key)
     }
     await this.syncFromServer()
   }
 
   async syncFromServer(): Promise<void> {
-    if (this.syncInFlight) {
-      await this.syncInFlight
-      return
-    }
-
-    this.syncInFlight = this.runSyncFromServer()
+    this.pendingSync ??= this.enqueue(() => this.syncWindows()).finally(() => {
+      this.pendingSync = null
+    })
     try {
-      await this.syncInFlight
-    } finally {
-      this.syncInFlight = null
-    }
-  }
-
-  async reconcileStageById(stageId: string): Promise<void> {
-    const stage = await this.fetchStage(stageId)
-    if (!stage) {
-      if (this.getWindow(stageId)) this.closeStage(stageId)
-      return
-    }
-
-    if (this.stageNeedsWindow(stage)) {
-      await this.ensureStageWindow(stage)
-      this.syncedStageKeys.set(stage.id, buildStageSyncKey(stage))
-      return
-    }
-
-    if (this.getWindow(stageId)) {
-      this.closeStage(stageId)
-    }
-  }
-
-  private async watchNdiWindowState(): Promise<void> {
-    try {
-      const response = await fetch(`${this.options.apiBase}/api/stages`)
-      if (!response.ok) return
-      const payload = (await response.json()) as {
-        registry: { stages: StageConfig[] }
-      }
-      const stages = payload.registry?.stages ?? []
-      const globalNdiEnabled = await this.fetchGlobalNdiEnabled()
-
-      await this.syncNdiHosts(stages, globalNdiEnabled)
-
-      for (const stage of stages) {
-        const needsWindow = this.stageNeedsWindow(stage)
-        const hasWindow = Boolean(this.getWindow(stage.id))
-        const mode = this.windowModes.get(stage.id)
-
-        if (needsWindow && !hasWindow) {
-          await this.reconcileStageById(stage.id)
-          continue
-        }
-
-        if (!needsWindow && hasWindow && mode !== 'preview') {
-          await this.reconcileStageById(stage.id)
-        }
-      }
-    } catch {
-      // Serveur pas prêt.
-    }
-  }
-
-  private async runSyncFromServer(): Promise<void> {
-    try {
-      const response = await fetch(`${this.options.apiBase}/api/stages`)
-      if (!response.ok) return
-      const payload = (await response.json()) as {
-        registry: { stages: StageConfig[] }
-      }
-      const stages = payload.registry?.stages ?? []
-      const globalNdiEnabled = await this.fetchGlobalNdiEnabled()
-
-      for (const stage of stages) {
-        const needsWindow = this.stageNeedsWindow(stage)
-        const hasWindow = Boolean(this.getWindow(stage.id))
-
-        if (!needsWindow) {
-          if (hasWindow && this.windowModes.get(stage.id) !== 'preview') {
-            this.closeStage(stage.id)
-          }
-          continue
-        }
-
-        const syncKey = buildStageSyncKey(stage)
-        if (hasWindow && this.syncedStageKeys.get(stage.id) === syncKey) continue
-
-        await this.ensureStageWindow(stage)
-        this.syncedStageKeys.set(stage.id, syncKey)
-      }
-
-      await this.syncNdiHosts(stages, globalNdiEnabled)
+      const stages = await this.pendingSync
+      if (stages) await this.syncNdiHosts(stages, await this.fetchGlobalNdiEnabled())
     } catch (error) {
-      console.error('[verse-cast:stage] Synchronisation NDI échouée :', error)
+      console.error('[verse-cast:stage] Synchronisation des sorties échouée :', error)
     }
   }
 
-  private stageNeedsWindow(stage: StageConfig): boolean {
-    if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') return true
-    if (stage.electron?.openOnStart) return true
-    return resolveDisplayBounds(stage) !== null
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task)
+    this.queue = result.catch(() => undefined)
+    return result
+  }
+
+  private async syncWindows(): Promise<StageConfig[] | null> {
+    const stages = await this.fetchAllStages()
+    // Serveur pas prêt : les fenêtres déjà ouvertes restent.
+    if (stages.length === 0) return null
+    for (const entry of [...this.windows.values()]) {
+      if (!stages.some((stage) => stage.id === entry.stage.id)) this.closeWindow(entry.key)
+    }
+    await Promise.all(stages.map((stage) => this.reconcileStage(stage)))
+    return stages
+  }
+
+  private windowsOf(stageId: string): StageWindow[] {
+    return [...this.windows.values()].filter((entry) => entry.stage.id === stageId)
+  }
+
+  private async reconcileStage(stage: StageConfig): Promise<void> {
+    if (this.stopped) return
+    const planned = planStageWindows(stage, connectedDisplayIds(), OUTPUT_ONLY)
+    for (const entry of this.windowsOf(stage.id)) {
+      // Un aperçu ouvert depuis le menu reste tant que la sortie n'a pas d'autre fenêtre.
+      if (entry.mode === 'preview' && planned.length === 0) continue
+      if (!planned.some((item) => item.key === entry.key)) this.closeWindow(entry.key)
+    }
+    await Promise.all(planned.map((item) => this.ensureWindow(stage, item)))
+  }
+
+  private closeWindow(key: string): void {
+    const entry = this.windows.get(key)
+    this.windows.delete(key)
+    if (entry && !entry.win.isDestroyed()) entry.win.destroy()
   }
 
   private async fetchGlobalNdiEnabled(): Promise<boolean> {
@@ -347,13 +236,14 @@ export class StageOutputController {
 
   private async patchStageElectron(
     stageId: string,
-    electron: { displayId?: string | null },
+    electron: { displayIds: string[]; lastDisplayIds?: string[] },
   ): Promise<void> {
-    await fetch(`${this.options.apiBase}/api/stages/${stageId}`, {
+    const response = await fetch(`${this.options.apiBase}/api/stages/${stageId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ electron }),
     })
+    if (!response.ok) throw new Error(`Écrans de la sortie ${stageId} non enregistrés (${response.status}).`)
   }
 
   private async ensureStageLive(stageId: string): Promise<void> {
@@ -399,49 +289,29 @@ export class StageOutputController {
     }
   }
 
-  private resolveWindowMode(stage: StageConfig): StageWindowMode {
-    if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') return 'preview'
-    if (resolveDisplayBounds(stage)) return 'projection'
-    return 'background'
-  }
+  private applyVisibility(entry: StageWindow): void {
+    const { win, stage, mode } = entry
+    if (win.isDestroyed()) return
 
-  private buildVisibilityKey(stage: StageConfig, mode: StageWindowMode): string {
-    const displayBounds = mode === 'projection' ? resolveDisplayBounds(stage) : null
-    return JSON.stringify({
-      mode,
-      displayId: stage.electron?.displayId ?? null,
-      width: stage.output.width,
-      height: stage.output.height,
-      bounds: displayBounds,
-    })
-  }
-
-  private applyStageVisibility(stageId: string, force = false): void {
-    const win = this.getWindow(stageId)
-    const stage = this.stageConfigs.get(stageId)
-    if (!win || !stage || win.isDestroyed()) return
-
-    const mode = this.resolveWindowMode(stage)
-    const visibilityKey = this.buildVisibilityKey(stage, mode)
-    if (!force && this.appliedVisibilityKeys.get(stageId) === visibilityKey) return
-    this.appliedVisibilityKeys.set(stageId, visibilityKey)
+    const bounds = displayBounds(entry.displayId)
+    const visibilityKey = JSON.stringify({ width: stage.output.width, height: stage.output.height, bounds })
+    if (entry.visibilityKey === visibilityKey) return
+    entry.visibilityKey = visibilityKey
 
     if (mode === 'projection') {
-      const displayBounds = resolveDisplayBounds(stage)
-      if (displayBounds) {
-        restoreWindowInAltTab(win)
-        win.setFocusable(true)
-        win.setSkipTaskbar(false)
-        if (win.isFullScreen() && !sameBounds(win.getBounds(), displayBounds)) win.setFullScreen(false)
-        if (!win.isFullScreen()) {
-          win.setBounds(displayBounds, false)
-          win.setFullScreen(true)
-        }
-        if (!win.isVisible()) {
-          win.showInactive()
-        }
-        return
+      if (!bounds) return
+      restoreWindowInAltTab(win)
+      win.setFocusable(true)
+      win.setSkipTaskbar(false)
+      if (win.isFullScreen() && !sameBounds(win.getBounds(), bounds)) win.setFullScreen(false)
+      if (!win.isFullScreen()) {
+        win.setBounds(bounds, false)
+        win.setFullScreen(true)
       }
+      if (!win.isVisible()) {
+        win.showInactive()
+      }
+      return
     }
 
     if (mode === 'preview') {
@@ -547,100 +417,41 @@ export class StageOutputController {
   }
 
   private async fetchStage(stageId: string): Promise<StageConfig | null> {
-    try {
-      const response = await fetch(`${this.options.apiBase}/api/stages`)
-      if (!response.ok) return null
-      const payload = (await response.json()) as {
-        registry: { stages: StageConfig[] }
-      }
-      return payload.registry.stages.find((stage) => stage.id === stageId) ?? null
-    } catch {
-      return null
-    }
+    return (await this.fetchAllStages()).find((stage) => stage.id === stageId) ?? null
   }
 
-  private async ensureStageWindow(
-    stage: StageConfig,
-    options: { forceReload?: boolean; mode?: StageWindowMode } = {},
-  ): Promise<void> {
-    const inFlight = this.ensureWindowByStage.get(stage.id)
-    if (inFlight) {
-      await inFlight
-      if (!options.forceReload && !options.mode) return
-    }
-
-    const task = this.runEnsureStageWindow(stage, options)
-    this.ensureWindowByStage.set(stage.id, task)
-    try {
-      await task
-    } finally {
-      if (this.ensureWindowByStage.get(stage.id) === task) {
-        this.ensureWindowByStage.delete(stage.id)
-      }
-    }
-  }
-
-  private async runEnsureStageWindow(
-    stage: StageConfig,
-    options: { forceReload?: boolean; mode?: StageWindowMode } = {},
-  ): Promise<void> {
-    this.stageConfigs.set(stage.id, stage)
-
+  private async ensureWindow(stage: StageConfig, planned: PlannedWindow): Promise<void> {
     const outputUrl = resolveStageOutputUrl(this.options.getOutputBaseUrl(), stage)
-    const nextMode = options.mode ?? this.resolveWindowMode(stage)
-    const existing = this.windows.get(stage.id)
-    const previousMode = this.windowModes.get(stage.id)
-
-    if (existing && !existing.isDestroyed() && previousMode !== nextMode) {
-      this.detachStageWindow(stage.id)
-    }
-
-    const win = this.windows.get(stage.id)
-    if (win && !win.isDestroyed()) {
-      const currentUrl = win.webContents.getURL()
-      const urlChanged = options.forceReload || !outputUrlsMatch(currentUrl, outputUrl)
-      const modeChanged = previousMode !== nextMode
-      if (urlChanged) {
-        const ready = await this.options.waitForUrl(outputUrl)
-        if (!ready) {
-          console.error(`Impossible de joindre la sortie stage ${stage.id} : ${outputUrl}`)
-        }
-        try {
-          await win.loadURL(outputUrl)
-        } catch (error) {
-          console.error(
-            `Échec du rechargement de la sortie stage ${stage.id} (${outputUrl}) :`,
-            error,
-          )
-        }
-      }
-      if (urlChanged || modeChanged || options.forceReload) {
-        this.appliedVisibilityKeys.delete(stage.id)
-        this.applyStageVisibility(stage.id, true)
-      }
+    const existing = this.windows.get(planned.key)
+    if (existing && !existing.win.isDestroyed() && existing.mode === planned.mode) {
+      existing.stage = stage
+      if (!outputUrlsMatch(existing.win.webContents.getURL(), outputUrl)) await this.loadOutput(existing, outputUrl)
+      this.applyVisibility(existing)
       return
     }
+    this.closeWindow(planned.key)
 
-    const isBackground = nextMode === 'background'
-    const displayBounds = nextMode === 'projection' ? resolveDisplayBounds(stage) : null
+    const { mode, displayId } = planned
+    const isBackground = mode === 'background'
+    const bounds = displayBounds(displayId)
     const hiddenPosition = isBackground ? OFFSCREEN_RENDER_POSITION : OFFSCREEN_POSITION
 
     const created = new ElectronBrowserWindow({
       width: stage.output.width,
       height: stage.output.height,
-      x: displayBounds?.x ?? hiddenPosition,
-      y: displayBounds?.y ?? hiddenPosition,
+      x: bounds?.x ?? hiddenPosition,
+      y: bounds?.y ?? hiddenPosition,
       frame: false,
       thickFrame: !isBackground,
       resizable: !isBackground,
-      fullscreenable: nextMode !== 'background',
+      fullscreenable: !isBackground,
       transparent: stage.output.transparent,
       backgroundColor: stage.output.transparent ? '#00000000' : '#000000',
       hasShadow: false,
       title: `VerseCast — ${stage.name}`,
       show: false,
       skipTaskbar: true,
-      focusable: nextMode !== 'background',
+      focusable: !isBackground,
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
@@ -648,15 +459,21 @@ export class StageOutputController {
         offscreen: isBackground,
       },
     })
+    const entry: StageWindow = { ...planned, stage, win: created }
+    this.windows.set(entry.key, entry)
 
     created.setMenuBarVisibility(false)
-    if (nextMode === 'projection') {
-      this.attachProjectionKeyboard(created, stage.id)
+    created.on('closed', () => {
+      // Fenêtre déjà remplacée : la place appartient à la nouvelle.
+      if (this.windows.get(entry.key) === entry) this.windows.delete(entry.key)
+    })
+    if (displayId) {
+      created.webContents.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown' || input.key !== 'Escape') return
+        event.preventDefault()
+        this.leaveDisplay(stage.id, displayId).catch((error) => console.error('[verse-cast:stage]', error))
+      })
     }
-
-    this.windows.set(stage.id, created)
-    this.windowModes.set(stage.id, nextMode)
-
     if (isBackground) {
       created.webContents.on('did-finish-load', () => {
         if (!created.isDestroyed()) {
@@ -665,50 +482,21 @@ export class StageOutputController {
       })
     }
 
+    await this.loadOutput(entry, outputUrl)
+    this.applyVisibility(entry)
+  }
+
+  private async loadOutput({ win, stage }: StageWindow, outputUrl: string): Promise<void> {
     const ready = await this.options.waitForUrl(outputUrl)
     if (!ready) {
       console.error(`Impossible de joindre la sortie stage ${stage.id} : ${outputUrl}`)
     }
-
+    // Fermée pendant l'attente : écran débranché ou Échap.
+    if (win.isDestroyed()) return
     try {
-      await created.loadURL(outputUrl)
+      await win.loadURL(outputUrl)
     } catch (error) {
-      console.error(
-        `Échec du chargement de la sortie stage ${stage.id} (${outputUrl}) :`,
-        error,
-      )
+      console.error(`Échec du chargement de la sortie stage ${stage.id} (${outputUrl}) :`, error)
     }
-
-    created.on('closed', () => {
-      // Fenêtre déjà remplacée : ses réglages appartiennent à la nouvelle.
-      if (this.windows.get(stage.id) !== created) return
-      this.windows.delete(stage.id)
-      this.stageConfigs.delete(stage.id)
-      this.windowModes.delete(stage.id)
-      this.syncedStageKeys.delete(stage.id)
-      this.appliedVisibilityKeys.delete(stage.id)
-    })
-
-    this.applyStageVisibility(stage.id, true)
-  }
-
-  private detachStageWindow(stageId: string): void {
-    const win = this.windows.get(stageId)
-    this.windows.delete(stageId)
-    this.windowModes.delete(stageId)
-    this.appliedVisibilityKeys.delete(stageId)
-    if (win && !win.isDestroyed()) {
-      win.destroy()
-    }
-  }
-
-  private attachProjectionKeyboard(win: BrowserWindow, stageId: string): void {
-    win.webContents.on('before-input-event', (event, input) => {
-      if (input.type !== 'keyDown' || input.key !== 'Escape') return
-      const stage = this.stageConfigs.get(stageId)
-      if (!stage?.electron?.displayId) return
-      event.preventDefault()
-      void this.stopStageProjection(stageId)
-    })
   }
 }

@@ -9,7 +9,7 @@ Le code des routes se trouve dans `packages/server/src/routes/`. Les schémas de
 - Les corps de requête et les réponses sont en JSON, sauf les imports de fichiers binaires (`application/octet-stream`).
 - Les erreurs utilisent le format `{ "error": "message", "code": "…", "route": "…" }`. Les erreurs de validation Zod renvoient généralement `400` avec `Données invalides : rien n’a été modifié.` ou un message métier.
 - Les réponses supérieures à 1 Ko de type texte, JSON, JavaScript ou SVG sont compressées en gzip si le client envoie `Accept-Encoding: gzip`.
-- Les limites notables : file d’attente 200 éléments, historique 50 entrées, service jusqu’à 500 éléments, 6 sorties maximum, 12 lignes par écran de chant au maximum, minuteur jusqu’à 24 h et 30 étapes.
+- Les limites notables : file d’attente 200 éléments, historique 50 entrées, service jusqu’à 500 éléments, 12 sorties maximum, 12 lignes par écran de chant au maximum, minuteur jusqu’à 24 h et 30 étapes.
 - Il n’existe pas de compte utilisateur dans l’application. Le compagnon utilise un PIN et un jeton de session ; le panneau `/dock` est limité aux requêtes locales. Les routes de régie sont destinées à un réseau local de confiance.
 
 ## Authentification et sessions

@@ -152,7 +152,7 @@ function TimerDesk({ timer, stages, liveStageIds, connected, notify }: TimerDesk
   return (
     <main className="rg-chrono">
       <h1 className="sr-only">Minuteur du culte</h1>
-      <section className="rg-panel" aria-label="Démarrage et programme">
+      <section className="rg-panel" data-tour="timer-setup" aria-label="Démarrage et programme">
         <div className="rg-chrono-tabs">
           <SegmentField
             label="Façon de piloter"
@@ -456,7 +456,7 @@ function Appearance({ settings, stages, onChange, setLook }: AppearanceProps) {
     </button>
   )
   return (
-    <aside className="rg-panel" aria-label="Affichage du minuteur">
+    <aside className="rg-panel" data-tour="timer-look" aria-label="Affichage du minuteur">
       <header className="rg-panel-head">
         <h2 className="rg-label">Affichage</h2>
       </header>

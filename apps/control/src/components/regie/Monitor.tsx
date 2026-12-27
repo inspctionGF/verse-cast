@@ -30,6 +30,7 @@ export function Monitor({ kind, state, empty, reference, detail, actions, safeAr
     <section
       className={`rg-monitor rg-monitor-${kind}`}
       data-tally={tally || undefined}
+      data-tour={kind}
       aria-label={isProgram ? 'Programme' : 'Aperçu'}
     >
       <header className="rg-monitor-head">

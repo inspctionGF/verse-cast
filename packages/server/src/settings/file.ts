@@ -75,10 +75,17 @@ export function readSettingsFile(): SettingsFile {
   }
 }
 
+/** Les anciennes versions n'enregistraient qu'un écran par sortie (`displayId`). */
+function migrateDisplays(stage: StageConfig): StageConfig {
+  if (!stage.electron) return stage
+  const { displayId, ...electron } = stage.electron as NonNullable<StageConfig['electron']> & { displayId?: string | null }
+  return { ...stage, electron: { ...electron, displayIds: electron.displayIds ?? (displayId ? [displayId] : []) } }
+}
+
 function migrateStageRegistry(parsed: SettingsFile): StageRegistry {
   if (parsed.stages && parsed.stages.length > 0) {
     return {
-      stages: parsed.stages,
+      stages: parsed.stages.map(migrateDisplays),
       previewStageId: parsed.previewStageId ?? parsed.stages[0]!.id,
       liveStageIds:
         parsed.liveStageIds ??

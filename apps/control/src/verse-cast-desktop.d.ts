@@ -43,6 +43,9 @@ export interface DesktopNdiInfo {
 
 export interface DesktopDisplayInfo {
   id: string
+  /** Rang de gauche à droite, affiché par « Identifier les écrans ». */
+  number: number
+  name: string
   label: string
   description: string
   width: number
@@ -55,6 +58,16 @@ export interface DesktopDisplaysPayload {
   hasExternal: boolean
 }
 
+export type DesktopQuitChoice = 'cancel' | 'background' | 'quit'
+
+export interface DesktopBackgroundState {
+  /** La croix masque la régie au lieu de proposer de quitter. */
+  closeToTray: boolean
+  startHidden: boolean
+  openAtLogin: boolean
+  canOpenAtLogin: boolean
+}
+
 export interface VerseCastDesktopBridge {
   isDesktop: boolean
   platform: string
@@ -63,7 +76,9 @@ export interface VerseCastDesktopBridge {
   getMenuSections: () => Promise<DesktopMenuSectionDto[]>
   runMenuAction: (actionId: string) => Promise<void>
   onQuitDialogRequest: (callback: () => void) => () => void
-  respondQuitDialog: (confirmed: boolean) => Promise<void>
+  respondQuitDialog: (choice: DesktopQuitChoice) => Promise<void>
+  getBackgroundState: () => Promise<DesktopBackgroundState>
+  setBackgroundState: (patch: Partial<DesktopBackgroundState>) => Promise<DesktopBackgroundState>
   setAppTheme: (theme: 'light' | 'dark') => Promise<void>
   openDocs: () => Promise<void>
   getNdiInfo: () => Promise<DesktopNdiInfo>
@@ -71,8 +86,9 @@ export interface VerseCastDesktopBridge {
   restartNdi: () => Promise<void>
   listDisplays: () => Promise<DesktopDisplaysPayload>
   listInstalledFonts: () => Promise<string[]>
-  projectStage: (stageId: string, displayId: string) => Promise<{ ok: boolean }>
-  stopStageProjection: (stageId: string) => Promise<{ ok: boolean }>
+  /** Une liste vide arrête la projection. `remember` : choix à retrouver avec « Reprendre ». */
+  projectStage: (stageId: string, displayIds: string[], remember?: boolean) => Promise<{ ok: boolean }>
+  identifyDisplays: () => Promise<void>
   onDisplaysChanged: (callback: (payload: DesktopDisplaysPayload) => void) => () => void
   onOpenPreferences: (callback: (section: PreferencesSection) => void) => () => void
   /** Fichier de service ouvert depuis le système ; `null` s'il n'y en a pas. */

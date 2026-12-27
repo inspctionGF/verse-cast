@@ -13,6 +13,7 @@ import { CollapsiblePane } from './CollapsiblePane'
 import { Combobox } from './Combobox'
 import { Tooltip } from './Tooltip'
 import { useDesktopDisplays } from '../hooks/useDesktopDisplays'
+import { projectionLabel } from '../lib/stage-outputs'
 
 interface StagesPanelProps {
   stages: StageConfig[]
@@ -130,10 +131,6 @@ export const StagesPanel = memo(function StagesPanel({
   const [newStageName, setNewStageName] = useState('')
   const { displays } = useDesktopDisplays()
 
-  function resolveDisplayLabel(displayId: string): string {
-    return displays.find((display) => display.id === displayId)?.label ?? displayId
-  }
-
   const translationOptions = translations.map((item) => ({
     value: item.code,
     label: item.code,
@@ -184,9 +181,7 @@ export const StagesPanel = memo(function StagesPanel({
               const isLive = liveStageIds.includes(stage.id)
               const runtime = stageStates[stage.id]
               const themeLabel = resolveThemeLabel(stage.themeId, themePresets)
-              const displayLabel = stage.electron?.displayId
-                ? resolveDisplayLabel(stage.electron.displayId)
-                : null
+              const displayLabel = projectionLabel(stage, displays) || null
               const tooltip = buildStageTooltip(stage, themeLabel, displayLabel, runtime)
 
               return (

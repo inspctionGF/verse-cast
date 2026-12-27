@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Cable, Clock, LayoutGrid, Monitor, MonitorUp, PictureInPicture2, X } from 'lucide-react'
+import { Cable, Clock, LayoutGrid, Monitor, MonitorUp, PictureInPicture2, RotateCcw, ScanSearch, X } from 'lucide-react'
 import { stageRole, type StageConfig, type StageRole } from '@verse-cast/shared'
 import { useDesktopDisplays } from '../hooks/useDesktopDisplays'
-import { stageOutputUrl } from '../lib/stage-outputs'
+import { resumableStages, stageOutputUrl } from '../lib/stage-outputs'
 import type { DesktopDisplayInfo } from '../verse-cast-desktop'
 
 interface StageProjectionModalProps {
@@ -35,10 +35,10 @@ function ScreenDrawing({ width, height }: { width: number; height: number }) {
 
 export function StageProjectionModal({ stages, initialStageId, onClose, onProjected, onOpenPreviews }: StageProjectionModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
-  const { isDesktop, displays, loading, projectStage, stopStageProjection } = useDesktopDisplays()
+  const { isDesktop, displays, loading, projectStage, identifyDisplays } = useDesktopDisplays()
   const [stageId, setStageId] = useState(initialStageId)
-  /** Écran choisi pour chaque sortie, avant de projeter. */
-  const [choices, setChoices] = useState<Record<string, string>>({})
+  /** Écrans cochés pour chaque sortie, avant de projeter. */
+  const [choices, setChoices] = useState<Record<string, string[]>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [linkNote, setLinkNote] = useState<string | null>(null)
@@ -48,23 +48,33 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
   }, [])
 
   const stage = stages.find((item) => item.id === stageId) ?? stages[0]
-  const projected = stages.filter((item) => item.electron?.displayId)
-  const projectedOn = (display: DesktopDisplayInfo) => projected.filter((item) => item.electron?.displayId === display.id)
+  const savedOf = (item: StageConfig | undefined) => item?.electron?.displayIds ?? []
+  const isConnected = (id: string) => displays.some((display) => display.id === id)
+  const projections = stages.flatMap((item) => savedOf(item).map((displayId) => ({ stage: item, displayId })))
   const external = displays.filter((display) => !display.isPrimary)
-  const display =
-    displays.find((item) => item.id === (stage && choices[stage.id])) ??
-    displays.find((item) => item.id === stage?.electron?.displayId) ??
-    external.find((item) => projectedOn(item).length === 0) ??
-    external[0] ??
-    displays[0]
-  const replaced = display ? projectedOn(display).filter((item) => item.id !== stage?.id) : []
-  const alreadyThere = Boolean(display && stage?.electron?.displayId === display.id)
+  const saved = savedOf(stage).filter(isConnected)
+  const free = external.find((display) => !projections.some((item) => item.displayId === display.id))
+  const selected = ((stage && choices[stage.id]) ?? (saved.length > 0 || !free ? saved : [free.id])).filter(isConnected)
+  const unchanged = selected.length === saved.length && selected.every((id) => saved.includes(id))
+  const replaced = stages.filter((item) => item.id !== stage?.id && savedOf(item).some((id) => selected.includes(id)))
+  const resumable = resumableStages(stages, displays)
+  const goLabel =
+    selected.length === 0
+      ? saved.length > 0
+        ? 'Arrêter la projection'
+        : 'Cochez un écran'
+      : unchanged
+        ? 'Déjà projeté'
+        : selected.length > 1
+          ? `Projeter sur ${selected.length} écrans`
+          : `Projeter sur ${displays.find((display) => display.id === selected[0])?.label}`
 
   async function run(action: () => Promise<boolean>, failure: string) {
     setBusy(true)
     setError(null)
     try {
-      if (!(await action())) setError(failure)
+      if (await action()) setChoices({})
+      else setError(failure)
     } catch (cause) {
       console.error(cause)
       setError(failure)
@@ -74,10 +84,28 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
     }
   }
 
-  const stop = (targets: StageConfig[]) =>
+  /** Un écran débranché garde sa place : sa projection revient avec lui. */
+  const project = (target: StageConfig) =>
+    run(
+      () => projectStage(target.id, selected.length > 0 ? [...selected, ...savedOf(target).filter((id) => !isConnected(id))] : [], selected.length > 0),
+      'Impossible de changer la projection. Réessayez.',
+    )
+
+  const stopDisplay = (target: StageConfig, displayId: string) =>
+    run(() => projectStage(target.id, savedOf(target).filter((id) => id !== displayId)), "Impossible d'arrêter la projection. Réessayez.")
+
+  const resume = () =>
     run(async () => {
-      for (const target of targets) {
-        if (!(await stopStageProjection(target.id))) return false
+      for (const target of resumable) {
+        if (!(await projectStage(target.id, target.electron?.lastDisplayIds ?? []))) return false
+      }
+      return true
+    }, 'Impossible de reprendre la projection. Réessayez.')
+
+  const stopAll = () =>
+    run(async () => {
+      for (const target of stages) {
+        if (savedOf(target).length > 0 && !(await projectStage(target.id, []))) return false
       }
       return true
     }, "Impossible d'arrêter la projection. Réessayez.")
@@ -92,10 +120,10 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
   }
 
   function screenText(item: DesktopDisplayInfo): [string, string] | null {
-    if (stage?.electron?.displayId === item.id) return [stage.name, 'est projeté ici']
-    if (stage && item.id === display?.id) return [stage.name, "s'affichera ici"]
-    const [occupant] = projectedOn(item)
-    return occupant ? [occupant.name, 'est projeté ici'] : null
+    if (stage && selected.includes(item.id)) return [stage.name, saved.includes(item.id) ? 'est projeté ici' : "s'affichera ici"]
+    if (stage && saved.includes(item.id)) return [stage.name, "s'arrêtera ici"]
+    const occupant = projections.find((entry) => entry.displayId === item.id)
+    return occupant ? [occupant.stage.name, 'est projeté ici'] : null
   }
 
   return (
@@ -103,7 +131,7 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
       <header>
         <div>
           <h2 id="rg-projection-title">Projeter sur un écran</h2>
-          <p className="rg-hint">Choisissez ce qu&apos;il faut montrer, puis l&apos;écran où l&apos;afficher.</p>
+          <p className="rg-hint">Choisissez ce qu&apos;il faut montrer, puis cochez un ou plusieurs écrans.</p>
         </div>
         <button type="button" className="rg-btn rg-btn-icon rg-btn-quiet" aria-label="Fermer" onClick={() => ref.current?.close()}>
           <X className="rg-icon" />
@@ -136,7 +164,7 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
                       </span>
                       <span>
                         <strong>{item.name}</strong>
-                        <small>{item.electron?.displayId ? 'En cours de projection' : role.description}</small>
+                        <small>{savedOf(item).length > 1 ? `Projetée sur ${savedOf(item).length} écrans` : savedOf(item).length === 1 ? 'En cours de projection' : role.description}</small>
                       </span>
                     </button>
                   )
@@ -162,12 +190,19 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
         </nav>
 
         <div className="rg-projection-main vc-scroll">
-          <section role="radiogroup" aria-labelledby="rg-projection-target">
+          <section role="group" aria-labelledby="rg-projection-target">
             <header>
               <h3 id="rg-projection-target">Envoyer {stage?.name} vers</h3>
-              <small>
-                {displays.length} écran{displays.length > 1 ? 's' : ''}
-              </small>
+              <button
+                type="button"
+                className="rg-btn rg-btn-quiet"
+                disabled={displays.length === 0}
+                data-tip="Affiche un numéro sur chaque écran pendant 4 secondes"
+                onClick={() => void identifyDisplays()}
+              >
+                <ScanSearch className="rg-icon-sm" aria-hidden="true" />
+                Identifier les écrans
+              </button>
             </header>
             <div className="rg-projection-screens">
               {displays.map((item) => {
@@ -185,11 +220,12 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
                     </span>
                     <span className="rg-projection-name">
                       <input
-                        type="radio"
-                        name="rg-projection-display"
+                        type="checkbox"
                         disabled={busy}
-                        checked={item.id === display?.id}
-                        onChange={() => stage && setChoices({ ...choices, [stage.id]: item.id })}
+                        checked={selected.includes(item.id)}
+                        onChange={(event) =>
+                          stage && setChoices({ ...choices, [stage.id]: event.target.checked ? [...selected, item.id] : selected.filter((id) => id !== item.id) })
+                        }
                       />
                       <span>
                         <strong>{item.label}</strong>
@@ -213,34 +249,37 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
           ) : null}
           {replaced.length > 0 ? (
             <p>
-              {stage?.name} remplacera {replaced.map((item) => item.name).join(' et ')} sur cet écran.
+              {stage?.name} remplacera {replaced.map((item) => item.name).join(' et ')} sur {selected.length > 1 ? 'les écrans déjà occupés' : 'cet écran'}.
             </p>
           ) : null}
 
           <section className="rg-projection-live" aria-live="polite">
             <header>
               <h3>En cours</h3>
-              {projected.length > 1 ? (
-                <button type="button" className="rg-btn rg-btn-quiet" disabled={busy} onClick={() => void stop(projected)}>
+              {projections.length > 1 ? (
+                <button type="button" className="rg-btn rg-btn-quiet" disabled={busy} onClick={() => void stopAll()}>
                   Tout arrêter
                 </button>
               ) : null}
             </header>
-            {projected.length === 0 ? (
+            {projections.length === 0 ? (
               <p>Aucune projection pour le moment.</p>
             ) : (
               <ul>
-                {projected.map((item) => (
-                  <li key={item.id}>
-                    <span>
-                      <strong>{item.name}</strong>
-                      <small>{displays.find((entry) => entry.id === item.electron?.displayId)?.label ?? 'Écran débranché'}</small>
-                    </span>
-                    <button type="button" className="rg-btn" disabled={busy} aria-label={`Arrêter la projection de ${item.name}`} onClick={() => void stop([item])}>
-                      Arrêter
-                    </button>
-                  </li>
-                ))}
+                {projections.map(({ stage: item, displayId }) => {
+                  const label = displays.find((entry) => entry.id === displayId)?.label ?? 'Écran débranché'
+                  return (
+                    <li key={`${item.id}@${displayId}`}>
+                      <span>
+                        <strong>{item.name}</strong>
+                        <small>{label}</small>
+                      </span>
+                      <button type="button" className="rg-btn" disabled={busy} aria-label={`Arrêter ${item.name} sur ${label}`} onClick={() => void stopDisplay(item, displayId)}>
+                        Arrêter
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </section>
@@ -262,17 +301,29 @@ export function StageProjectionModal({ stages, initialStageId, onClose, onProjec
             </button>
           )}
         </p>
+        {resumable.length > 0 ? (
+          <button
+            type="button"
+            className="rg-btn"
+            disabled={busy}
+            data-tip={`Remet ${resumable.map((item) => item.name).join(', ')} sur les derniers écrans choisis`}
+            onClick={() => void resume()}
+          >
+            <RotateCcw className="rg-icon-sm" aria-hidden="true" />
+            Reprendre la dernière projection
+          </button>
+        ) : null}
         <button type="button" className="rg-btn" onClick={() => ref.current?.close()}>
           Fermer
         </button>
         <button
           type="button"
           className="rg-btn rg-projection-go"
-          disabled={busy || !isDesktop || !stage || !display || alreadyThere}
-          onClick={() => stage && display && void run(() => projectStage(stage.id, display.id), 'Impossible de lancer la projection. Réessayez.')}
+          disabled={busy || !isDesktop || !stage || unchanged}
+          onClick={() => stage && void project(stage)}
         >
           <MonitorUp className="rg-icon-sm" aria-hidden="true" />
-          {alreadyThere ? 'Déjà projeté ici' : display ? `Projeter sur ${display.label}` : 'Projeter'}
+          {goLabel}
         </button>
       </footer>
     </dialog>

@@ -204,9 +204,11 @@ export function ImportDialog({
         {loading && catalog === null ? (
           <p className="rg-empty">Chargement du catalogue…</p>
         ) : catalog?.error ? (
-          <div className="rg-import-offline">
-            <p className="rg-error-text">{catalog.error}</p>
-            <button type="button" className="rg-btn" disabled={loading} onClick={() => void loadCatalog()}>
+          <div className="rg-import-offline" role="status">
+            <p>
+              {catalog.error} <span>Vous pouvez importer vos propres fichiers ci-dessous.</span>
+            </p>
+            <button type="button" className="rg-btn rg-btn-quiet" disabled={loading} onClick={() => void loadCatalog()}>
               Réessayer
             </button>
           </div>

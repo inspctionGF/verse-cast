@@ -32,22 +32,15 @@ export function useDesktopDisplays() {
   }, [applyPayload, desktop, refresh])
 
   const projectStage = useCallback(
-    async (stageId: string, displayId: string) => {
+    async (stageId: string, displayIds: string[], remember = false) => {
       if (!desktop?.projectStage) return false
-      const result = await desktop.projectStage(stageId, displayId)
+      const result = await desktop.projectStage(stageId, displayIds, remember)
       return result.ok
     },
     [desktop],
   )
 
-  const stopStageProjection = useCallback(
-    async (stageId: string) => {
-      if (!desktop?.stopStageProjection) return false
-      const result = await desktop.stopStageProjection(stageId)
-      return result.ok
-    },
-    [desktop],
-  )
+  const identifyDisplays = useCallback(async () => desktop?.identifyDisplays?.(), [desktop])
 
   return {
     isDesktop: Boolean(desktop),
@@ -56,6 +49,6 @@ export function useDesktopDisplays() {
     loading,
     refresh,
     projectStage,
-    stopStageProjection,
+    identifyDisplays,
   }
 }

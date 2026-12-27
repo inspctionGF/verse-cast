@@ -10,6 +10,7 @@ import './styles/console.css'
 import './styles/monitor.css'
 import './styles/companion.css'
 import './styles/preferences.css'
+import './styles/onboarding.css'
 import App from './App'
 import { applyAppPreset, applyAppTheme, readStoredAppPreset, readStoredAppTheme } from './lib/appTheme'
 

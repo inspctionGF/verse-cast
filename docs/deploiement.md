@@ -96,7 +96,7 @@ npm run dist:desktop:publish
 - exécute `npm ci` puis `npm run dist:desktop:publish` avec `secrets.GITHUB_TOKEN` ;
 - désactive la découverte automatique de certificat macOS (`CSC_IDENTITY_AUTO_DISCOVERY=false`).
 
-**Avant de taguer**, vérifiez que la version de `apps/desktop/package.json`, `RELEASE_NOTES.md` et le tag correspondent. Le dépôt présente actuellement un écart entre `1.0.0` dans plusieurs paquets et `1.1.2` pour le bureau ; voir [Constats](CONSTATS.md).
+**Avant de taguer**, vérifiez que la version de `apps/desktop/package.json`, `RELEASE_NOTES.md` et le tag correspondent. Le dépôt présente actuellement un écart entre `1.0.0` dans plusieurs paquets et `1.2.0` pour le bureau ; voir [Constats](CONSTATS.md).
 
 Le script `scripts/gen-latest-yml.mjs` existe pour produire un fichier `latest.yml` à partir d’un installateur Windows et de `RELEASE_NOTES.md`, mais il n’est appelé par aucun script npm ni workflow. Son usage est **à confirmer**.
 

@@ -5,6 +5,7 @@ import { TooltipLayer } from './components/Tooltip'
 import { DialogsProvider } from './components/dialogs/DialogsProvider'
 import { ServiceFileProvider } from './components/dialogs/ServiceFileProvider'
 import { AppPanelsProvider, OpenPreferences } from './components/AppPanels'
+import { OnboardingProvider } from './components/onboarding/OnboardingProvider'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { AppThemeProvider } from './hooks/useAppTheme'
 import { NdiStateProvider } from './hooks/useNdiState'
@@ -43,9 +44,11 @@ export default function App() {
       <TooltipLayer />
       <QuitConfirmDialog
         open={quitDialog.open}
-        onCancel={() => quitDialog.respond(false)}
-        onConfirm={() => quitDialog.respond(true)}
+        onCancel={() => quitDialog.respond('cancel')}
+        onBackground={() => quitDialog.respond('background')}
+        onConfirm={() => quitDialog.respond('quit')}
       />
+      <OnboardingProvider>
       <Routes>
         <Route
           path="/"
@@ -110,6 +113,7 @@ export default function App() {
         <Route path="/preferences" element={<OpenPreferences />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </OnboardingProvider>
       </AppPanelsProvider>
     </ServiceFileProvider>
     </BrowserRouter>

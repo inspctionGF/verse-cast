@@ -118,13 +118,14 @@ async function fetchManifest(force = false): Promise<{ manifest: CatalogManifest
   try {
     response = await fetch(manifestUrl, { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json, */*;q=0.8' } })
   } catch {
-    throw new Error('Catalogue en ligne injoignable. Vérifiez la connexion.')
+    throw new Error('Le catalogue en ligne est injoignable pour le moment.')
   }
   // Le site répond par une page HTML (404 ou 406) quand le dossier catalogue/ n'y est pas publié.
   if (response.status === 404 || response.status === 406 || response.headers.get('content-type')?.includes('text/html')) {
-    throw new Error(`Le catalogue n’est pas publié à cette adresse : ${manifestUrl.href}`)
+    console.warn(`[verse-cast:catalogue] Aucun catalogue publié à ${manifestUrl.href}`)
+    throw new Error('Le catalogue en ligne n’est pas encore disponible.')
   }
-  if (!response.ok) throw new Error(`Catalogue en ligne indisponible (HTTP ${response.status}).`)
+  if (!response.ok) throw new Error('Le catalogue en ligne est indisponible pour le moment.')
   const manifest = parseManifest(await response.json().catch(() => null))
   cache = { at: Date.now(), href: manifestUrl.href, manifest }
   return { manifest, manifestUrl }
@@ -156,7 +157,7 @@ export async function getCatalog(): Promise<CatalogResponse> {
   } catch (error) {
     return {
       configured: true,
-      url: manifestUrl.href,
+      url: null,
       songbooks: [],
       bibles: [],
       error: error instanceof Error ? error.message : 'Catalogue en ligne injoignable.',

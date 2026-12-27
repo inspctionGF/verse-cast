@@ -14,7 +14,7 @@ Oui. Activez **Deux langues** dans **Préférences → Général** et choisissez
 
 ## Combien de sorties peut-on configurer ?
 
-Jusqu’à **6 sorties**. Les rôles disponibles sont **Public**, **Retour scène** et **Horloge**. Le rôle n’est pas un rôle utilisateur : c’est le comportement d’une sortie.
+Jusqu’à **12 sorties**, et chacune peut occuper plusieurs écrans. Les rôles disponibles sont **Public**, **Retour scène** et **Horloge**. Le rôle n’est pas un rôle utilisateur : c’est le comportement d’une sortie.
 
 ## Quelle est la taille du déroulé et de l’historique ?
 

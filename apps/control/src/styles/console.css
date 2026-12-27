@@ -5494,8 +5494,10 @@ input.rg-agenda-note {
   gap: 0.5rem;
 }
 
-.rg-import-offline .rg-error-text {
+.rg-import-offline > p {
   flex: 1 1 0;
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
 }
 
 .rg-songbook-title {

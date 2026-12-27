@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { DesktopQuitChoice } from '../verse-cast-desktop'
 
 export function useDesktopQuitDialog() {
   const [open, setOpen] = useState(false)
@@ -12,9 +13,9 @@ export function useDesktopQuitDialog() {
     })
   }, [])
 
-  const respond = useCallback((confirmed: boolean) => {
+  const respond = useCallback((choice: DesktopQuitChoice) => {
     setOpen(false)
-    void window.verseCastDesktop?.respondQuitDialog(confirmed)
+    void window.verseCastDesktop?.respondQuitDialog(choice)
   }, [])
 
   return { open, respond }

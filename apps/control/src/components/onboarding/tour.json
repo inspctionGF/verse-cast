@@ -1,0 +1,280 @@
+{
+  "id": "visite-application-1",
+  "chapters": [
+    {
+      "id": "direct",
+      "label": "Direct",
+      "path": "/",
+      "steps": [
+        {
+          "target": "#studio-navigator",
+          "placement": "right",
+          "title": "Ouvrez un passage de la Bible",
+          "description": "Choisissez un livre, puis un chapitre : ses versets s’affichent dans la grille. « Importer une Bible » ajoute d’autres traductions.",
+          "view": "navigator",
+          "tab": "library"
+        },
+        {
+          "target": "#studio-navigator",
+          "placement": "right",
+          "title": "Retrouvez vos chants",
+          "description": "Ils sont rangés par recueil. La recherche porte sur toute la bibliothèque : titre, auteur et paroles.",
+          "view": "navigator",
+          "tab": "songs"
+        },
+        {
+          "target": "#studio-navigator",
+          "placement": "right",
+          "title": "Changez le fond",
+          "description": "Une image ou une vidéo remplace le fond du thème sans toucher au texte. La Médiathèque accueille vos propres fichiers.",
+          "view": "navigator",
+          "tab": "media"
+        },
+        {
+          "target": "#studio-navigator",
+          "placement": "right",
+          "title": "Chargez un service préparé",
+          "description": "Vos services et vos modèles sont ici. En charger un remplit le déroulé du Direct.",
+          "view": "navigator",
+          "tab": "agendas"
+        },
+        {
+          "target": "#studio-navigator",
+          "placement": "right",
+          "title": "Revenez sur un texte",
+          "description": "L’historique garde ce qui a été projeté. En mode Studio, un clic le remet en aperçu.",
+          "view": "navigator",
+          "tab": "history"
+        },
+        {
+          "target": ".rg-omnibox",
+          "placement": "bottom",
+          "title": "Cherchez sans la souris",
+          "description": "Ctrl+K, puis « Jean 3:16 », un titre de chant ou un mot. Tapez > pour lancer une commande."
+        },
+        {
+          "target": "#studio-grid",
+          "placement": "top",
+          "title": "Parcourez la grille",
+          "description": "Chaque carte est un verset ou une partie du chant. Maj+clic sélectionne une plage de versets, projetée écran par écran.",
+          "view": "grid"
+        },
+        {
+          "target": ".rg-mode",
+          "placement": "bottom",
+          "title": "Choisissez l’effet d’un clic",
+          "description": "En Studio, un clic prépare sans rien montrer. En Direct, chaque clic part tout de suite au public."
+        },
+        {
+          "target": "[data-tour='preview']",
+          "placement": "bottom",
+          "title": "Vérifiez dans l’aperçu",
+          "description": "Voici ce qui partira au prochain envoi, avec le vrai thème de la sortie. Le public ne le voit pas encore.",
+          "view": "monitors"
+        },
+        {
+          "target": "[data-tour='take']",
+          "placement": "bottom",
+          "title": "Envoyez au public",
+          "description": "Ce bouton, ou la touche Entrée, fait passer l’aperçu au Programme. Coupe et Fondu règlent la transition.",
+          "view": "monitors"
+        },
+        {
+          "target": ".rg-targets",
+          "placement": "bottom",
+          "title": "Visez certains écrans",
+          "description": "Choisissez les sorties du prochain envoi. Les autres gardent ce qu’elles montrent.",
+          "view": "monitors"
+        },
+        {
+          "target": "[data-tour='program']",
+          "placement": "bottom",
+          "title": "Surveillez le Programme",
+          "description": "C’est l’image que voit le public en ce moment. La gomme retire le texte.",
+          "view": "monitors"
+        },
+        {
+          "target": "[data-tour='black']",
+          "placement": "bottom",
+          "title": "Coupez l’image à tout moment",
+          "description": "L’écran noir masque le texte au public. Appuyez sur B ou Échap, puis encore une fois pour revenir."
+        },
+        {
+          "target": "#studio-rundown",
+          "placement": "top",
+          "title": "Suivez l’ordre du culte",
+          "description": "La touche Q ajoute l’aperçu au déroulé, N passe au suivant. Glissez les cartes pour changer l’ordre.",
+          "view": "rundown"
+        },
+        {
+          "target": ".rg-inspector",
+          "placement": "left",
+          "title": "Ajustez ce que vous préparez",
+          "description": "L’inspecteur change la traduction, ajoute une seconde langue et choisit le thème de la sortie.",
+          "view": "side"
+        },
+        {
+          "target": ".rg-multiview",
+          "placement": "left",
+          "title": "Gardez un œil sur chaque sortie",
+          "description": "Une vignette par écran. L’interrupteur coupe une sortie ou la remet en service.",
+          "view": "side"
+        }
+      ]
+    },
+    {
+      "id": "preparation",
+      "label": "Préparation",
+      "path": "/?espace=preparation",
+      "steps": [
+        {
+          "target": "#studio-grid",
+          "placement": "right",
+          "title": "Construisez le service",
+          "description": "Partez d’un modèle ou d’un service vide, puis ajoutez parties, temps, annonces et médias. Tout s’enregistre seul.",
+          "view": "grid"
+        },
+        {
+          "target": "#studio-navigator",
+          "placement": "right",
+          "title": "Ajoutez versets et chants",
+          "description": "Glissez-les dans le service, ou appuyez sur Q pour y mettre l’aperçu.",
+          "view": "navigator",
+          "tab": "songs"
+        },
+        {
+          "target": "#studio-side",
+          "placement": "left",
+          "title": "Réglez chaque élément",
+          "description": "Durée, note, traduction : les réglages de l’élément choisi s’affichent ici. Rien ne part au public sans confirmation.",
+          "view": "side"
+        }
+      ]
+    },
+    {
+      "id": "sorties",
+      "label": "Sorties",
+      "path": "/?espace=sorties",
+      "steps": [
+        {
+          "target": ".rg-output-settings, .rg-matrix-scroll",
+          "placement": "right",
+          "title": "Réglez chaque écran",
+          "description": "Une sortie a son thème, sa traduction et ses lignes par écran. Vous y trouvez aussi le lien pour OBS et le nom NDI."
+        },
+        {
+          "target": "[data-tour='add-output']",
+          "placement": "bottom",
+          "title": "Ajoutez une sortie",
+          "description": "Public pour la salle, Retour scène pour les musiciens, Horloge pour l’heure et le minuteur."
+        }
+      ]
+    },
+    {
+      "id": "design",
+      "label": "Design",
+      "path": "/designer",
+      "steps": [
+        {
+          "target": ".rg-design-gallery",
+          "placement": "right",
+          "title": "Choisissez un thème",
+          "description": "Un clic l’applique à la sortie affichée en haut de la page."
+        },
+        {
+          "target": ".rg-design-stage",
+          "placement": "left",
+          "title": "Composez l’image",
+          "description": "Déplacez textes, formes et médias sur le canevas. Le mode Simple garde des réglages guidés."
+        },
+        {
+          "target": ".rg-design-style",
+          "placement": "left",
+          "title": "Affinez les détails",
+          "description": "Police, couleurs, fond, transition. Rien ne change au public avant « Enregistrer », sauf si « Montrer en direct » est activé."
+        }
+      ]
+    },
+    {
+      "id": "minuteur",
+      "label": "Minuteur",
+      "path": "/minuteur",
+      "steps": [
+        {
+          "target": "[data-tour='timer-setup']",
+          "placement": "right",
+          "title": "Préparez le temps",
+          "description": "Une durée, une heure de fin ou un chronomètre. L’onglet Programme enchaîne les étapes du culte."
+        },
+        {
+          "target": ".rg-chrono-stage",
+          "placement": "left",
+          "title": "Lancez et corrigez",
+          "description": "Démarrez, mettez en pause ou ajoutez une minute. Choisissez aussi les écrans qui montrent le minuteur."
+        },
+        {
+          "target": "[data-tour='timer-look']",
+          "placement": "left",
+          "title": "Choisissez son apparence",
+          "description": "Position, taille, polices et animation du minuteur se règlent ici."
+        }
+      ]
+    },
+    {
+      "id": "outils",
+      "label": "Outils",
+      "path": "/",
+      "steps": [
+        {
+          "target": "[data-tour='readiness']",
+          "placement": "bottom",
+          "title": "Vérifiez avant le culte",
+          "description": "VerseCast contrôle les sorties, les écrans et les médias, puis propose de corriger ce qui manque."
+        },
+        {
+          "target": "[data-tour='project']",
+          "placement": "bottom",
+          "title": "Projetez sur les écrans",
+          "description": "Choisissez une sortie, puis les écrans branchés à cet ordinateur.",
+          "desktopOnly": true
+        },
+        {
+          "target": "[data-tour='previews']",
+          "placement": "bottom",
+          "title": "Voyez toutes les sorties",
+          "description": "Leurs images s’affichent en grand, côte à côte."
+        },
+        {
+          "target": ".vc-broadcast-trigger",
+          "placement": "bottom",
+          "title": "Connectez d’autres appareils",
+          "description": "Ouvrez ici les liens du téléphone compagnon, du moniteur pasteur et des sorties."
+        },
+        {
+          "target": ".rg-timer",
+          "placement": "bottom",
+          "title": "Gardez le minuteur à portée",
+          "description": "Ce panneau lance un compte à rebours sans quitter le Direct."
+        },
+        {
+          "target": "[data-tour='docs']",
+          "placement": "bottom",
+          "title": "Lisez le guide",
+          "description": "Installation, OBS, dépannage : tout est dans l’application, sans internet. Raccourci : F1."
+        },
+        {
+          "target": "[data-tour='preferences']",
+          "placement": "bottom",
+          "title": "Adaptez VerseCast",
+          "description": "Traductions, appareils, télécommande, MIDI, OSC, NDI et mises à jour se règlent dans les préférences."
+        },
+        {
+          "target": "[data-tour='help']",
+          "placement": "bottom",
+          "title": "Revoyez cette visite",
+          "description": "Le bouton Aide la relance au chapitre de l’espace ouvert, ou la reprend où vous l’avez laissée."
+        }
+      ]
+    }
+  ]
+}

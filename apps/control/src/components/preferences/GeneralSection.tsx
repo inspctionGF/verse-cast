@@ -5,6 +5,7 @@ import { UI_THEMES } from '../../lib/uiThemes'
 import { Combobox } from '../Combobox'
 import { SegmentField } from '../design/fields'
 import { Switch } from '../regie/Switch'
+import { BackgroundGroup } from './BackgroundGroup'
 import { SettingGroup, SettingRow } from './layout'
 
 const INTERFACE_THEMES = [
@@ -87,6 +88,7 @@ export function GeneralSection({ deck, translations, themes, activeThemeId, onTh
           </div>
         </SettingRow>
       </SettingGroup>
+      <BackgroundGroup />
     </>
   )
 }

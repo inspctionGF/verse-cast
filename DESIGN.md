@@ -425,6 +425,12 @@ Règles de disposition :
 - **Préférences** (`PreferencesDialog.tsx`, `styles/preferences.css`) : un grand modal par-dessus l'écran en cours, jamais une page (`useAppPanels().openPreferences`). Une ligne par réglage, libellé à gauche, commande à droite (`SettingGroup`, `SettingRow`). Pas de carte ni de bandeau d'accueil. L'aide ne dit que ce que le libellé ne dit pas.
 - **Mise à jour** (`UpdateDialog.tsx`) : un modal annonce la version et ses nouveautés, une fois par lancement. Rien n'est téléchargé sans accord. Le téléchargement continue modal fermé, suivi par un bouton de la barre du haut ; quand il finit, rien ne s'ouvre tout seul.
 
+## 7 ter. Visite guidée et nouveautés
+
+- **Visite** (`ProductTour.tsx`) : modal plein écran, une cible éclairée à la fois, contour `--rg-focus`, jamais une couleur de tally. Un chapitre par espace, plus « Outils » ; une idée par étape. Les chapitres sont cliquables, pour ne jamais imposer toute la visite. Une visite interrompue reprend où elle s'est arrêtée, et le bouton Aide l'annonce. Les panneaux repliés s'ouvrent le temps de l'étape, puis reprennent leur état.
+- **Nouveautés** (`WhatsNew.tsx`) : carte en bas à gauche, sans voile. Elle ne prend jamais le focus et ne coupe aucun raccourci : `Échap` reste l'écran noir, sauf quand le focus est dans la carte.
+- Une seule ouverture automatique par lancement, et aucune si l'antenne est occupée. La visite passe avant les nouveautés.
+
 ---
 
 ## 8. Raccourcis clavier
