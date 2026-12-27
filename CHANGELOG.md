@@ -2,7 +2,9 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Non publié
+## 1.3.0
+
+Décors Photoshop, fusion, fondus et flou des images.
 
 ### Décors et effets dans Design
 
@@ -11,6 +13,15 @@ Toutes les versions publiées de l’application bureau sont accessibles dans le
 - **Réglages d’image** : luminosité, contraste et saturation, en mode Canevas (`adjust`) et Simple (`backgroundImageAdjust`).
 - **Fondu des bords** : par côté ou en ovale, champ `edgeFade`.
 - **« Flou derrière »** : agit aussi sur un objet translucide, ombré ou fusionné. Un thème qui combinait ces réglages peut donc changer d’aspect.
+
+### Flou des images de fond
+
+- **Design** : flou gaussien, de mouvement, par points (Field) et tilt-shift, pour les fonds et les objets image ou vidéo.
+- **Rendu** : calculé par la carte graphique dans la page de sortie, sans modifier le fichier ; champs `backgroundImageBlur` et `imageBlur`.
+
+### Aperçu des sorties
+
+- **Image de test** : « Flou derrière » n’atteint plus la fausse caméra, comme dans OBS et en NDI ; explication dans Design et dans le guide OBS.
 
 ## 1.2.0
 
@@ -24,11 +35,6 @@ Projection sur plusieurs écrans, arrière-plan et visite guidée.
 - **Reprendre la dernière projection** : les derniers écrans validés sont gardés, même après un arrêt.
 - **Limite** : 12 sorties au lieu de 6 ; touches `1` à `9` pour cibler un envoi.
 - **Réglages et API** : `electron.displayIds` et `electron.lastDisplayIds` remplacent `electron.displayId`, converti à la lecture.
-
-### Flou des images de fond
-
-- **Design** : flou gaussien, de mouvement, par points (Field) et tilt-shift, pour les fonds et les objets image ou vidéo.
-- **Rendu** : calculé par la carte graphique dans la page de sortie, sans modifier le fichier ; champs `backgroundImageBlur` et `imageBlur`.
 
 ### Application bureau
 
@@ -45,10 +51,6 @@ Projection sur plusieurs écrans, arrière-plan et visite guidée.
 ### Catalogue en ligne
 
 - **Indisponibilité** : messages sans détail technique, import de fichiers locaux rappelé.
-
-### Aperçu des sorties
-
-- **Image de test** : « Flou derrière » n’atteint plus la fausse caméra, comme dans OBS et en NDI ; explication dans Design et dans le guide OBS.
 
 ## 1.1.2
 
