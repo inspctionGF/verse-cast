@@ -13,6 +13,7 @@ import { VERSES_PER_SCREEN } from '../../hooks/useDeckSettings'
 import { targetCovers, type SlideTarget } from '../../lib/verse-utils'
 import { SERVICE_DRAG_TYPE } from '../../lib/service-items'
 import { Combobox } from '../Combobox'
+import { TrackSlider } from '../design/TrackSlider'
 
 export type Slide = (SearchResult | VerseResult) & { label?: string }
 
@@ -236,18 +237,18 @@ export function SlideGrid({
             </span>
           </>
         ) : null}
-        <label className="rg-zoom" data-tip="Nombre de colonnes">
+        <div className="rg-zoom" data-tip="Nombre de colonnes">
           <ZoomIn className="rg-icon-sm" aria-hidden="true" />
-          <span className="sr-only">Taille des diapositives</span>
-          <input
-            type="range"
+          <TrackSlider
+            label="Nombre de colonnes"
+            value={GRID_COLUMNS.max + GRID_COLUMNS.min - columns}
             min={GRID_COLUMNS.min}
             max={GRID_COLUMNS.max}
-            value={GRID_COLUMNS.max + GRID_COLUMNS.min - columns}
-            aria-valuetext={`${columns} colonnes`}
-            onChange={(event) => onColumnsChange(GRID_COLUMNS.max + GRID_COLUMNS.min - Number(event.target.value))}
+            step={1}
+            valueText={`${columns} colonnes`}
+            onChange={(value) => onColumnsChange(GRID_COLUMNS.max + GRID_COLUMNS.min - value)}
           />
-        </label>
+        </div>
         {tools}
       </header>
       {slides.length === 0 ? (

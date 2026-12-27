@@ -57,6 +57,7 @@
   --vc-z-popover: 90;
   --vc-z-modal: 120;
   --vc-z-floating: 130;
+  --vc-z-tooltip: 140;
   font-family: "DM Sans", "Segoe UI", system-ui, sans-serif;
   line-height: 1.45;
   font-weight: 400;
@@ -1237,7 +1238,7 @@ button:active:not(:disabled) {
 /* Infobulles portées (z-index au-dessus des modales) */
 .vc-tip {
   position: fixed;
-  z-index: var(--vc-z-floating);
+  z-index: var(--vc-z-tooltip);
   pointer-events: none;
   width: max-content;
   max-width: min(16rem, calc(100vw - 1rem));

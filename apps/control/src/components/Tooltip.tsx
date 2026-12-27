@@ -17,17 +17,35 @@ type Placement = 'top' | 'bottom'
 /** Bulle positionnée sous (ou sur) son ancre, dans un portail. */
 function TooltipBubble({ id, label, anchor, placement }: { id?: string; label: string; anchor: HTMLElement; placement: Placement }) {
   const tipRef = useRef<HTMLDivElement | null>(null)
-  const [coords, setCoords] = useState({ top: 0, left: 0 })
+  const [coords, setCoords] = useState<{ top: number; left: number; placement: Placement }>({
+    top: 0,
+    left: 0,
+    placement,
+  })
 
   const updatePosition = useCallback(() => {
     const rect = anchor.getBoundingClientRect()
     const gap = 7
     const pad = 8
+    const tip = tipRef.current
+    const tipWidth = tip?.offsetWidth ?? 0
+    const tipHeight = tip?.offsetHeight ?? 0
     const centerX = rect.left + rect.width / 2
-    const tipWidth = tipRef.current?.offsetWidth ?? 0
     const half = tipWidth / 2
     const left = tipWidth > 0 ? Math.min(Math.max(centerX, pad + half), window.innerWidth - pad - half) : centerX
-    setCoords({ top: placement === 'top' ? rect.top - gap : rect.bottom + gap, left })
+    const below = window.innerHeight - rect.bottom - gap - pad
+    const above = rect.top - gap - pad
+    let actual: Placement = placement
+    if (placement === 'bottom' && below < tipHeight && above > below) actual = 'top'
+    else if (placement === 'top' && above < tipHeight && below > above) actual = 'bottom'
+    let top = actual === 'top' ? rect.top - gap : rect.bottom + gap
+    if (tipHeight > 0) {
+      // Le placement « top » est décalé vers le haut par le CSS : garder la bulle dans l'écran.
+      const minTop = actual === 'top' ? pad + tipHeight : pad
+      const maxTop = actual === 'top' ? window.innerHeight - pad : window.innerHeight - pad - tipHeight
+      top = Math.min(Math.max(top, minTop), maxTop)
+    }
+    setCoords({ top, left, placement: actual })
   }, [anchor, placement])
 
   useLayoutEffect(() => {
@@ -43,7 +61,7 @@ function TooltipBubble({ id, label, anchor, placement }: { id?: string; label: s
   }, [updatePosition, label])
 
   return createPortal(
-    <div id={id} ref={tipRef} role="tooltip" className={`vc-tip vc-tip-${placement}`} style={{ top: coords.top, left: coords.left }}>
+    <div id={id} ref={tipRef} role="tooltip" className={`vc-tip vc-tip-${coords.placement}`} style={{ top: coords.top, left: coords.left }}>
       <span className="vc-tip-label">{label}</span>
     </div>,
     document.body,
