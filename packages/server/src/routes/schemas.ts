@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_BLUR, MAX_BLUR_PINS, MAX_CANVAS_ELEMENTS, MAX_MOTION_BLUR, normalizeSlideCard } from '@verse-cast/shared'
+import { MAX_BLUR, MAX_BLUR_PINS, CANVAS_BLENDS, MAX_CANVAS_ELEMENTS, MAX_MOTION_BLUR, normalizeSlideCard } from '@verse-cast/shared'
 
 const contentPaneLayoutSchema = z.object({
   top: z.number().min(0).max(100),
@@ -105,11 +105,13 @@ const backgroundVariantSchema = z.object({
 
 const hexColor = z.string().regex(/^#[\da-f]{6}$/i)
 const ratio = z.number().min(0).max(1)
+const adjustment = z.number().min(0).max(2)
+const imageAdjust = z.object({ brightness: adjustment, contrast: adjustment, saturation: adjustment })
 const canvasFill = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('solid'), color: hexColor, opacity: ratio }),
   z.object({ type: z.literal('gradient'), from: hexColor, to: hexColor, angle: z.number().min(-360).max(360), opacity: ratio }),
-  z.object({ type: z.literal('image'), url: z.string().max(500), fit: z.enum(['cover', 'contain', 'fill']), opacity: ratio, imageBlur: imageBlur.nullable().optional() }),
+  z.object({ type: z.literal('image'), url: z.string().max(500), fit: z.enum(['cover', 'contain', 'fill']), opacity: ratio, imageBlur: imageBlur.nullable().optional(), adjust: imageAdjust.nullable().optional() }),
 ])
 const canvasShadow = z
   .object({ x: z.number(), y: z.number(), blur: z.number().min(0).max(200), color: hexColor, opacity: ratio })
@@ -130,6 +132,7 @@ const canvasSchema = z.object({
         height: z.number().min(1).max(6000),
         rotation: z.number().min(-360).max(360),
         opacity: ratio,
+        blend: z.enum(CANVAS_BLENDS).optional(),
         visible: z.boolean(),
         locked: z.boolean(),
         when: z.enum(['content', 'always', 'empty', 'single', 'dual', 'first', 'last']),

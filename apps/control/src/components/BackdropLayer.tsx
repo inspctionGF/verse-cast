@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { hasImageBlur, isVideoUrl, verseCastAssetUrl, type Backdrop } from '@verse-cast/shared'
+import { hasImageBlur, imageAdjustCss, isVideoUrl, verseCastAssetUrl, type Backdrop } from '@verse-cast/shared'
 import { BlurredMedia } from './BlurredMedia'
 import { LoopVideo, PreviewVideoContext } from './CanvasLayer'
 
@@ -134,13 +134,15 @@ function BackdropPicture({ entry, first, leavingMs, onReady, onShown }: Backdrop
 
   return (
     <div ref={ref} style={{ position: 'absolute', inset: 0, background, opacity: ready ? undefined : 0 }}>
-      {media && blur ? (
-        <BlurredMedia url={media.url} fit={media.fit} blur={blur} output={mode === 'output'} opacity={media.opacity} onReady={ready ? undefined : onReady}>
-          {picture}
-        </BlurredMedia>
-      ) : (
-        picture
-      )}
+      <div style={{ position: 'absolute', inset: 0, filter: imageAdjustCss(media?.adjust) }}>
+        {media && blur ? (
+          <BlurredMedia url={media.url} fit={media.fit} blur={blur} output={mode === 'output'} opacity={media.opacity} onReady={ready ? undefined : onReady}>
+            {picture}
+          </BlurredMedia>
+        ) : (
+          picture
+        )}
+      </div>
     </div>
   )
 }

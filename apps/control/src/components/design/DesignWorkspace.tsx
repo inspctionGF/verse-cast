@@ -251,6 +251,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
       <>
         <CanvasEditor
           key={kind}
+          name={preset?.name ?? 'Thème'}
           kind={kind}
           style={style}
           design={design}

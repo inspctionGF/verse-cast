@@ -1,3 +1,4 @@
+import type { ImageAdjust } from './image-adjust.js'
 import type { ImageBlur } from './image-blur.js'
 import { getActiveBackgroundVariant } from './theme-background-variants.js'
 import { getTextShadowParams } from './theme-shadow.js'
@@ -14,7 +15,25 @@ export type CanvasFill =
   | { type: 'none' }
   | { type: 'solid'; color: string; opacity: number }
   | { type: 'gradient'; from: string; to: string; angle: number; opacity: number }
-  | { type: 'image'; url: string; fit: 'cover' | 'contain' | 'fill'; opacity: number; imageBlur?: ImageBlur | null }
+  | { type: 'image'; url: string; fit: 'cover' | 'contain' | 'fill'; opacity: number; imageBlur?: ImageBlur | null; adjust?: ImageAdjust | null }
+
+export const CANVAS_BLENDS = [
+  'normal',
+  'darken',
+  'multiply',
+  'color-burn',
+  'lighten',
+  'screen',
+  'color-dodge',
+  'overlay',
+  'soft-light',
+  'hard-light',
+  'color',
+  'luminosity',
+] as const
+
+/** Mélange d'un objet avec tout ce qui se trouve dessous, fond compris. Noms CSS de `mix-blend-mode`. */
+export type CanvasBlend = (typeof CANVAS_BLENDS)[number]
 
 export interface CanvasShadow {
   x: number
@@ -61,6 +80,8 @@ export interface CanvasElement {
   height: number
   rotation: number
   opacity: number
+  /** Absent d'un ancien dessin : `normal`. */
+  blend?: CanvasBlend
   visible: boolean
   locked: boolean
   when: CanvasWhen

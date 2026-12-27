@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react'
-import { Braces, Grid3x3, ImagePlus, Magnet, Minus, Plus, Ruler, Scan, Shapes, Type } from 'lucide-react'
+import { Braces, Grid3x3, ImagePlus, Magnet, Minus, Paintbrush, Plus, Ruler, Scan, Shapes, Type } from 'lucide-react'
 import {
   boundsOf,
   buildCanvasValues,
@@ -34,11 +34,14 @@ import { PreviewStage } from '../PreviewStage'
 import { CanvasInspector } from './CanvasInspector'
 import { CanvasLayers } from './CanvasLayers'
 import { CANVAS_SHAPES } from './canvas-shapes'
+import { downloadBlob, isPageSized, placeDecor, renderPreview, renderTemplate, templateFileName, templateFrames } from './decor'
 import { SAMPLE_LENGTHS, sampleState, type SampleLength } from './samples'
 import { SegmentField } from './fields'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface CanvasEditorProps {
+  /** Nom du thème, repris dans les fichiers exportés. */
+  name: string
   kind: ContentKind
   /** Style complet du contenu modifié ; son dessin est `design`. */
   style: ThemeConfig
@@ -101,6 +104,7 @@ const usesArrows = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.closest('input, [aria-haspopup="listbox"]') !== null
 
 export function CanvasEditor({
+  name,
   kind,
   style,
   design,
@@ -115,7 +119,7 @@ export function CanvasEditor({
   notify,
 }: CanvasEditorProps) {
   const [selection, setSelection] = useState<string[]>([])
-  const { pickImage } = useDialogs()
+  const { confirm, pickImage } = useDialogs()
   const [draft, setDraft] = useState<CanvasDesign | null>(null)
   const [guides, setGuides] = useState<CanvasGuide[]>([])
   const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null)
@@ -127,7 +131,7 @@ export function CanvasEditor({
   /** `null` : la page s'ajuste à la place disponible. */
   const [zoom, setZoom] = useState<number | null>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
-  const [menu, setMenu] = useState<'shapes' | 'variables' | null>(null)
+  const [menu, setMenu] = useState<'shapes' | 'variables' | 'decor' | null>(null)
   const [pointer, setPointer] = useState<Point | null>(null)
 
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -261,10 +265,62 @@ export function CanvasEditor({
     if (url) await insertImage(url, isVideoUrl(url) ? 'Vidéo' : 'Image')
   }
 
+  const applyDecor = useStableCallback((url: string, size: { width: number; height: number }) => {
+    const elements = placeDecor(design.elements, url, transparent)
+    if (elements.length > MAX_CANVAS_ELEMENTS) {
+      notify(`Un dessin contient au plus ${MAX_CANVAS_ELEMENTS} objets.`, 'error')
+      return
+    }
+    setElements(elements)
+    setSelection([])
+    const done = elements.length > design.elements.length ? 'Décor posé derrière les textes.' : 'Décor remplacé.'
+    const cropped = Math.abs(size.width / size.height - CANVAS_WIDTH / CANVAS_HEIGHT) > 0.01
+    if (cropped) notify(`${done} L’image n’est pas au format 16:9 : ses bords sont coupés.`, 'info')
+    else notify(done, 'success')
+  })
+
+  const importDecor = async () => {
+    setMenu(null)
+    const url = await pickImage()
+    if (!url) return
+    try {
+      applyDecor(url, await mediaSize(url))
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Image illisible.', 'error')
+    }
+  }
+
+  const exportTemplate = async () => {
+    setMenu(null)
+    try {
+      downloadBlob(await renderTemplate(templateFrames(design, style, kind)), templateFileName('zones', name, kind))
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Export du gabarit impossible.', 'error')
+      return
+    }
+    try {
+      downloadBlob(await renderPreview(pageRef.current!), templateFileName('apercu', name, kind))
+      notify('Gabarit exporté : les zones de texte et l’aperçu.', 'success')
+    } catch {
+      notify('Les zones de texte sont exportées, mais l’aperçu n’a pas pu être créé.', 'error')
+    }
+  }
+
   const dropFile = async (file: File | undefined, at: Point) => {
     if (!file) return
     try {
-      await insertImage(await uploadMedia(file), file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Image', at)
+      const url = await uploadMedia(file)
+      const size = await mediaSize(url)
+      const asDecor =
+        isPageSized(size) &&
+        (await confirm({
+          title: 'Poser comme décor ?',
+          message: 'Cette image est au format de la page. Elle peut la remplir, derrière les textes.',
+          confirmLabel: 'Poser comme décor',
+          cancelLabel: 'Ajouter comme objet',
+        }))
+      if (asDecor) applyDecor(url, size)
+      else await insertImage(url, file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Image', at)
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Envoi de l’image impossible.', 'error')
     }
@@ -509,6 +565,28 @@ export function CanvasEditor({
                     </button>
                   </li>
                 ))}
+              </ul>
+            ) : null}
+          </div>
+          <div className="rg-canvas-menu">
+            <button type="button" className="rg-btn" aria-expanded={menu === 'decor'} onClick={() => setMenu(menu === 'decor' ? null : 'decor')}>
+              <Paintbrush className="rg-icon-sm" aria-hidden="true" />
+              Décor
+            </button>
+            {menu === 'decor' ? (
+              <ul className="rg-canvas-pop rg-canvas-variables">
+                <li>
+                  <button type="button" onClick={() => void exportTemplate()}>
+                    <span>Exporter le gabarit</span>
+                    <small>Deux PNG pour Photoshop : zones de texte et aperçu</small>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => void importDecor()}>
+                    <span>Importer un décor</span>
+                    <small>Votre image remplit la page, derrière les textes</small>
+                  </button>
+                </li>
               </ul>
             ) : null}
           </div>

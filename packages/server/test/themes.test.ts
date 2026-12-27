@@ -7,7 +7,10 @@ import {
   DEFAULT_THEME,
   findTextFit,
   formatSongCredits,
+  createCanvasElement,
   hasImageBlur,
+  imageAdjustCss,
+  NEUTRAL_ADJUST,
   resolveContentTheme,
   resolvePaneRenderItems,
   songCreditsLine,
@@ -146,6 +149,24 @@ test('renommer un thème comme un autre est refusé sans rien effacer', async ()
   assert.equal((await server.call('PUT', `/api/themes/${a.id}`, { name: 'b', theme: DEFAULT_THEME })).status, 409)
   const names = (await server.call('GET', '/api/themes')).body.presets.map((item: { name: string }) => item.name)
   assert.ok(names.includes('A') && names.includes('B'))
+})
+
+test('fusion et réglages d’image sont gardés par le serveur, et une valeur inconnue est refusée', async () => {
+  const server = await startTestServer()
+  try {
+    const adjust = { brightness: 0.6, contrast: 1.2, saturation: 0 }
+    const fill = { type: 'image' as const, url: '/fonds/aube.jpg', fit: 'cover' as const, opacity: 1, adjust }
+    const save = (name: string, blend: string) =>
+      server.call('POST', '/api/themes', { name, theme: { ...DEFAULT_THEME, canvas: { background: fill, elements: [{ ...createCanvasElement({ fill }), blend }] } } })
+    assert.equal((await save('Fusion', 'multiply')).status, 200)
+    const { canvas } = (await server.call('GET', '/api/themes')).body.presets.find((preset: { name: string }) => preset.name === 'Fusion').theme
+    assert.deepEqual([canvas.background.adjust, canvas.elements[0].fill.adjust, canvas.elements[0].blend], [adjust, adjust, 'multiply'])
+    assert.equal((await save('Fausse', 'url(x)')).status, 400)
+  } finally {
+    await server.close()
+  }
+  assert.equal(imageAdjustCss(NEUTRAL_ADJUST), undefined)
+  assert.equal(imageAdjustCss({ brightness: 0.6, contrast: 1, saturation: 0 }), 'brightness(0.6) contrast(1) saturate(0)')
 })
 
 test('le flou d’une image de fond est gardé par le serveur, le changement de variante et le canevas', async () => {

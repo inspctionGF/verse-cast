@@ -8,6 +8,7 @@ import {
   findTextFit,
   hasImageBlur,
   hexToRgba,
+  imageAdjustCss,
   isElementShown,
   isVideoUrl,
   readTimer,
@@ -162,13 +163,15 @@ function fillStyle(fill: CanvasFill): CSSProperties {
   if (fill.type === 'gradient') {
     return { backgroundImage: `linear-gradient(${fill.angle}deg, ${hexToRgba(fill.from, fill.opacity)}, ${hexToRgba(fill.to, fill.opacity)})` }
   }
-  if (isVideoUrl(fill.url) || isFillBlurred(fill)) return { opacity: fill.opacity, overflow: 'hidden' }
+  const filter = imageAdjustCss(fill.adjust)
+  if (isVideoUrl(fill.url) || isFillBlurred(fill)) return { opacity: fill.opacity, overflow: 'hidden', filter }
   return {
     backgroundImage: `url(${JSON.stringify(verseCastAssetUrl(fill.url) ?? '')})`,
     backgroundSize: fill.fit === 'fill' ? '100% 100%' : fill.fit,
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat',
     opacity: fill.opacity,
+    filter,
   }
 }
 
@@ -181,7 +184,7 @@ function FillMedia({ fill }: { fill: CanvasFill }) {
   if (!isFillBlurred(fill) || (video && mode === 'still')) return picture
   return (
     <BlurredMedia url={fill.url} fit={fill.fit} blur={fill.imageBlur!} output={mode === 'output'}>
-      {picture ?? <div style={{ position: 'absolute', inset: 0, ...fillStyle({ ...fill, imageBlur: null, opacity: 1 }) }} />}
+      {picture ?? <div style={{ position: 'absolute', inset: 0, ...fillStyle({ ...fill, imageBlur: null, adjust: null, opacity: 1 }) }} />}
     </BlurredMedia>
   )
 }
@@ -430,6 +433,7 @@ function ElementLayer({ element, zone, incomingZone, before, after, progress, tr
         width: element.width,
         height: element.height,
         opacity: element.opacity * presence,
+        mixBlendMode: element.blend,
         transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
         transition: timing,
       }}

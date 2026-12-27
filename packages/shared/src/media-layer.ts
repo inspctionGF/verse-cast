@@ -1,5 +1,6 @@
 import { hexToRgba } from './content-panes.js'
 import type { CanvasFill } from './canvas.js'
+import type { ImageAdjust } from './image-adjust.js'
 import type { ImageBlur } from './image-blur.js'
 import { stageRole, type StageConfig } from './stage-types.js'
 import { resolveContentTheme, type SceneKind } from './theme-content.js'
@@ -23,7 +24,7 @@ export interface Backdrop {
   own: boolean
   /** Valeur CSS `background`. */
   background: string
-  media: { url: string; fit: 'cover' | 'contain' | 'fill' | 'none'; opacity: number; blur?: ImageBlur | null } | null
+  media: { url: string; fit: 'cover' | 'contain' | 'fill' | 'none'; opacity: number; blur?: ImageBlur | null; adjust?: ImageAdjust | null } | null
 }
 
 /**
@@ -61,7 +62,7 @@ export function resolveBackdrop(state: DisplayState, kind: SceneKind, transparen
   if (theme.canvas) {
     const fill = theme.canvas.background
     if (transparent) return { key: 'transparent', own: false, background: 'transparent', media: null }
-    const media = fill.type === 'image' && fill.url ? { url: fill.url, fit: fill.fit, opacity: fill.opacity, blur: fill.imageBlur } : null
+    const media = fill.type === 'image' && fill.url ? { url: fill.url, fit: fill.fit, opacity: fill.opacity, blur: fill.imageBlur, adjust: fill.adjust } : null
     return { key: media?.url ?? plain, own: false, background: fillLayer(fill), media }
   }
   const style = resolveThemeForRender(theme)

@@ -285,6 +285,17 @@ Les thèmes intégrés incluent notamment **Classique**, **Minuit**, **Royal**, 
 
 Un thème peut avoir un style de chant distinct (`theme.song`) ou laisser les chants suivre le style des versets.
 
+### Dessiner un décor dans Photoshop
+
+Photoshop, Photopea, GIMP ou Affinity servent au décor ; VerseCast garde le texte, qui change à chaque verset ou chant.
+
+1. Dans **Canevas**, ouvrez **Décor → Exporter le gabarit**. Deux PNG de 1920 × 1080 sont enregistrés : les **zones** de texte, sur fond transparent, et l’**aperçu** du thème avec l’exemple affiché.
+2. Ouvrez les zones dans votre logiciel et dessinez sur un calque en dessous. Chaque cadre montre la place maximale du texte : en bleu avec une seule langue, en jaune avec deux.
+3. Masquez le gabarit et l’aperçu, puis exportez en PNG, sans changer la taille.
+4. Choisissez **Décor → Importer un décor**. L’image remplit la page, derrière les textes, et reste verrouillée. Vous pouvez aussi la glisser sur le canevas.
+
+Pour corriger le décor, réimportez-le : il remplace le précédent. Sur une sortie transparente, il n’apparaît qu’avec un texte ; changez ce choix dans les réglages de l’objet **Décor**. Un mode de fusion de Photoshop n’agit pas sur la caméra : seule la transparence est conservée.
+
 ### Flouter une image de fond
 
 Choisissez une image ou une vidéo comme fond, puis un type dans **Flou de l’image**. En mode **Canevas**, le fond d’un thème classique est l’objet **Image de fond** : sélectionnez-le, puis ouvrez **Forme → Remplissage**.
@@ -299,6 +310,15 @@ Choisissez une image ou une vidéo comme fond, puis un type dans **Flou de l’i
 Glissez les points sur la vignette, ou déplacez-les avec les flèches (`Maj` pour aller plus vite). L’image d’origine n’est pas modifiée.
 
 Le flou est visible sur les écrans, dans OBS et en NDI. Il demande une carte graphique : sans elle, seul le flou gaussien reste disponible. Sur le téléphone compagnon, une vidéo reste nette.
+
+### Régler une image et la fondre dans le fond
+
+En mode **Canevas**, sélectionnez un objet et ouvrez **Forme** :
+
+- **Remplissage** : **Luminosité**, **Contraste** et **Saturation** d’une image ou d’une vidéo. `100 %` garde l’original ; **Image d’origine** annule tout. Sans sélection, les mêmes réglages s’appliquent au fond de la page.
+- **Disposition → Mode de fusion** : mélange l’objet avec le fond et les objets placés dessous. **Produit** efface le blanc d’une texture, **Superposition** efface le noir d’un effet de lumière.
+
+Un mode de fusion n’agit pas sur la caméra d’OBS : sur une sortie transparente, il ne concerne que les objets de la page. Pendant un fondu entre un verset et un chant, l’objet paraît sans mélange ; la fusion revient à la fin du fondu.
 
 ## Médias et couches média
 
