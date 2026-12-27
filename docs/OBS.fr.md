@@ -71,6 +71,12 @@ Le flou suit alors le cadre de VerseCast et disparaît avec lui. La caméra et l
 
 Sans extension, augmentez l’opacité du cadre dans Design : le texte reste lisible sur toute image.
 
+## Fondre un décor dans la caméra
+
+Un **mode de fusion** choisi dans Design mélange les objets de VerseCast entre eux, jamais avec la caméra. OBS sait le faire pour une source entière : clic droit sur la source VerseCast → **Mode de fusion** → **Produit**, **Superposition**, etc.
+
+Ce choix s’applique aussi au texte. Pour garder un texte net, créez deux sorties dans VerseCast, l’une avec le décor seul, l’autre avec le texte seul, et réglez la fusion d’OBS sur la première.
+
 ## Moniteur de confiance
 
 Copiez l’URL **Moniteur pasteur** depuis **Préférences → Appareils** (ou **Liens**), ou ouvrez `/monitor` sur un écran secondaire ou une tablette du réseau local. Le moniteur garde le dernier texte en écran noir pour l’équipe.

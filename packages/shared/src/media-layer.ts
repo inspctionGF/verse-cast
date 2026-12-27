@@ -66,7 +66,7 @@ export function resolveBackdrop(state: DisplayState, kind: SceneKind, transparen
     return { key: media?.url ?? plain, own: false, background: fillLayer(fill), media }
   }
   const style = resolveThemeForRender(theme)
-  const media = style.backgroundImage ? { url: style.backgroundImage, fit: style.backgroundImageFit ?? 'cover', opacity: style.backgroundImageOpacity ?? 1, blur: style.backgroundImageBlur } : null
+  const media = style.backgroundImage ? { url: style.backgroundImage, fit: style.backgroundImageFit ?? 'cover', opacity: style.backgroundImageOpacity ?? 1, blur: style.backgroundImageBlur, adjust: style.backgroundImageAdjust } : null
   const background = transparent ? 'transparent' : style.backgroundGradient || style.backgroundColor
   return { key: media?.url ?? (transparent ? 'transparent' : plain), own: false, background, media }
 }

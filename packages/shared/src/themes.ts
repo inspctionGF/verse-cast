@@ -24,6 +24,7 @@ export const DEFAULT_THEME: ThemeConfig = {
   backgroundImageFit: 'cover',
   backgroundImageOpacity: 1,
   backgroundImageBlur: null,
+  backgroundImageAdjust: null,
   watermarkUrl: null,
   watermarkOpacity: 0.35,
   textAlign: 'center',

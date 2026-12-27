@@ -506,7 +506,7 @@ export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
         height: CANVAS_HEIGHT,
         when: 'always',
         locked: true,
-        fill: { type: 'image', url: backdrop.backgroundImage, fit: fit === 'contain' || fit === 'fill' ? fit : 'cover', opacity: backdrop.backgroundImageOpacity ?? 1, imageBlur: backdrop.backgroundImageBlur ?? null },
+        fill: { type: 'image', url: backdrop.backgroundImage, fit: fit === 'contain' || fit === 'fill' ? fit : 'cover', opacity: backdrop.backgroundImageOpacity ?? 1, imageBlur: backdrop.backgroundImageBlur ?? null, adjust: backdrop.backgroundImageAdjust ?? null },
       }),
     )
   }

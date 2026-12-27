@@ -11,6 +11,7 @@ import {
   hasImageBlur,
   imageAdjustCss,
   NEUTRAL_ADJUST,
+  resolveBackdrop,
   resolveContentTheme,
   resolvePaneRenderItems,
   songCreditsLine,
@@ -165,6 +166,10 @@ test('fusion et réglages d’image sont gardés par le serveur, et une valeur i
   } finally {
     await server.close()
   }
+  const classic = updateActiveVariantField({ ...DEFAULT_THEME, backgroundImage: '/fonds/aube.jpg' }, 'backgroundImageAdjust', { ...NEUTRAL_ADJUST, saturation: 0 })
+  assert.equal(resolveBackdrop({ mode: 'empty', layout: 'single', verses: [], theme: classic }, 'verse', false).media?.adjust?.saturation, 0)
+  const converted = canvasFromTheme(classic).elements[0]!.fill
+  assert.equal(converted.type === 'image' && converted.adjust?.saturation, 0)
   assert.equal(imageAdjustCss(NEUTRAL_ADJUST), undefined)
   assert.equal(imageAdjustCss({ brightness: 0.6, contrast: 1, saturation: 0 }), 'brightness(0.6) contrast(1) saturate(0)')
 })

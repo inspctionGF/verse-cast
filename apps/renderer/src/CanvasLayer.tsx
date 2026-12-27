@@ -189,12 +189,17 @@ function FillMedia({ fill }: { fill: CanvasFill }) {
   )
 }
 
-function ShapeLayer({ element }: { element: CanvasElement }) {
-  const { fill, stroke, shadow, blur } = element
+const radiusOf = (element: CanvasElement) => (element.shape === 'ellipse' ? '50%' : element.radius)
+
+function outlineOf(element: CanvasElement): CSSProperties {
   const polygon = CANVAS_POLYGONS[element.shape]
-  if (fill.type === 'none' && stroke.width === 0 && blur === 0) return null
-  const clip = polygon && `polygon(${polygon.map(([x, y]) => `${x}% ${y}%`).join(', ')})`
-  const radius = element.shape === 'ellipse' ? '50%' : element.radius
+  return polygon ? { clipPath: `polygon(${polygon.map(([x, y]) => `${x}% ${y}%`).join(', ')})` } : { borderRadius: radiusOf(element) }
+}
+
+function ShapeLayer({ element }: { element: CanvasElement }) {
+  const { fill, stroke, shadow } = element
+  const polygon = CANVAS_POLYGONS[element.shape]
+  if (fill.type === 'none' && stroke.width === 0) return null
   return (
     <div style={{ position: 'absolute', inset: 0, filter: shadow ? `drop-shadow(${shadowCss(shadow)})` : undefined }}>
       <div
@@ -202,8 +207,7 @@ function ShapeLayer({ element }: { element: CanvasElement }) {
           position: 'absolute',
           inset: 0,
           ...fillStyle(fill),
-          ...(clip ? { clipPath: clip } : { borderRadius: radius }),
-          ...(blur > 0 ? { backdropFilter: `blur(${blur}px)` } : {}),
+          ...outlineOf(element),
         }}
       >
         <FillMedia fill={fill} />
@@ -221,7 +225,7 @@ function ShapeLayer({ element }: { element: CanvasElement }) {
             />
           </svg>
         ) : (
-          <div style={{ position: 'absolute', inset: 0, boxSizing: 'border-box', border: `${stroke.width}px solid ${stroke.color}`, borderRadius: radius }} />
+          <div style={{ position: 'absolute', inset: 0, boxSizing: 'border-box', border: `${stroke.width}px solid ${stroke.color}`, borderRadius: radiusOf(element) }} />
         )
       ) : null}
     </div>
@@ -369,7 +373,7 @@ export function CanvasLayer({ design, active, incoming, incomingOpacity, transit
   )
 
   return (
-    <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+    <div data-canvas-layer="" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       {transparent ? null : (
         <div style={{ position: 'absolute', inset: 0, background: '#000' }}>
           <div style={{ position: 'absolute', inset: 0, ...fillStyle(design.background) }}>
@@ -424,41 +428,44 @@ function ElementLayer({ element, zone, incomingZone, before, after, progress, tr
   const textZone = relative(zone)
   const nextTextZone = relative(incomingZone) ?? textZone
 
+  const placed: CSSProperties = {
+    position: 'absolute',
+    left: element.x,
+    top: element.y,
+    width: element.width,
+    height: element.height,
+    opacity: element.opacity * presence,
+    transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
+    transition: timing,
+  }
+
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: element.x,
-        top: element.y,
-        width: element.width,
-        height: element.height,
-        opacity: element.opacity * presence,
-        mixBlendMode: element.blend,
-        transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
-        transition: timing,
-      }}
-    >
-      <ShapeLayer element={element} />
-      {text && textChanges ? (
-        <>
-          <div style={{ position: 'absolute', inset: 0, opacity: 1 - progress, transition: timing }}>
-            <TextLayer text={text} content={oldText!} zone={textZone} />
-          </div>
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              opacity: progress,
-              transform: transition.type === 'slide' && progress < 1 ? 'translateY(24px)' : 'none',
-              transition: timing,
-            }}
-          >
-            <TextLayer text={text} content={newText!} zone={nextTextZone} />
-          </div>
-        </>
-      ) : text ? (
-        <TextLayer text={text} content={(before ? oldText : newText) ?? ''} zone={before ? textZone : nextTextZone} />
-      ) : null}
-    </div>
+    <>
+      {/* À part : dans un parent translucide, ombré ou fusionné, le flou ne verrait plus le fond. */}
+      {element.blur > 0 ? <div data-mixes="" style={{ ...placed, ...outlineOf(element), backdropFilter: `blur(${element.blur}px)` }} /> : null}
+      <div data-mixes={element.blend && element.blend !== 'normal' ? '' : undefined} style={{ ...placed, mixBlendMode: element.blend }}>
+        <ShapeLayer element={element} />
+        {text && textChanges ? (
+          <>
+            <div style={{ position: 'absolute', inset: 0, opacity: 1 - progress, transition: timing }}>
+              <TextLayer text={text} content={oldText!} zone={textZone} />
+            </div>
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                opacity: progress,
+                transform: transition.type === 'slide' && progress < 1 ? 'translateY(24px)' : 'none',
+                transition: timing,
+              }}
+            >
+              <TextLayer text={text} content={newText!} zone={nextTextZone} />
+            </div>
+          </>
+        ) : text ? (
+          <TextLayer text={text} content={(before ? oldText : newText) ?? ''} zone={before ? textZone : nextTextZone} />
+        ) : null}
+      </div>
+    </>
   )
 }

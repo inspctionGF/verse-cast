@@ -23,7 +23,6 @@ import {
   Paintbrush,
   PaintRoller,
   Play,
-  RotateCcw,
   Trash2,
   Underline,
   type LucideIcon,
@@ -37,8 +36,6 @@ import {
   DEFAULT_THEME,
   distributeElements,
   FONT_PRESET_OPTIONS,
-  imageAdjustCss,
-  NEUTRAL_ADJUST,
   reorderElements,
   unknownVariables,
   type CanvasAlignment,
@@ -50,7 +47,6 @@ import {
   type CanvasText,
   type CanvasWhen,
   type ContentKind,
-  type ImageAdjust,
   type ThemeConfig,
 } from '@verse-cast/shared'
 import { Combobox } from '../Combobox'
@@ -59,6 +55,7 @@ import { PreviewStage } from '../PreviewStage'
 import { CANVAS_SHAPES } from './canvas-shapes'
 import { BackdropBlurField, ColorField, Section, SegmentField, SliderField, SwitchField } from './fields'
 import { FontField } from './FontField'
+import { ImageAdjustFields } from './ImageAdjustFields'
 import { ImageBlurFields } from './ImageBlurFields'
 import { sampleState } from './samples'
 import { useDialogs } from '../dialogs/DialogsProvider'
@@ -120,12 +117,6 @@ const BLENDS: Array<{ value: CanvasBlend; label: string; description: string }> 
   { value: 'color-dodge', label: 'Densité couleur -', description: 'Éclaircit et sature' },
   { value: 'color', label: 'Couleur', description: 'Teinte le fond' },
   { value: 'luminosity', label: 'Luminosité', description: 'Garde les couleurs du fond' },
-]
-
-const ADJUSTMENTS: Array<{ field: keyof ImageAdjust; label: string }> = [
-  { field: 'brightness', label: 'Luminosité' },
-  { field: 'contrast', label: 'Contraste' },
-  { field: 'saturation', label: 'Saturation' },
 ]
 
 const TEXT_ALIGN: Array<{ value: CanvasText['align']; label: string; Icon: LucideIcon }> = [
@@ -290,9 +281,7 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
                 <Combobox fullWidth ariaLabel="Mode de fusion" value={first.blend ?? 'normal'} options={BLENDS} onChange={(blend) => patch({ blend: blend as CanvasBlend })} />
               </div>
               {first.blend && first.blend !== 'normal' ? (
-                <p className="rg-hint">
-                  Se mélange au fond et aux objets placés dessous, pas à la caméra d’OBS.{first.blur > 0 ? ' « Flou derrière » n’agit pas avec un mode de fusion.' : ''}
-                </p>
+                <p className="rg-hint">Se mélange au fond et aux objets placés dessous. Pour la caméra, voir le guide OBS.</p>
               ) : null}
             </Section>
             <Section title="Forme" open>
@@ -585,26 +574,10 @@ function FillFields({ fill, allowNone = true, onChange }: FillFieldsProps) {
         </>
       ) : null}
       {fill.type === 'image' ? <ImageBlurFields url={fill.url} blur={fill.imageBlur} onChange={(imageBlur, burst) => onChange({ ...fill, imageBlur }, burst)} /> : null}
-      {fill.type === 'image' ? <AdjustFields adjust={fill.adjust ?? NEUTRAL_ADJUST} onChange={(adjust, burst) => onChange({ ...fill, adjust }, burst)} /> : null}
+      {fill.type === 'image' ? <ImageAdjustFields adjust={fill.adjust} onChange={(adjust, burst) => onChange({ ...fill, adjust }, burst)} /> : null}
       {fill.type === 'none' ? null : (
         <SliderField label="Opacité du fond" value={fill.opacity} min={0} max={1} step={0.05} unit="%" onChange={(next) => onChange({ ...fill, opacity: next }, 'fill')} />
       )}
-    </>
-  )
-}
-
-function AdjustFields({ adjust, onChange }: { adjust: ImageAdjust; onChange: (adjust: ImageAdjust | null, burst?: string) => void }) {
-  return (
-    <>
-      {ADJUSTMENTS.map(({ field, label }) => (
-        <SliderField key={field} label={label} value={adjust[field]} min={0} max={2} step={0.05} unit="%" onChange={(value) => onChange({ ...adjust, [field]: value }, field)} />
-      ))}
-      {imageAdjustCss(adjust) ? (
-        <button type="button" className="rg-btn rg-btn-quiet" onClick={() => onChange(null)}>
-          <RotateCcw className="rg-icon-sm" aria-hidden="true" />
-          Image d’origine
-        </button>
-      ) : null}
     </>
   )
 }

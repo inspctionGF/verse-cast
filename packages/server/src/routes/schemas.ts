@@ -73,6 +73,8 @@ const contentPaneSchema = z.object({
 
 const blurAmount = z.number().min(0).max(MAX_BLUR)
 const unit = z.number().min(0).max(1)
+const adjustment = z.number().min(0).max(2)
+const imageAdjust = z.object({ brightness: adjustment, contrast: adjustment, saturation: adjustment })
 const imageBlur = z.discriminatedUnion('type', [
   z.object({ type: z.literal('gaussian'), amount: blurAmount }),
   z.object({ type: z.literal('motion'), amount: z.number().min(0).max(MAX_MOTION_BLUR), angle: z.number().min(-360).max(360) }),
@@ -97,6 +99,7 @@ const backgroundVariantSchema = z.object({
   backgroundImageFit: z.enum(['cover', 'contain', 'fill', 'none']).optional(),
   backgroundImageOpacity: z.number().min(0).max(1).optional(),
   backgroundImageBlur: imageBlur.nullable().optional(),
+  backgroundImageAdjust: imageAdjust.nullable().optional(),
   lowerThirdBar: z.boolean().optional(),
   lowerThirdBarOpacity: z.number().min(0).max(1).optional(),
   lowerThirdBarColor: z.string().optional(),
@@ -105,8 +108,6 @@ const backgroundVariantSchema = z.object({
 
 const hexColor = z.string().regex(/^#[\da-f]{6}$/i)
 const ratio = z.number().min(0).max(1)
-const adjustment = z.number().min(0).max(2)
-const imageAdjust = z.object({ brightness: adjustment, contrast: adjustment, saturation: adjustment })
 const canvasFill = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('solid'), color: hexColor, opacity: ratio }),
@@ -186,6 +187,7 @@ const themeStyleSchema = z.object({
   backgroundImageFit: z.enum(['cover', 'contain', 'fill', 'none']).optional(),
   backgroundImageOpacity: z.number().min(0).max(1).optional(),
   backgroundImageBlur: imageBlur.nullable().optional(),
+  backgroundImageAdjust: imageAdjust.nullable().optional(),
   watermarkUrl: z.string().nullable().optional(),
   watermarkOpacity: z.number().min(0).max(1).optional(),
   textAlign: z.enum(['left', 'center', 'right']).optional(),

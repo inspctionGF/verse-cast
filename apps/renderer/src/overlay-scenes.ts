@@ -50,14 +50,25 @@ export function useContentScenes(state: DisplayState): Scene & { durationMs: num
   return { ...scene, durationMs }
 }
 
+/**
+ * Ce qui porte le fondu. Une scène translucide est dessinée à part, puis posée : un objet fusionné
+ * ou un flou n'y voit plus le fond. S'il y en a, chaque objet s'estompe donc lui-même.
+ */
+function fadeTargets(scene: HTMLElement): Element[] {
+  const layer = scene.querySelector('[data-canvas-layer]')
+  if (!layer?.querySelector('[data-mixes]')) return [scene]
+  return [...layer.children, ...[...layer.parentElement!.children].filter((element) => element !== layer)]
+}
+
 /** Fondu d'une scène entière : `in` apparaît, `out` disparaît, `none` reste. */
 export function useSceneFade(direction: 'in' | 'out' | 'none', durationMs: number) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (direction === 'none') return
-    const frames = direction === 'in' ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }]
-    const animation = ref.current?.animate(frames, { duration: durationMs, easing: 'ease', fill: 'forwards' })
-    return () => animation?.cancel()
+    if (direction === 'none' || !ref.current) return
+    // L'autre borne est l'opacité propre à chaque objet.
+    const frames = [{ opacity: 0, offset: direction === 'in' ? 0 : 1 }]
+    const animations = fadeTargets(ref.current).map((target) => target.animate(frames, { duration: durationMs, easing: 'ease', fill: 'forwards' }))
+    return () => animations.forEach((animation) => animation.cancel())
   }, [direction, durationMs])
   return ref
 }
