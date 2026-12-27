@@ -2,12 +2,30 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Non publié
+## 1.1.2
 
-- **Documentation intégrée** : le site VitePress est construit avec l’application et servi localement sous `/docs/`.
-- **Accès depuis la régie** : bouton **Documentation** dans la barre d’outils, raccourci `F1`, commande dans la palette `Ctrl+K` et entrée dans **Préférences → À propos**.
+Documentation intégrée, ajustement des textes à leur cadre et réglages dans des volets.
+
+### Documentation intégrée
+
+- **Site VitePress** : le site de documentation est construit avec l’application et servi localement sous `/docs/`.
+- **Accès depuis la régie** : bouton **Documentation** dans la barre supérieure, raccourci `F1`, commande dans la palette `Ctrl+K` et entrée dans **Préférences → À propos**.
 - **Accès depuis le bureau** : menu **Aide → Documentation VerseCast** (fenêtre dédiée) et **Aide → Guide OBS**.
 - **Application bureau** : le site est embarqué dans `resources/docs/` et fonctionne hors ligne.
+- **Guide et dépannage** : guide utilisateur, installation, OBS, API, architecture, base de données, configuration, déploiement, dépannage, FAQ et glossaire.
+
+### Textes des versets et chants
+
+- **Ajustement aux cadres** : réduction automatique dans les cadres à position libre, le cadre du texte, les éléments posés et les panneaux de contenu ; le badge de traduction suit la réduction.
+- **Canevas** : la zone du texte tient compte d’une référence ou d’un titre posé sur son bord, puis rapetisse pour occuper la place restante.
+- **Mesure** : prise en compte des polices chargées tardivement, du redimensionnement et du débordement horizontal.
+
+### Réglages
+
+- **Curseurs dans un volet** : curseur dessiné sur mesure, saisie numérique exacte, bornes min/max, clavier et glisser-déposer.
+- **Sélecteur de couleur** : carré saturation/luminosité, bande de teinte, aperçu et champ hexadécimal.
+- **Grille** : le nombre de colonnes utilise le même curseur, en ligne dans la barre.
+- **Infobulles** : bascule au-dessus de l’ancre quand la place manque, et reste au-dessus des panneaux, volets et modales.
 
 ## 1.1.1
 

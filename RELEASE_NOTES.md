@@ -1,64 +1,55 @@
-## VerseCast NDI 1.1.1
+## VerseCast NDI 1.1.2
 
-Les chants avancent mieux en direct, le compagnon s’ouvre plus vite sur
-téléphone et une panne NDI n’arrête plus la régie.
+La documentation est désormais embarquée dans l’application, les textes
+s’ajustent à leur cadre et les réglages se manipulent dans des volets.
 
-### Chants en direct
+### Documentation intégrée
 
-- **Suivant avance dans les paroles** : le bouton, `N` et `Espace` passent à la
-  diapositive suivante du chant à l’antenne, puis au déroulé à la fin du chant.
-  Le bouton annonce toujours ce qui va partir. Pour passer directement à
-  l’élément suivant du déroulé, ouvrez la recherche avec `Ctrl+K` et choisissez
-  « Suivant du déroulé ».
-- **Double-clic pour envoyer** : un double-clic sur une diapositive de la grille
-  l’envoie au programme sans passer par « Envoyer ». Il fonctionne pour les
-  chants, les versets et les résultats de recherche.
-- **Lignes par écran remplies dans l’ordre** : 10 lignes réglées à 6 donnent
-  maintenant 6 puis 4, au lieu de 5 et 5. Le Grand écran et OBS gardent chacun
-  leur réglage. « Comme le chant » et « Bloc entier » ne changent pas.
+- **Guide complet hors ligne** : le guide utilisateur, l’installation, le
+  guide OBS, l’API, l’architecture, le dépannage et la FAQ sont livrés avec
+  l’application, sous `/docs/`. Tout fonctionne sans internet.
+- **Depuis la régie** : bouton **Documentation** dans la barre supérieure,
+  raccourci `F1`, commande dans la palette `Ctrl+K` et entrée dans
+  **Préférences → À propos**.
+- **Depuis le bureau** : menu **Aide → Documentation VerseCast** (fenêtre
+  dédiée) et **Aide → Guide OBS**.
+- **Installation vérifiée** : les étapes d’une installation neuve et les
+  notes sur les versions ont été revues sur une copie propre du dépôt.
 
-### Compagnon sur téléphone
+### Textes des versets et chants
 
-- **Recueils d’abord** : choisissez un recueil, puis un chant. Dans un recueil,
-  la recherche accepte aussi le numéro du chant.
-- **Plus rapide** : le téléphone ne charge que les écrans utilisés, les longues
-  listes s’affichent au fur et à mesure et les données sont compressées. Les
-  fonds vidéo y apparaissent en image fixe.
-- **Retour au même endroit** : en quittant un chant, la liste reprend là où vous
-  l’aviez laissée.
+- **Le texte tient dans sa zone** : dans les thèmes classiques, le texte
+  rapetisse maintenant pour tenir dans les cadres à position libre, le cadre
+  du texte, les éléments posés (textes, traduction) et les panneaux de
+  contenu. L’option « Réduire si ça dépasse » s’applique à tous ces cadres.
+- **Canevas plus intelligent** : lorsqu’une référence ou un titre est posé
+  sur le haut ou le bas de la zone du verset, le texte s’arrête à sa place
+  et rapetisse pour occuper la place restante. La première ligne ne passe
+  plus sous la référence.
+- **Mesure fiable** : l’ajustement tient compte des polices web chargées
+  après l’affichage, d’un redimensionnement du cadre et d’un texte trop
+  large.
+- **Badge de traduction** : il suit aussi la réduction automatique dans un
+  cadre.
 
-### Interface
+### Réglages
 
-- **Quatre palettes** : Régie, Minéral, Solaris et Lavande, chacune en sombre et
-  en clair, dans Préférences. Le rouge, le vert et l’ambre du direct ne changent
-  jamais.
-- **Nouvel aspect** : panneaux translucides, commandes arrondies et thème clair
-  ivoire, moins éblouissant. L’image diffusée n’est pas modifiée.
-- **Raccourcis plus lisibles** : l’aide montre chaque touche séparément.
-- **Infobulles unifiées** : tous les survols de la régie utilisent la bulle
-  VerseCast, au lieu de celle du système.
-
-### Fiabilité
-
-- **NDI isolé** : chaque sortie NDI fonctionne séparément. Si l’une s’arrête,
-  elle est relancée seule, sans toucher à la régie ni aux autres sorties.
-- **Redémarrage automatique** : si le serveur local s’arrête, VerseCast essaie
-  de le relancer jusqu’à trois fois avant d’afficher une erreur.
-- **Sans internet** : le chargement des polices en ligne ne retarde plus
-  l’ouverture de la régie.
-- **Catalogue en ligne** : le message distingue un catalogue non publié d’une
-  panne de connexion.
-- **Installation allégée** : des fichiers livrés en double ont été retirés.
-
-### À vérifier après la mise à jour
-
-Si une sortie a un nombre de lignes par écran imposé, contrôlez les chants déjà
-placés dans un déroulé ou un service enregistré. Une diapositive au milieu d’un
-chant peut désormais correspondre à d’autres paroles.
+- **Curseurs dans un volet** : chaque curseur s’affiche dans une pastille
+  avec sa valeur. Un clic ouvre un volet avec un curseur dessiné sur mesure,
+  une saisie numérique exacte et les bornes min/max. Le glisser-déposer, les
+  flèches, `Début`, `Fin` et `Échap` fonctionnent.
+- **Sélecteur de couleur** : le volet propose un carré saturation/luminosité,
+  une bande de teinte, un aperçu et un champ hexadécimal (`#abc` ou
+  `#A1B2C3`), à la place du sélecteur du navigateur.
+- **Curseur de la grille** : le nombre de colonnes utilise le même curseur
+  dessiné sur mesure, en ligne dans la barre de la grille.
+- **Infobulles** : elles s’affichent au-dessus de leur bouton quand il
+  manque de place en dessous (barre du bas du canevas, par exemple) et
+  restent au-dessus des panneaux, des volets et des modales.
 
 ### Installation
 
-Téléchargez `VerseCast-NDI-1.1.1-Setup.exe` ci-dessous, puis suivez
+Téléchargez `VerseCast-NDI-1.1.2-Setup.exe` ci-dessous, puis suivez
 l’assistant d’installation. Vos réglages, vos chants, vos recueils et vos
-traductions importées sont conservés lors de la mise à jour depuis une version
-précédente.
+traductions importées sont conservés lors de la mise à jour depuis une
+version précédente.
