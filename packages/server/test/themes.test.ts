@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
 import {
+  canvasFromTheme,
   createEmptyContentPane,
+  createImageBlur,
   DEFAULT_THEME,
   findTextFit,
   formatSongCredits,
+  hasImageBlur,
   resolveContentTheme,
   resolvePaneRenderItems,
   songCreditsLine,
+  updateActiveVariantField,
   withContentTheme,
+  type ImageBlur,
   type SongCreditsStyle,
   type ThemeConfig,
 } from '@verse-cast/shared'
@@ -141,4 +146,27 @@ test('renommer un thème comme un autre est refusé sans rien effacer', async ()
   assert.equal((await server.call('PUT', `/api/themes/${a.id}`, { name: 'b', theme: DEFAULT_THEME })).status, 409)
   const names = (await server.call('GET', '/api/themes')).body.presets.map((item: { name: string }) => item.name)
   assert.ok(names.includes('A') && names.includes('B'))
+})
+
+test('le flou d’une image de fond est gardé par le serveur, le changement de variante et le canevas', async () => {
+  const blurs: ImageBlur[] = (['gaussian', 'motion', 'field', 'tilt'] as const).map(createImageBlur)
+  const server = await startTestServer()
+  try {
+    for (const blur of blurs) {
+      const classic = updateActiveVariantField({ ...DEFAULT_THEME, backgroundImage: '/fonds/aube.jpg' }, 'backgroundImageBlur', blur)
+      const canvas = canvasFromTheme(classic)
+      const element = canvas.elements[0]!.fill
+      assert.deepEqual(element.type === 'image' && element.imageBlur, blur)
+      const theme = { ...classic, canvas: { ...canvas, background: element } }
+      const saved = await server.call('POST', '/api/themes', { name: `Flou ${blur.type}`, theme })
+      assert.equal(saved.status, 200, JSON.stringify(saved.body))
+      const stored = (await server.call('GET', '/api/themes')).body.presets.find((preset: { name: string }) => preset.name === `Flou ${blur.type}`).theme
+      assert.deepEqual(stored.backgroundImageBlur, blur)
+      assert.deepEqual(stored.canvas.background.imageBlur, blur)
+    }
+  } finally {
+    await server.close()
+  }
+  assert.equal(hasImageBlur({ type: 'gaussian', amount: 0 }), false)
+  assert.equal(hasImageBlur(blurs[2]), true)
 })

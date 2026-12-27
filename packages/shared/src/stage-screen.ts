@@ -72,6 +72,7 @@ function paint<T extends SongStyle>(style: T, color: string, image: { url: strin
     backgroundImage: image?.url ?? null,
     backgroundImageFit: 'cover',
     backgroundImageOpacity: image?.opacity ?? 1,
+    backgroundImageBlur: null,
     backgroundVariants: undefined,
     activeBackgroundVariantId: undefined,
     canvas: style.canvas && { background: fill, elements: style.canvas.elements.filter((element) => !isBackdrop(element)) },

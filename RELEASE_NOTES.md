@@ -17,6 +17,15 @@ ouvert en arrière-plan, et une visite guidée présente toute l’application.
 - **Jusqu’à 12 sorties**, au lieu de 6. Les touches `1` à `9` choisissent les
   sorties du prochain envoi.
 
+### Flou des images de fond
+
+- **Quatre flous dans Design** : gaussien, mouvement, par points (Field) et
+  tilt-shift, sur une image ou une vidéo.
+- **Points à placer** : sur la vignette, glissez les points de flou ou le
+  centre de la bande nette.
+- **Visible partout** : le flou part sur les écrans, dans OBS et en NDI.
+  L’image d’origine n’est pas modifiée.
+
 ### Démarrage et arrière-plan
 
 - **Garder en arrière-plan** : la croix peut masquer la régie sans couper la
@@ -43,6 +52,12 @@ ouvert en arrière-plan, et une visite guidée présente toute l’application.
 
 - **Messages plus clairs** quand le catalogue est indisponible. L’import de
   vos propres fichiers reste proposé.
+
+### Aperçu des sorties
+
+- **Aperçu fidèle à OBS** : avec **Image de test**, « Flou derrière » ne
+  floute plus la caméra, car OBS et le NDI ne le montrent pas. Le guide OBS
+  explique comment obtenir ce flou dans OBS.
 
 ### Après la mise à jour
 

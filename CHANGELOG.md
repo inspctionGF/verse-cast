@@ -15,6 +15,11 @@ Projection sur plusieurs écrans, arrière-plan et visite guidée.
 - **Limite** : 12 sorties au lieu de 6 ; touches `1` à `9` pour cibler un envoi.
 - **Réglages et API** : `electron.displayIds` et `electron.lastDisplayIds` remplacent `electron.displayId`, converti à la lecture.
 
+### Flou des images de fond
+
+- **Design** : flou gaussien, de mouvement, par points (Field) et tilt-shift, pour les fonds et les objets image ou vidéo.
+- **Rendu** : calculé par la carte graphique dans la page de sortie, sans modifier le fichier ; champs `backgroundImageBlur` et `imageBlur`.
+
 ### Application bureau
 
 - **Arrière-plan** : icône près de l’horloge, fermeture sans arrêt de la diffusion, ouverture avec la session (Windows et macOS).
@@ -30,6 +35,10 @@ Projection sur plusieurs écrans, arrière-plan et visite guidée.
 ### Catalogue en ligne
 
 - **Indisponibilité** : messages sans détail technique, import de fichiers locaux rappelé.
+
+### Aperçu des sorties
+
+- **Image de test** : « Flou derrière » n’atteint plus la fausse caméra, comme dans OBS et en NDI ; explication dans Design et dans le guide OBS.
 
 ## 1.1.2
 

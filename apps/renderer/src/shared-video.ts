@@ -1,4 +1,4 @@
-import { verseCastAssetUrl } from '@verse-cast/shared'
+import { verseCastPixelUrl } from '@verse-cast/shared'
 
 /** Copie identique dans apps/control et apps/renderer. */
 
@@ -44,7 +44,9 @@ function open(url: string): Source {
     if (sources.get(url) === source) sources.delete(url)
     for (const viewer of source.viewers) viewer.fail()
   })
-  video.src = verseCastAssetUrl(url)!
+  // Le flou lit les pixels de la vidéo.
+  if (/^https?:/.test(url)) video.crossOrigin = 'anonymous'
+  video.src = verseCastPixelUrl(url)!
   sources.set(url, source)
   return source
 }

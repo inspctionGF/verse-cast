@@ -23,6 +23,7 @@ export default defineConfig({
       },
       '/api': apiOrigin,
       '/uploads': apiOrigin,
+      '/fonds': apiOrigin,
       '/docs': apiOrigin,
       '/ws': {
         target: `ws://127.0.0.1:${VERSE_CAST_API_PORT}`,

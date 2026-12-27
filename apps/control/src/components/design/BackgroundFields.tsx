@@ -9,6 +9,7 @@ import {
 } from '@verse-cast/shared'
 import { Combobox } from '../Combobox'
 import { MediaThumb } from '../MediaThumb'
+import { ImageBlurFields } from './ImageBlurFields'
 import { ColorField, SegmentField, SliderField } from './fields'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
@@ -118,6 +119,7 @@ export function BackgroundFields({ theme, onChange }: BackgroundFieldsProps) {
                 />
               </div>
               <SliderField label="Opacité" value={background.backgroundImageOpacity ?? 1} min={0} max={1} step={0.05} unit="%" onChange={(backgroundImageOpacity) => set({ backgroundImageOpacity }, 'imageOpacity')} />
+              <ImageBlurFields url={background.backgroundImage} blur={background.backgroundImageBlur} onChange={(backgroundImageBlur, burst) => set({ backgroundImageBlur }, burst)} />
               <ColorField label="Couleur dessous" value={background.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'backgroundColor')} />
             </>
           ) : null}

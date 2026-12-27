@@ -1,3 +1,4 @@
+import type { ImageBlur } from './image-blur.js'
 import { getActiveBackgroundVariant } from './theme-background-variants.js'
 import { getTextShadowParams } from './theme-shadow.js'
 import { displayVerseText } from './verse-text.js'
@@ -13,7 +14,7 @@ export type CanvasFill =
   | { type: 'none' }
   | { type: 'solid'; color: string; opacity: number }
   | { type: 'gradient'; from: string; to: string; angle: number; opacity: number }
-  | { type: 'image'; url: string; fit: 'cover' | 'contain' | 'fill'; opacity: number }
+  | { type: 'image'; url: string; fit: 'cover' | 'contain' | 'fill'; opacity: number; imageBlur?: ImageBlur | null }
 
 export interface CanvasShadow {
   x: number
@@ -484,7 +485,7 @@ export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
         height: CANVAS_HEIGHT,
         when: 'always',
         locked: true,
-        fill: { type: 'image', url: backdrop.backgroundImage, fit: fit === 'contain' || fit === 'fill' ? fit : 'cover', opacity: backdrop.backgroundImageOpacity ?? 1 },
+        fill: { type: 'image', url: backdrop.backgroundImage, fit: fit === 'contain' || fit === 'fill' ? fit : 'cover', opacity: backdrop.backgroundImageOpacity ?? 1, imageBlur: backdrop.backgroundImageBlur ?? null },
       }),
     )
   }

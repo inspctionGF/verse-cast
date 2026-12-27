@@ -52,8 +52,9 @@ import { Combobox } from '../Combobox'
 import { MediaThumb } from '../MediaThumb'
 import { PreviewStage } from '../PreviewStage'
 import { CANVAS_SHAPES } from './canvas-shapes'
-import { ColorField, Section, SegmentField, SliderField, SwitchField } from './fields'
+import { BackdropBlurField, ColorField, Section, SegmentField, SliderField, SwitchField } from './fields'
 import { FontField } from './FontField'
+import { ImageBlurFields } from './ImageBlurFields'
 import { sampleState } from './samples'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
@@ -271,7 +272,7 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
             </Section>
             <Section title="Remplissage" open>
               <FillFields fill={first.fill} onChange={(fill, burst) => patch({ fill }, burst)} />
-              <SliderField label="Flou derrière" value={first.blur} min={0} max={40} unit="px" onChange={(blur) => patch({ blur }, 'blur')} />
+              <BackdropBlurField value={first.blur} max={40} onChange={(blur) => patch({ blur }, 'blur')} />
             </Section>
             <Section title="Contour">
               <SliderField label="Épaisseur" value={first.stroke.width} min={0} max={40} unit="px" onChange={(width) => patch({ stroke: { ...first.stroke, width } }, 'stroke')} />
@@ -513,7 +514,7 @@ function FillFields({ fill, allowNone = true, onChange }: FillFieldsProps) {
   }
   const chooseImage = async () => {
     const url = await pickImage()
-    if (url) onChange({ type: 'image', url, fit: fill.type === 'image' ? fill.fit : 'cover', opacity })
+    if (url) onChange({ ...(fill.type === 'image' ? fill : { type: 'image', fit: 'cover', opacity }), url })
   }
 
   return (
@@ -546,6 +547,7 @@ function FillFields({ fill, allowNone = true, onChange }: FillFieldsProps) {
           />
         </>
       ) : null}
+      {fill.type === 'image' ? <ImageBlurFields url={fill.url} blur={fill.imageBlur} onChange={(imageBlur, burst) => onChange({ ...fill, imageBlur }, burst)} /> : null}
       {fill.type === 'none' ? null : (
         <SliderField label="Opacité du fond" value={fill.opacity} min={0} max={1} step={0.05} unit="%" onChange={(next) => onChange({ ...fill, opacity: next }, 'fill')} />
       )}

@@ -285,6 +285,21 @@ Les thèmes intégrés incluent notamment **Classique**, **Minuit**, **Royal**, 
 
 Un thème peut avoir un style de chant distinct (`theme.song`) ou laisser les chants suivre le style des versets.
 
+### Flouter une image de fond
+
+Choisissez une image ou une vidéo comme fond, puis un type dans **Flou de l’image**. En mode **Canevas**, le fond d’un thème classique est l’objet **Image de fond** : sélectionnez-le, puis ouvrez **Forme → Remplissage**.
+
+| Flou | Effet | Réglages |
+|---|---|---|
+| **Gaussien** | Même flou partout | Force |
+| **Mouvement** | Traînée dans une direction | Longueur, direction |
+| **Par points (Field)** | Un flou différent selon l’endroit | Jusqu’à 6 points, chacun avec sa force ; `0` garde l’image nette |
+| **Tilt-shift** | Bande nette, flou autour | Force, bande nette, transition, inclinaison |
+
+Glissez les points sur la vignette, ou déplacez-les avec les flèches (`Maj` pour aller plus vite). L’image d’origine n’est pas modifiée.
+
+Le flou est visible sur les écrans, dans OBS et en NDI. Il demande une carte graphique : sans elle, seul le flou gaussien reste disponible. Sur le téléphone compagnon, une vidéo reste nette.
+
 ## Médias et couches média
 
 Ouvrez **Navigateur → Médias**.

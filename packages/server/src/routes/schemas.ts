@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_CANVAS_ELEMENTS, normalizeSlideCard } from '@verse-cast/shared'
+import { MAX_BLUR, MAX_BLUR_PINS, MAX_CANVAS_ELEMENTS, MAX_MOTION_BLUR, normalizeSlideCard } from '@verse-cast/shared'
 
 const contentPaneLayoutSchema = z.object({
   top: z.number().min(0).max(100),
@@ -71,6 +71,23 @@ const contentPaneSchema = z.object({
   verseSlot: z.union([z.literal(0), z.literal(1), z.literal('all')]).optional(),
 })
 
+const blurAmount = z.number().min(0).max(MAX_BLUR)
+const unit = z.number().min(0).max(1)
+const imageBlur = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('gaussian'), amount: blurAmount }),
+  z.object({ type: z.literal('motion'), amount: z.number().min(0).max(MAX_MOTION_BLUR), angle: z.number().min(-360).max(360) }),
+  z.object({ type: z.literal('field'), pins: z.array(z.object({ x: unit, y: unit, amount: blurAmount })).min(1).max(MAX_BLUR_PINS) }),
+  z.object({
+    type: z.literal('tilt'),
+    amount: blurAmount,
+    x: unit,
+    y: unit,
+    angle: z.number().min(-360).max(360),
+    band: z.number().min(0).max(4000),
+    feather: z.number().min(0).max(4000),
+  }),
+])
+
 const backgroundVariantSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -79,6 +96,7 @@ const backgroundVariantSchema = z.object({
   backgroundImage: z.string().nullable().optional(),
   backgroundImageFit: z.enum(['cover', 'contain', 'fill', 'none']).optional(),
   backgroundImageOpacity: z.number().min(0).max(1).optional(),
+  backgroundImageBlur: imageBlur.nullable().optional(),
   lowerThirdBar: z.boolean().optional(),
   lowerThirdBarOpacity: z.number().min(0).max(1).optional(),
   lowerThirdBarColor: z.string().optional(),
@@ -91,7 +109,7 @@ const canvasFill = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('solid'), color: hexColor, opacity: ratio }),
   z.object({ type: z.literal('gradient'), from: hexColor, to: hexColor, angle: z.number().min(-360).max(360), opacity: ratio }),
-  z.object({ type: z.literal('image'), url: z.string().max(500), fit: z.enum(['cover', 'contain', 'fill']), opacity: ratio }),
+  z.object({ type: z.literal('image'), url: z.string().max(500), fit: z.enum(['cover', 'contain', 'fill']), opacity: ratio, imageBlur: imageBlur.nullable().optional() }),
 ])
 const canvasShadow = z
   .object({ x: z.number(), y: z.number(), blur: z.number().min(0).max(200), color: hexColor, opacity: ratio })
@@ -164,6 +182,7 @@ const themeStyleSchema = z.object({
   backgroundImage: z.string().nullable().optional(),
   backgroundImageFit: z.enum(['cover', 'contain', 'fill', 'none']).optional(),
   backgroundImageOpacity: z.number().min(0).max(1).optional(),
+  backgroundImageBlur: imageBlur.nullable().optional(),
   watermarkUrl: z.string().nullable().optional(),
   watermarkOpacity: z.number().min(0).max(1).optional(),
   textAlign: z.enum(['left', 'center', 'right']).optional(),

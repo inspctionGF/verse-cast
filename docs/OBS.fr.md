@@ -55,6 +55,22 @@ Chaque sortie NDI a son propre processus et peut être relancée indépendamment
 
 Utilisez le bouton **Écran noir** ou la touche **B** / **Échap** pour masquer instantanément le contenu du public.
 
+## Flouter la caméra derrière le texte
+
+Le réglage **Flou derrière** de Design floute le fond et les objets dessinés dans VerseCast. Pour flouter l’image de fond elle-même, utilisez plutôt **Flou de l’image**. Aucun des deux ne peut flouter la caméra : VerseCast envoie seulement le texte et son cadre, sur fond transparent, et c’est OBS qui les pose sur l’image. Cela vaut pour le NDI comme pour la source Navigateur.
+
+Le flou se fait donc dans OBS, avec l’extension gratuite [Composite Blur](https://github.com/FiniteSingularity/obs-composite-blur) :
+
+1. Installez l’extension, puis redémarrez OBS.
+2. Faites un clic droit sur la source de la **caméra** → **Filtres** → **+** → **Composite Blur**.
+3. Réglez la force du flou.
+4. Dans le masque d’effet (**Effect Mask**), choisissez **Source**, puis la source VerseCast.
+5. Utilisez son canal alpha (**Alpha**) et augmentez le multiplicateur si le cadre est peu opaque.
+
+Le flou suit alors le cadre de VerseCast et disparaît avec lui. La caméra et la source VerseCast doivent toutes deux remplir l’image et avoir le même format (16:9), sinon le flou est décalé.
+
+Sans extension, augmentez l’opacité du cadre dans Design : le texte reste lisible sur toute image.
+
 ## Moniteur de confiance
 
 Copiez l’URL **Moniteur pasteur** depuis **Préférences → Appareils** (ou **Liens**), ou ouvrez `/monitor` sur un écran secondaire ou une tablette du réseau local. Le moniteur garde le dernier texte en écran noir pour l’équipe.
@@ -80,6 +96,8 @@ La liste complète est dans [Guide utilisateur](guide-utilisateur.md#raccourcis-
 **Bandes noires ou fond opaque** — Utilisez une sortie avec **Fond transparent** et `?transparent=1`, ou le thème Chromakey.
 
 **NDI invisible** — Vérifiez le runtime NDI / NDI Tools, le pare-feu, l’activation NDI dans **Préférences → NDI**, l’activation NDI de la sortie et l’unicité du nom de source.
+
+**Pas de flou derrière le texte** — C’est normal : VerseCast ne reçoit pas la caméra. Voir [Flouter la caméra derrière le texte](#flouter-la-camera-derriere-le-texte).
 
 **OBS refuse la connexion WebSocket** — Activez le serveur dans OBS (**Outils → Paramètres du serveur WebSocket**) et vérifiez l’adresse, le port et le mot de passe.
 

@@ -1,5 +1,6 @@
 import { hexToRgba } from './content-panes.js'
 import type { CanvasFill } from './canvas.js'
+import type { ImageBlur } from './image-blur.js'
 import { stageRole, type StageConfig } from './stage-types.js'
 import { resolveContentTheme, type SceneKind } from './theme-content.js'
 import { withoutBackground } from './stage-screen.js'
@@ -22,7 +23,7 @@ export interface Backdrop {
   own: boolean
   /** Valeur CSS `background`. */
   background: string
-  media: { url: string; fit: 'cover' | 'contain' | 'fill' | 'none'; opacity: number } | null
+  media: { url: string; fit: 'cover' | 'contain' | 'fill' | 'none'; opacity: number; blur?: ImageBlur | null } | null
 }
 
 /**
@@ -60,11 +61,11 @@ export function resolveBackdrop(state: DisplayState, kind: SceneKind, transparen
   if (theme.canvas) {
     const fill = theme.canvas.background
     if (transparent) return { key: 'transparent', own: false, background: 'transparent', media: null }
-    const media = fill.type === 'image' && fill.url ? { url: fill.url, fit: fill.fit, opacity: fill.opacity } : null
+    const media = fill.type === 'image' && fill.url ? { url: fill.url, fit: fill.fit, opacity: fill.opacity, blur: fill.imageBlur } : null
     return { key: media?.url ?? plain, own: false, background: fillLayer(fill), media }
   }
   const style = resolveThemeForRender(theme)
-  const media = style.backgroundImage ? { url: style.backgroundImage, fit: style.backgroundImageFit ?? 'cover', opacity: style.backgroundImageOpacity ?? 1 } : null
+  const media = style.backgroundImage ? { url: style.backgroundImage, fit: style.backgroundImageFit ?? 'cover', opacity: style.backgroundImageOpacity ?? 1, blur: style.backgroundImageBlur } : null
   const background = transparent ? 'transparent' : style.backgroundGradient || style.backgroundColor
   return { key: media?.url ?? (transparent ? 'transparent' : plain), own: false, background, media }
 }

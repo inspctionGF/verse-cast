@@ -18,6 +18,7 @@ export default defineConfig({
     proxy: {
       '/api': apiOrigin,
       '/uploads': apiOrigin,
+      '/fonds': apiOrigin,
       '/ws': {
         target: `ws://127.0.0.1:${VERSE_CAST_API_PORT}`,
         ws: true,

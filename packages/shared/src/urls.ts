@@ -46,4 +46,10 @@ export function verseCastAssetUrl(url: string | null | undefined): string | unde
   return normalized
 }
 
+/** Adresse dont le navigateur accepte de lire les pixels : celle de la page, relayée au serveur en développement. */
+export function verseCastPixelUrl(url: string | null | undefined): string | undefined {
+  const absolute = verseCastAssetUrl(url)
+  return url && /^(data|https?):/.test(url) ? absolute : absolute?.replace(/^https?:\/\/[^/]+/, '')
+}
+
 export const isVideoUrl = (url: string | null | undefined): boolean => /\.(mp4|webm)$/i.test(url ?? '')

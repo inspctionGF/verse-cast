@@ -1,3 +1,4 @@
+import type { ImageBlur } from './image-blur.js'
 import type { SongCredits, SongCue } from './song-types.js'
 import type { TimerOverlayState, TimerRun } from './timer.js'
 import type { TimerLook } from './timer-look.js'
@@ -94,6 +95,7 @@ export interface BackgroundVariant {
   backgroundImage?: string | null
   backgroundImageFit?: BackgroundImageFit
   backgroundImageOpacity?: number
+  backgroundImageBlur?: ImageBlur | null
   lowerThirdBar?: boolean
   lowerThirdBarOpacity?: number
   lowerThirdBarColor?: string
@@ -142,6 +144,7 @@ export interface ThemeConfig {
   backgroundImage?: string | null
   backgroundImageFit?: BackgroundImageFit
   backgroundImageOpacity?: number
+  backgroundImageBlur?: ImageBlur | null
   watermarkUrl?: string | null
   watermarkOpacity?: number
   textAlign?: TextAlignOption

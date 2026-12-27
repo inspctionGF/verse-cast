@@ -6,6 +6,7 @@ import {
   canvasIsTicking,
   DEFAULT_TIMER_LOOK,
   findTextFit,
+  hasImageBlur,
   hexToRgba,
   isElementShown,
   isVideoUrl,
@@ -23,6 +24,7 @@ import {
   type DisplayState,
   type ScreenOverlay,
 } from '@verse-cast/shared'
+import { BlurredMedia } from './BlurredMedia'
 import { alignToClock, watchVideo } from './shared-video'
 
 /** Copie identique dans apps/control et apps/renderer. */
@@ -152,13 +154,15 @@ function SharedVideo({ url, style, onReady }: LoopVideoProps) {
   return <canvas ref={ref} style={style} />
 }
 
+const isFillBlurred = (fill: CanvasFill) => fill.type === 'image' && hasImageBlur(fill.imageBlur)
+
 function fillStyle(fill: CanvasFill): CSSProperties {
   if (fill.type === 'none') return {}
   if (fill.type === 'solid') return { backgroundColor: hexToRgba(fill.color, fill.opacity) }
   if (fill.type === 'gradient') {
     return { backgroundImage: `linear-gradient(${fill.angle}deg, ${hexToRgba(fill.from, fill.opacity)}, ${hexToRgba(fill.to, fill.opacity)})` }
   }
-  if (isVideoUrl(fill.url)) return { opacity: fill.opacity, overflow: 'hidden' }
+  if (isVideoUrl(fill.url) || isFillBlurred(fill)) return { opacity: fill.opacity, overflow: 'hidden' }
   return {
     backgroundImage: `url(${JSON.stringify(verseCastAssetUrl(fill.url) ?? '')})`,
     backgroundSize: fill.fit === 'fill' ? '100% 100%' : fill.fit,
@@ -168,9 +172,18 @@ function fillStyle(fill: CanvasFill): CSSProperties {
   }
 }
 
-function FillVideo({ fill }: { fill: CanvasFill }) {
-  if (fill.type !== 'image' || !isVideoUrl(fill.url)) return null
-  return <LoopVideo url={fill.url} style={{ display: 'block', width: '100%', height: '100%', objectFit: fill.fit }} />
+/** Vidéo ou image floutée d'un remplissage ; une image simple est déjà dans `fillStyle`. */
+function FillMedia({ fill }: { fill: CanvasFill }) {
+  const mode = useContext(PreviewVideoContext)
+  if (fill.type !== 'image') return null
+  const video = isVideoUrl(fill.url)
+  const picture = video ? <LoopVideo url={fill.url} style={{ display: 'block', width: '100%', height: '100%', objectFit: fill.fit }} /> : null
+  if (!isFillBlurred(fill) || (video && mode === 'still')) return picture
+  return (
+    <BlurredMedia url={fill.url} fit={fill.fit} blur={fill.imageBlur!} output={mode === 'output'}>
+      {picture ?? <div style={{ position: 'absolute', inset: 0, ...fillStyle({ ...fill, imageBlur: null, opacity: 1 }) }} />}
+    </BlurredMedia>
+  )
 }
 
 function ShapeLayer({ element }: { element: CanvasElement }) {
@@ -190,7 +203,7 @@ function ShapeLayer({ element }: { element: CanvasElement }) {
           ...(blur > 0 ? { backdropFilter: `blur(${blur}px)` } : {}),
         }}
       >
-        <FillVideo fill={fill} />
+        <FillMedia fill={fill} />
       </div>
       {stroke.width > 0 ? (
         polygon ? (
@@ -357,7 +370,7 @@ export function CanvasLayer({ design, active, incoming, incomingOpacity, transit
       {transparent ? null : (
         <div style={{ position: 'absolute', inset: 0, background: '#000' }}>
           <div style={{ position: 'absolute', inset: 0, ...fillStyle(design.background) }}>
-            <FillVideo fill={design.background} />
+            <FillMedia fill={design.background} />
           </div>
         </div>
       )}

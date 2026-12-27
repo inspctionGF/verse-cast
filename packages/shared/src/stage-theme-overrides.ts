@@ -37,6 +37,7 @@ export function updateActiveVariantField<K extends keyof BackgroundVariant>(
   if (field === 'backgroundImageOpacity') {
     nextTheme.backgroundImageOpacity = value as ThemeConfig['backgroundImageOpacity']
   }
+  if (field === 'backgroundImageBlur') nextTheme.backgroundImageBlur = value as ThemeConfig['backgroundImageBlur']
   if (field === 'lowerThirdBar') nextTheme.lowerThirdBar = value as ThemeConfig['lowerThirdBar']
   if (field === 'lowerThirdBarOpacity') {
     nextTheme.lowerThirdBarOpacity = value as ThemeConfig['lowerThirdBarOpacity']

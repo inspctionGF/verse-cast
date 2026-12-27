@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { isVideoUrl, verseCastAssetUrl, type Backdrop } from '@verse-cast/shared'
-import { LoopVideo } from './CanvasLayer'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { hasImageBlur, isVideoUrl, verseCastAssetUrl, type Backdrop } from '@verse-cast/shared'
+import { BlurredMedia } from './BlurredMedia'
+import { LoopVideo, PreviewVideoContext } from './CanvasLayer'
 
 /** Copie identique dans apps/control et apps/renderer. */
 
@@ -79,6 +80,10 @@ function BackdropPicture({ entry, first, leavingMs, onReady, onShown }: Backdrop
   const { background, media } = entry.backdrop
   const url = media?.url
   const video = isVideoUrl(url)
+  const mode = useContext(PreviewVideoContext)
+  // Une vidéo figée n'est pas lue : elle reste nette sur le téléphone.
+  const blur = hasImageBlur(media?.blur) && !(video && mode === 'still') ? media.blur : null
+  const drawn = video || blur !== null
   const callbacks = useRef({ onReady, onShown })
   callbacks.current = { onReady, onShown }
 
@@ -86,13 +91,13 @@ function BackdropPicture({ entry, first, leavingMs, onReady, onShown }: Backdrop
     if (ready) return
     const done = () => callbacks.current.onReady()
     const limit = window.setTimeout(done, LOAD_LIMIT_MS)
-    if (url && !video) {
+    if (url && !drawn) {
       const image = new Image()
       image.src = verseCastAssetUrl(url)!
       image.decode().then(done, done)
     }
     return () => window.clearTimeout(limit)
-  }, [ready, url, video])
+  }, [ready, url, drawn])
 
   useLayoutEffect(() => {
     if (first || !ready) return
@@ -110,23 +115,31 @@ function BackdropPicture({ entry, first, leavingMs, onReady, onShown }: Backdrop
     return () => animation?.cancel()
   }, [leavingMs])
 
+  const picture = !media ? null : video ? (
+    <LoopVideo url={media.url} onReady={ready || blur ? undefined : onReady} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: media.fit, opacity: media.opacity }} />
+  ) : (
+    <div
+      className="vc-overlay-background-image"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        backgroundImage: `url(${JSON.stringify(verseCastAssetUrl(media.url) ?? '')})`,
+        backgroundSize: media.fit === 'fill' ? '100% 100%' : media.fit === 'none' ? 'auto' : media.fit,
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        opacity: media.opacity,
+      }}
+    />
+  )
+
   return (
     <div ref={ref} style={{ position: 'absolute', inset: 0, background, opacity: ready ? undefined : 0 }}>
-      {!media ? null : video ? (
-        <LoopVideo url={media.url} onReady={ready ? undefined : onReady} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: media.fit, opacity: media.opacity }} />
+      {media && blur ? (
+        <BlurredMedia url={media.url} fit={media.fit} blur={blur} output={mode === 'output'} opacity={media.opacity} onReady={ready ? undefined : onReady}>
+          {picture}
+        </BlurredMedia>
       ) : (
-        <div
-          className="vc-overlay-background-image"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundImage: `url(${JSON.stringify(verseCastAssetUrl(media.url) ?? '')})`,
-            backgroundSize: media.fit === 'fill' ? '100% 100%' : media.fit === 'none' ? 'auto' : media.fit,
-            backgroundPosition: 'center',
-            backgroundRepeat: 'no-repeat',
-            opacity: media.opacity,
-          }}
-        />
+        picture
       )}
     </div>
   )

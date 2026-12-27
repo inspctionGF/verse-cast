@@ -9,6 +9,14 @@
     "desktopOnly": true
   },
   {
+    "id": "flou-des-fonds",
+    "badge": "Nouveau",
+    "title": "Floutez l’image de fond",
+    "description": "Gaussien, mouvement, par points ou tilt-shift : le texte ressort mieux, et l’image d’origine ne change pas.",
+    "image": { "src": "/nouveautes/flou.webp", "alt": "Verset sur une photo floutée en haut et en bas" },
+    "action": { "label": "Essayer", "command": "space-design" }
+  },
+  {
     "id": "arriere-plan",
     "badge": "Nouveau",
     "title": "VerseCast continue en arrière-plan",

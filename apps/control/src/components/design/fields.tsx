@@ -327,6 +327,16 @@ export function SegmentField<T extends string>({ label, value, options, onChange
   )
 }
 
+/** Une sortie NDI ou navigateur ne contient pas la caméra : elle ne peut pas la flouter. */
+export function BackdropBlurField({ value, max, onChange }: { value: number; max: number; onChange: (value: number) => void }) {
+  return (
+    <>
+      <SliderField label="Flou derrière" value={value} min={0} max={max} unit="px" onChange={onChange} />
+      {value > 0 ? <p className="rg-hint">Floute le fond et les objets de la page. La caméra d’OBS reste nette : voir le guide OBS.</p> : null}
+    </>
+  )
+}
+
 interface BoxFieldsProps {
   box: VerseContentBoxStyle
   onChange: (patch: Partial<VerseContentBoxStyle>) => void
@@ -350,7 +360,7 @@ export function BoxFields({ box, onChange }: BoxFieldsProps) {
           <SliderField label="Opacité de bordure" value={border.alpha} min={0} max={1} step={0.05} unit="%" onChange={(alpha) => onChange({ borderColor: buildRgbaColor(border.hex, alpha) })} />
         </>
       ) : null}
-      <SliderField label="Flou derrière" value={box.backdropBlur ?? 0} min={0} max={30} unit="px" onChange={(backdropBlur) => onChange({ backdropBlur })} />
+      <BackdropBlurField value={box.backdropBlur ?? 0} max={30} onChange={(backdropBlur) => onChange({ backdropBlur })} />
     </>
   )
 }
