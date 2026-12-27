@@ -62,22 +62,32 @@ export function useSceneFade(direction: 'in' | 'out' | 'none', durationMs: numbe
   return ref
 }
 
-/** Réduit le texte du bloc jusqu'à ce que ses éléments tiennent dans sa hauteur. */
+/** Réduit le texte du bloc jusqu'à ce que ses éléments tiennent dans sa hauteur et sa largeur. */
 export function useTextFit(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = ref.current
     if (!box) return
+    let active = true
     const fit = () => {
+      if (!active) return
       const first = box.firstElementChild as HTMLElement | null
       const last = box.lastElementChild as HTMLElement | null
       if (!first || !last) return
       const apply = (value: number) => box.style.setProperty('--vc-fit', String(value))
+      const style = getComputedStyle(box)
+      const room =
+        box.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom)
       apply(
         enabled
           ? findTextFit((value) => {
               apply(value)
-              return last.offsetTop + last.offsetHeight - first.offsetTop > box.clientHeight
+              return (
+                last.offsetTop + last.offsetHeight - first.offsetTop > room + 0.5 ||
+                last.scrollHeight > last.clientHeight + 1 ||
+                last.scrollWidth > last.clientWidth + 1 ||
+                box.scrollWidth > box.clientWidth + 1
+              )
             })
           : 1,
       )
@@ -85,7 +95,15 @@ export function useTextFit(enabled: boolean) {
     fit()
     // Une police web peut arriver après le premier affichage et changer la hauteur.
     document.fonts?.addEventListener('loadingdone', fit)
-    return () => document.fonts?.removeEventListener('loadingdone', fit)
+    void document.fonts?.ready.then(fit)
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
+    observer?.observe(box.parentElement ?? box)
+    return () => {
+      active = false
+      document.fonts?.removeEventListener('loadingdone', fit)
+      observer?.disconnect()
+    }
   })
   return ref
 }

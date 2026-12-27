@@ -11,12 +11,14 @@ import {
   isVideoUrl,
   readTimer,
   renderCanvasText,
+  resolveCanvasTextZones,
   verseCastAssetUrl,
   type CanvasDesign,
   type CanvasElement,
   type CanvasFill,
   type CanvasShadow,
   type CanvasText,
+  type CanvasTextZone,
   type CanvasValues,
   type DisplayState,
   type ScreenOverlay,
@@ -212,7 +214,7 @@ function ShapeLayer({ element }: { element: CanvasElement }) {
 
 const VALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
 
-function TextLayer({ text, content }: { text: CanvasText; content: string }) {
+function TextLayer({ text, content, zone }: { text: CanvasText; content: string; zone?: { top: number; height: number } }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const { fit, size } = text
 
@@ -220,10 +222,12 @@ function TextLayer({ text, content }: { text: CanvasText; content: string }) {
     const box = boxRef.current
     const body = box?.firstElementChild as HTMLElement | null | undefined
     if (!box || !body) return
+    let active = true
     const apply = (value: number) => {
       body.style.fontSize = `${size * value}px`
     }
     const measure = () => {
+      if (!active) return
       if (fit === 'none') {
         apply(1)
         return
@@ -242,7 +246,14 @@ function TextLayer({ text, content }: { text: CanvasText; content: string }) {
     }
     measure()
     document.fonts?.addEventListener('loadingdone', measure)
-    return () => document.fonts?.removeEventListener('loadingdone', measure)
+    void document.fonts?.ready.then(measure)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(box)
+    return () => {
+      active = false
+      document.fonts?.removeEventListener('loadingdone', measure)
+      observer?.disconnect()
+    }
   })
 
   const shadows = [...buildTextOutline(text.outlineWidth, text.outlineColor), ...(text.shadow ? [shadowCss(text.shadow)] : [])]
@@ -251,7 +262,9 @@ function TextLayer({ text, content }: { text: CanvasText; content: string }) {
       ref={boxRef}
       style={{
         position: 'absolute',
-        inset: 0,
+        left: 0,
+        right: 0,
+        ...(zone ? { top: zone.top, height: zone.height } : { top: 0, bottom: 0 }),
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -333,6 +346,11 @@ export function CanvasLayer({ design, active, incoming, incomingOpacity, transit
   const live = useLiveValues(design, clock)
   const before = useMemo(() => buildCanvasValues(active, live), [active, live])
   const after = useMemo(() => (incoming ? buildCanvasValues(incoming, live) : null), [incoming, live])
+  const zones = useMemo(() => resolveCanvasTextZones(design.elements, active, before), [design.elements, active, before])
+  const incomingZones = useMemo(
+    () => (incoming && after ? resolveCanvasTextZones(design.elements, incoming, after) : null),
+    [design.elements, incoming, after],
+  )
 
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
@@ -352,6 +370,8 @@ export function CanvasLayer({ design, active, incoming, incomingOpacity, transit
           <ElementLayer
             key={element.id}
             element={element}
+            zone={zones[element.id]}
+            incomingZone={incomingZones?.[element.id]}
             before={wasShown ? before : null}
             after={incoming ? (willShow ? after : null) : undefined}
             progress={incomingOpacity}
@@ -365,6 +385,9 @@ export function CanvasLayer({ design, active, incoming, incomingOpacity, transit
 
 interface ElementLayerProps {
   element: CanvasElement
+  /** Zone utile du texte, réduite pour ne pas passer sous un titre posé dans le cadre. */
+  zone?: CanvasTextZone
+  incomingZone?: CanvasTextZone
   before: CanvasValues | null
   /** `undefined` hors transition ; `null` si l'objet disparaît avec le contenu suivant. */
   after: CanvasValues | null | undefined
@@ -372,7 +395,7 @@ interface ElementLayerProps {
   transition: CanvasLayerProps['transition']
 }
 
-function ElementLayer({ element, before, after, progress, transition }: ElementLayerProps) {
+function ElementLayer({ element, zone, incomingZone, before, after, progress, transition }: ElementLayerProps) {
   const { text } = element
   const oldText = text && before ? renderCanvasText(text, before) : null
   const newText = text && after ? renderCanvasText(text, after) : null
@@ -381,6 +404,9 @@ function ElementLayer({ element, before, after, progress, transition }: ElementL
   // Un objet présent avant et après reste fixe : seul son texte change.
   const presence = !fading || (before && after) ? 1 : before ? 1 - progress : progress
   const textChanges = fading && before !== null && after !== null && oldText !== newText
+  const relative = (value?: CanvasTextZone) => (value ? { top: value.top - element.y, height: value.height } : undefined)
+  const textZone = relative(zone)
+  const nextTextZone = relative(incomingZone) ?? textZone
 
   return (
     <div
@@ -399,7 +425,7 @@ function ElementLayer({ element, before, after, progress, transition }: ElementL
       {text && textChanges ? (
         <>
           <div style={{ position: 'absolute', inset: 0, opacity: 1 - progress, transition: timing }}>
-            <TextLayer text={text} content={oldText!} />
+            <TextLayer text={text} content={oldText!} zone={textZone} />
           </div>
           <div
             style={{
@@ -410,11 +436,11 @@ function ElementLayer({ element, before, after, progress, transition }: ElementL
               transition: timing,
             }}
           >
-            <TextLayer text={text} content={newText!} />
+            <TextLayer text={text} content={newText!} zone={nextTextZone} />
           </div>
         </>
       ) : text ? (
-        <TextLayer text={text} content={(before ? oldText : newText) ?? ''} />
+        <TextLayer text={text} content={(before ? oldText : newText) ?? ''} zone={before ? textZone : nextTextZone} />
       ) : null}
     </div>
   )

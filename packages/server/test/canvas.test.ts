@@ -15,6 +15,7 @@ import {
   renderCanvasText,
   reorderElements,
   resizeElement,
+  resolveCanvasTextZones,
   resolveContentTheme,
   snapMove,
   snapTargets,
@@ -61,6 +62,33 @@ test('un objet se montre au bon moment', () => {
   assert.equal(when(second, single), false)
   assert.equal(when({ ...second, hideWhenEmpty: false }, single), true)
   assert.equal(when({ visible: false }, single), false)
+})
+
+test('le texte d’un verset s’arrête sous une référence posée dans son cadre', () => {
+  const verses = [verse('Lévitique 2:2', 'Il l’apportera aux sacrificateurs')]
+  const values = buildCanvasValues({ verses })
+  const box = (name: string, content: string, y: number, height: number) =>
+    createCanvasElement({ name, x: 212, y, width: 1496, height, text: createCanvasText({ content }) })
+  const body = box('Texte', '{{texte}}', 678, 342)
+  const reference = box('Référence', '{{reference}}', 678, 58)
+  const badge = box('Traduction', '{{traduction}}', 1000, 48)
+  const zones = resolveCanvasTextZones([body, reference, badge], shown(verses), values)
+  assert.deepEqual(zones, { [body.id]: { top: 736, height: 284 } })
+
+  // Une référence posée au-dessus du cadre ne change rien.
+  const above = box('Référence', '{{reference}}', 620, 58)
+  assert.deepEqual(resolveCanvasTextZones([body, above, badge], shown(verses), values), {})
+
+  // Un titre posé sur le bas retire sa hauteur.
+  const below = box('Référence', '{{reference}}', 960, 58)
+  assert.deepEqual(resolveCanvasTextZones([body, below, badge], shown(verses), values), { [body.id]: { top: 678, height: 282 } })
+
+  // En deux langues, seule la langue que la référence recouvre est réduite.
+  const first = box('Texte, langue 1', '{{texte}}', 678, 159)
+  const second = box('Texte, langue 2', '{{texte2}}', 861, 159)
+  const dual = [...verses, verse('Leviticus 2:2', 'He shall bring it', 'KJV')]
+  const dualZones = resolveCanvasTextZones([first, second, reference], shown(dual), buildCanvasValues({ verses: dual }))
+  assert.deepEqual(dualZones, { [first.id]: { top: 736, height: 101 } })
 })
 
 test('chaque modèle n’emploie que des variables connues', () => {

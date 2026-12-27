@@ -200,6 +200,53 @@ export function isElementShown(element: CanvasElement, state: Pick<DisplayState,
   return names.length === 0 || names.some((name) => values[name as CanvasVariable])
 }
 
+const VERSE_BODY_VARIABLES = new Set(['texte', 'texte2'])
+const VERSE_HEADER_VARIABLES = new Set(['reference', 'titre', 'section', 'auteur'])
+
+export interface CanvasTextZone {
+  top: number
+  height: number
+}
+
+/**
+ * Zone utile d'un texte de verset ou de chant. Un titre (référence, titre de chant…)
+ * posé sur le haut ou le bas de la zone en est retiré : le texte s'arrête à sa place
+ * au lieu de passer dessous, puis rapetisse pour tenir dans ce qui reste.
+ */
+export function resolveCanvasTextZones(
+  elements: CanvasElement[],
+  state: Pick<DisplayState, 'mode' | 'verses' | 'layout'>,
+  values: CanvasValues,
+): Record<string, CanvasTextZone> {
+  const shown = elements.map((element) => isElementShown(element, state, values))
+  const zones: Record<string, CanvasTextZone> = {}
+  elements.forEach((element, index) => {
+    const text = element.text
+    if (!text || !shown[index]) return
+    const names = variablesIn(text.content)
+    if (!names.some((name) => VERSE_BODY_VARIABLES.has(name))) return
+    const bottom = element.y + element.height
+    const middle = element.y + element.height / 2
+    let top = element.y
+    let end = bottom
+    elements.forEach((other, otherIndex) => {
+      if (otherIndex === index || !shown[otherIndex] || !other.text) return
+      const otherNames = variablesIn(other.text.content)
+      if (!otherNames.some((name) => VERSE_HEADER_VARIABLES.has(name))) return
+      if (otherNames.some((name) => VERSE_BODY_VARIABLES.has(name))) return
+      const overlapX = other.x < element.x + element.width && other.x + other.width > element.x
+      if (!overlapX) return
+      const otherTop = other.y
+      const otherBottom = other.y + other.height
+      if (otherBottom <= top || otherTop >= end) return
+      if ((otherTop + otherBottom) / 2 <= middle) top = Math.max(top, Math.min(otherBottom, end))
+      else end = Math.min(end, Math.max(otherTop, top))
+    })
+    if (end - top >= 24 && (top !== element.y || end !== bottom)) zones[element.id] = { top, height: end - top }
+  })
+  return zones
+}
+
 // --- Création ---------------------------------------------------------------------------------
 
 export const canvasId = () => `obj-${Math.random().toString(36).slice(2, 10)}`

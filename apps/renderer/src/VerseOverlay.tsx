@@ -41,6 +41,7 @@ import {
   withoutBackground,
   type CanvasDesign,
   type ContentPane,
+  type ResolvedPaneRenderItem,
   type VersePaneContext,
   type VerseContentBoxKind,
 } from '@verse-cast/shared'
@@ -192,7 +193,7 @@ function VerseContentParts({ snapshot, theme, compact, container }: VerseContent
         >
           <span
             style={{
-              fontSize: typography.badgeFontSize,
+              fontSize: fittedSize(typography.badgeFontSize),
               letterSpacing: '0.14em',
               fontWeight: 700,
               opacity: 0.7,
@@ -240,12 +241,13 @@ function VerseContainerFreeLayoutLayer({
 }: LegacyVerseTextLayerProps) {
   const textAlign = theme.textAlign ?? 'left'
   const containerStyle = resolveVerseContainerPanelStyle(theme.verseContainer, compact, textAlign)
+  const fitRef = useTextFit(theme.autoFit !== false)
 
   return (
     <div
       style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex)}
     >
-      <div className={verseContainerClassName()} style={containerStyle as CSSProperties}>
+      <div ref={fitRef} className={verseContainerClassName()} style={containerStyle as CSSProperties}>
         <VerseContentParts snapshot={snapshot} theme={theme} compact={compact} container={theme.verseContainer} />
       </div>
     </div>
@@ -322,11 +324,13 @@ function VerseBoxLayoutLayer({
     textAlign,
   )
   const primaryReference = snapshot.verses[0]?.reference ?? ''
+  const referenceFitRef = useTextFit(theme.autoFit !== false)
+  const bodyFitRef = useTextFit(theme.autoFit !== false)
 
   return (
     <div style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex)}>
       {primaryReference ? (
-        <div className={verseContentBoxClassName('reference')} style={refPanelStyle as CSSProperties}>
+        <div ref={referenceFitRef} className={verseContentBoxClassName('reference')} style={refPanelStyle as CSSProperties}>
           <p
             style={{
               color: theme.referenceColor,
@@ -346,7 +350,7 @@ function VerseBoxLayoutLayer({
         </div>
       ) : null}
 
-      <div className={verseContentBoxClassName('verse-body')} style={bodyPanelStyle as CSSProperties}>
+      <div ref={bodyFitRef} className={verseContentBoxClassName('verse-body')} style={bodyPanelStyle as CSSProperties}>
         <div
           style={{
             display: 'flex',
@@ -496,6 +500,74 @@ interface PaneLayerProps {
   overlayPanes: ContentPane[]
 }
 
+interface PaneItemProps {
+  item: ResolvedPaneRenderItem
+  theme: ThemeConfig
+  compact: boolean
+}
+
+/** Un élément posé sur la scène : son texte rapetisse pour tenir dans son cadre. */
+function PaneItem({ item, theme, compact }: PaneItemProps) {
+  const fitRef = useTextFit(theme.autoFit !== false)
+  const { content } = item
+  if (content.kind === 'none') return null
+
+  const fittedStyle = (style: ResolvedPaneRenderItem['style']): CSSProperties => {
+    const next = { ...style }
+    if (typeof next.fontSize === 'number') next.fontSize = fittedSize(next.fontSize)
+    return next as CSSProperties
+  }
+
+  if (content.kind === 'image') {
+    return (
+      <div ref={fitRef} className={item.className} style={fittedStyle(item.style)}>
+        <img src={content.src} alt="" style={content.imageStyle as CSSProperties} />
+      </div>
+    )
+  }
+
+  if (content.kind === 'html') {
+    return (
+      <div
+        ref={fitRef}
+        className={item.className}
+        style={fittedStyle(item.style)}
+        dangerouslySetInnerHTML={{ __html: content.html }}
+      />
+    )
+  }
+
+  return (
+    <div
+      ref={fitRef}
+      className={item.className}
+      style={item.textStyle ? (item.style as CSSProperties) : fittedStyle(item.style)}
+    >
+      {item.textStyle ? (
+        <p style={fittedStyle(item.textStyle)}>{content.text}</p>
+      ) : item.pane.type === 'reference' ? (
+        wrapVerseContentBox(
+          theme,
+          'reference',
+          compact,
+          <p style={{ margin: 0, width: 'auto', maxWidth: '100%', whiteSpace: 'nowrap' }}>
+            {content.text}
+          </p>,
+        )
+      ) : item.pane.type === 'verse-body' ? (
+        wrapVerseContentBox(
+          theme,
+          'verse-body',
+          compact,
+          <p style={{ margin: 0, width: 'auto', maxWidth: '100%' }}>{content.text}</p>,
+        )
+      ) : (
+        <p style={{ margin: 0, width: '100%' }}>{content.text}</p>
+      )}
+    </div>
+  )
+}
+
 function PaneLayer({
   snapshot,
   theme,
@@ -518,55 +590,9 @@ function PaneLayer({
   return (
     <div style={resolveTransitionShellStyle(theme, opacity, animateIn, transitioning, stackIndex)}>
       {panes.flatMap((pane) =>
-        resolvePaneRenderItems(pane, theme, context).map((item) => {
-          const { content } = item
-          if (content.kind === 'none') return null
-
-          if (content.kind === 'image') {
-            return (
-              <div key={item.key} className={item.className} style={item.style as CSSProperties}>
-                <img src={content.src} alt="" style={content.imageStyle as CSSProperties} />
-              </div>
-            )
-          }
-
-          if (content.kind === 'html') {
-            return (
-              <div
-                key={item.key}
-                className={item.className}
-                style={item.style as CSSProperties}
-                dangerouslySetInnerHTML={{ __html: content.html }}
-              />
-            )
-          }
-
-          return (
-            <div key={item.key} className={item.className} style={item.style as CSSProperties}>
-              {item.textStyle ? (
-                <p style={item.textStyle as CSSProperties}>{content.text}</p>
-              ) : item.pane.type === 'reference' ? (
-                wrapVerseContentBox(
-                  theme,
-                  'reference',
-                  compact,
-                  <p style={{ margin: 0, width: 'auto', maxWidth: '100%', whiteSpace: 'nowrap' }}>
-                    {content.text}
-                  </p>,
-                )
-              ) : item.pane.type === 'verse-body' ? (
-                wrapVerseContentBox(
-                  theme,
-                  'verse-body',
-                  compact,
-                  <p style={{ margin: 0, width: 'auto', maxWidth: '100%' }}>{content.text}</p>,
-                )
-              ) : (
-                <p style={{ margin: 0, width: '100%' }}>{content.text}</p>
-              )}
-            </div>
-          )
-        }),
+        resolvePaneRenderItems(pane, theme, context).map((item) => (
+          <PaneItem key={item.key} item={item} theme={theme} compact={compact} />
+        )),
       )}
     </div>
   )
