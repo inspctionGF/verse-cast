@@ -279,7 +279,7 @@ export function OutputPanel({
         </Section>
       </div>
 
-      {addingToObs ? <ObsDialog stage={stage} onClose={() => setAddingToObs(false)} /> : null}
+      {addingToObs ? <ObsDialog stage={stage} state={state} onClose={() => setAddingToObs(false)} /> : null}
       <div className="rg-output-view">
         <div className="rg-tile-screen rg-output-screen" data-tally={(live && state?.mode === 'verse') || undefined}>
           {state ? <PreviewStage state={state} /> : null}
