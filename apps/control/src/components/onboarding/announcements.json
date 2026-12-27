@@ -1,5 +1,21 @@
 [
   {
+    "id": "decor-photoshop",
+    "badge": "Nouveau",
+    "title": "Dessinez vos décors dans Photoshop",
+    "description": "Exportez le gabarit du thème, dessinez autour des zones de texte, puis importez l’image. Les versets et les chants s’affichent dessus.",
+    "image": { "src": "/nouveautes/decor.webp", "alt": "Menu Décor ouvert au-dessus d’un verset posé sur un vitrail" },
+    "action": { "label": "Ouvrir Design", "command": "space-design" }
+  },
+  {
+    "id": "fondu-et-fusion",
+    "badge": "Nouveau",
+    "title": "Fondez vos images dans le fond",
+    "description": "Effacez les bords d’une photo, mélangez une texture au fond, réglez la lumière et les couleurs. Le fichier d’origine ne change pas.",
+    "image": { "src": "/nouveautes/fondu.webp", "alt": "Verset à côté d’une image qui s’efface dans un ciel de nuit" },
+    "action": { "label": "Essayer", "command": "space-design" }
+  },
+  {
     "id": "projection-plusieurs-ecrans",
     "badge": "Nouveau",
     "title": "Une sortie sur plusieurs écrans",

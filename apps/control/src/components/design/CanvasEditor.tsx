@@ -568,7 +568,7 @@ export function CanvasEditor({
               </ul>
             ) : null}
           </div>
-          <div className="rg-canvas-menu">
+          <div className="rg-canvas-menu" data-tour="canvas-decor">
             <button type="button" className="rg-btn" aria-expanded={menu === 'decor'} onClick={() => setMenu(menu === 'decor' ? null : 'decor')}>
               <Paintbrush className="rg-icon-sm" aria-hidden="true" />
               Décor

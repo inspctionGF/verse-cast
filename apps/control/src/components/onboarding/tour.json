@@ -188,10 +188,16 @@
           "description": "Déplacez textes, formes et médias sur le canevas. Le mode Simple garde des réglages guidés."
         },
         {
+          "target": "[data-tour='canvas-decor']",
+          "placement": "bottom",
+          "title": "Dessinez le décor ailleurs",
+          "description": "Exportez le gabarit pour Photoshop ou un autre logiciel, puis importez votre image : elle se place derrière les textes."
+        },
+        {
           "target": ".rg-design-style",
           "placement": "left",
           "title": "Affinez les détails",
-          "description": "Police, couleurs, fond, transition. Rien ne change au public avant « Enregistrer », sauf si « Montrer en direct » est activé."
+          "description": "Police, couleurs, fond, bords fondus, transition. Rien ne change au public avant « Enregistrer », sauf si « Montrer en direct » est activé."
         }
       ]
     },

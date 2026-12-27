@@ -2,6 +2,16 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## Non publié
+
+### Décors et effets dans Design
+
+- **Décor** : export d’un gabarit PNG (zones de texte et aperçu) pour Photoshop ou un autre logiciel, import de l’image en pleine page derrière les textes.
+- **Modes de fusion** : douze modes par objet, champ `blend`.
+- **Réglages d’image** : luminosité, contraste et saturation, en mode Canevas (`adjust`) et Simple (`backgroundImageAdjust`).
+- **Fondu des bords** : par côté ou en ovale, champ `edgeFade`.
+- **« Flou derrière »** : agit aussi sur un objet translucide, ombré ou fusionné. Un thème qui combinait ces réglages peut donc changer d’aspect.
+
 ## 1.2.0
 
 Projection sur plusieurs écrans, arrière-plan et visite guidée.
