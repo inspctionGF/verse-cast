@@ -30,6 +30,39 @@ export function SettingRow({ label, hint, children }: SettingRowProps) {
   )
 }
 
+interface NumberSettingProps {
+  label: string
+  value: number
+  min: number
+  max: number
+  onSave: (value: number) => void
+}
+
+/** Nombre enregistré à la sortie du champ ; une valeur impossible rend l'ancienne. */
+export function NumberSetting({ label, value, min, max, onSave }: NumberSettingProps) {
+  const [draft, setDraft] = useState<string | null>(null)
+
+  function commit() {
+    const next = Number(draft)
+    if (draft?.trim() && Number.isInteger(next) && next >= min && next <= max && next !== value) onSave(next)
+    setDraft(null)
+  }
+
+  return (
+    <input
+      className="pf-port"
+      type="number"
+      min={min}
+      max={max}
+      aria-label={label}
+      value={draft ?? value}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => event.key === 'Enter' && commit()}
+    />
+  )
+}
+
 export function CopyButton({ value, label }: { value: string; label: string }) {
   const [result, setResult] = useState<'done' | 'failed' | null>(null)
   const timer = useRef(0)

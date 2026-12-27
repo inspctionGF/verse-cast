@@ -37,7 +37,8 @@ export function songCreditsLine(state: Pick<DisplayState, 'verses'>, theme: Them
     (settings.show !== 'last' && credits.first) ||
     (settings.show !== 'first' && credits.last)
   if (!visible || !credits.text) return null
-  return settings.license?.trim() ? `${credits.text} · Licence CCLI n° ${settings.license.trim()}` : credits.text
+  const license = settings.license?.trim() || credits.license
+  return license ? `${credits.text} · Licence CCLI n° ${license}` : credits.text
 }
 
 export function formatSongCredits(song: { title: string; author?: string; copyright?: string; ccli?: string }): string {

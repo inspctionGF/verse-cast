@@ -110,7 +110,7 @@ export async function createServer(options: ServerOptions = {}): Promise<VerseCa
     moveAgendaSongs(move)
     broadcastSession(context)
   })
-  const controller = registerControlRoutes(app, context, timerManager)
+  const controller = registerControlRoutes(app, context, timerManager, port)
 
   if (existsSync(ASSETS_DIR)) {
     await app.register(fastifyStatic, {

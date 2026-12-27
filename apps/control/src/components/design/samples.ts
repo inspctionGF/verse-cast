@@ -35,6 +35,8 @@ const PSALM =
 const VERSE_1 = 'À toi la gloire, ô Ressuscité !\nÀ toi la victoire pour l’éternité !'
 const VERSE_2 = 'Brillant de lumière, l’ange est descendu,\nIl roule la pierre du tombeau vaincu.'
 
+const NEXT_VERSE = '17 Dieu, en effet, n’a pas envoyé son Fils dans le monde pour qu’il juge le monde, mais pour que le monde soit sauvé par lui.'
+
 /** Deux exemples par longueur : le second sert à jouer la transition. */
 const SAMPLES: Record<ContentKind, Record<Exclude<SampleLength, 'empty'>, [VersePayload[], VersePayload[]]>> = {
   verse: {
@@ -64,5 +66,5 @@ const SAMPLES: Record<ContentKind, Record<Exclude<SampleLength, 'empty'>, [Verse
 export function sampleState(theme: ThemeConfig, kind: ContentKind, length: SampleLength, alternate = false): DisplayState {
   if (length === 'empty') return { mode: 'empty', layout: 'single', verses: [], theme }
   const verses = SAMPLES[kind][length][alternate ? 1 : 0]
-  return { mode: 'verse', layout: verses.length > 1 ? 'dual' : 'single', verses, theme }
+  return { mode: 'verse', layout: verses.length > 1 ? 'dual' : 'single', verses, theme, ...(kind === 'verse' ? { next: NEXT_VERSE } : {}) }
 }

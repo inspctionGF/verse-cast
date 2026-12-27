@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { OSC_ADDRESSES, type OscSettings, type OscStatus } from '@verse-cast/shared'
+import { OSC_ADDRESSES, OSC_FEEDBACK, type OscSettings, type OscStatus } from '@verse-cast/shared'
 import { fetchNetworkInfo, fetchOsc, saveOsc } from '../../lib/api'
 import { forgetMidi, learnMidi, MIDI_ACTIONS, setMidiEnabled, useMidi } from '../../lib/midi'
 import { Switch } from '../regie/Switch'
-import { CopyButton, SettingGroup, SettingRow } from './layout'
+import { CopyButton, NumberSetting, SettingGroup, SettingRow } from './layout'
 
 const REFRESH_MS = 1500
 
@@ -63,7 +63,6 @@ function OscGroup() {
   const [status, setStatus] = useState<OscStatus | null>(null)
   const [host, setHost] = useState('')
   const [failure, setFailure] = useState<string | null>(null)
-  const [port, setPort] = useState('')
   const enabled = status?.enabled ?? false
 
   useEffect(() => {
@@ -71,10 +70,7 @@ function OscGroup() {
       .then((network) => setHost(network.lanHost))
       .catch(() => undefined)
     fetchOsc()
-      .then((next) => {
-        setStatus(next)
-        setPort(String(next.port))
-      })
+      .then(setStatus)
       .catch(() => setFailure('Le serveur ne répond pas.'))
   }, [])
 
@@ -85,33 +81,50 @@ function OscGroup() {
     return () => window.clearInterval(interval)
   }, [enabled])
 
-  async function save(next: OscSettings) {
+  async function save(patch: Partial<OscSettings>) {
+    if (!status) return
     setFailure(null)
+    const { error: _error, lastAddress: _lastAddress, ...settings } = status
     try {
-      setStatus(await saveOsc(next))
+      setStatus(await saveOsc({ ...settings, ...patch }))
     } catch (cause) {
       setFailure(cause instanceof Error ? cause.message : 'Réglage OSC impossible.')
     }
   }
 
-  function savePort() {
-    if (!status || Number(port) === status.port) return
-    if (/^\d+$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535) void save({ enabled, port: Number(port) })
-    else setPort(String(status.port))
-  }
-
   return (
     <SettingGroup title="OSC" hint="Console numérique, QLab, TouchOSC ou Stream Deck, par le réseau.">
-      <SettingRow label="Recevoir les commandes OSC" hint={failure ?? status?.error ?? (enabled ? `Envoyez vers ${host}, port ${status!.port}, en UDP.` : undefined)}>
-        <Switch checked={enabled} label="Recevoir les commandes OSC" onChange={(next) => status && void save({ enabled: next, port: status.port })} />
+      <SettingRow label="Recevoir les commandes OSC" hint={failure ?? status?.error ?? (enabled ? `Envoyez vers ${status!.lan ? host : '127.0.0.1'}, port ${status!.port}, en UDP.` : undefined)}>
+        <Switch checked={enabled} label="Recevoir les commandes OSC" onChange={(next) => void save({ enabled: next })} />
       </SettingRow>
-      {enabled ? (
+      {status && enabled ? (
         <>
           <SettingRow label="Port">
-            <input className="pf-port" type="number" min={1024} max={65535} aria-label="Port OSC" value={port} onChange={(event) => setPort(event.target.value)} onBlur={savePort} onKeyDown={(event) => event.key === 'Enter' && savePort()} />
+            <NumberSetting label="Port OSC" value={status.port} min={1024} max={65535} onSave={(port) => void save({ port })} />
           </SettingRow>
+          <SettingRow label="Accepter les autres appareils du réseau" hint="Sinon, seulement les logiciels de cet ordinateur">
+            <Switch checked={status.lan} label="Accepter les autres appareils du réseau" onChange={(lan) => void save({ lan })} />
+          </SettingRow>
+          <SettingRow label="Messages par seconde" hint="Par appareil. Au-delà, les messages sont ignorés">
+            <NumberSetting label="Messages OSC par seconde" value={status.perSecond} min={1} max={1000} onSave={(perSecond) => void save({ perSecond })} />
+          </SettingRow>
+          <SettingRow label="Renvoyer l’état de l’antenne" hint="Aux appareils qui ont déjà envoyé une commande">
+            <Switch checked={status.feedback} label="Renvoyer l’état de l’antenne" onChange={(feedback) => void save({ feedback })} />
+          </SettingRow>
+          {status.feedback ? (
+            <>
+              <SettingRow label="Port de retour" hint="Port sur lequel votre console écoute">
+                <NumberSetting label="Port de retour OSC" value={status.feedbackPort} min={1024} max={65535} onSave={(feedbackPort) => void save({ feedbackPort })} />
+              </SettingRow>
+              {OSC_FEEDBACK.map(({ address, label }) => (
+                <SettingRow key={address} label={label} hint={<span className="pf-url">{address}</span>}>
+                  <CopyButton value={address} label={`l'adresse : ${label}`} />
+                </SettingRow>
+              ))}
+            </>
+          ) : null}
           <SettingRow label="Dernière commande reçue">
-            <span className="pf-url">{status?.lastAddress ?? 'Aucune'}</span>
+            <span className="pf-url">{status.lastAddress ?? 'Aucune'}</span>
           </SettingRow>
           {OSC_ADDRESSES.map(({ address, label }) => (
             <SettingRow key={address} label={label} hint={<span className="pf-url">{address}</span>}>

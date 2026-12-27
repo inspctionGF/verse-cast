@@ -32,6 +32,7 @@ import {
   CANVAS_TEMPLATES,
   CANVAS_VARIABLES,
   createCanvasText,
+  DEFAULT_CANVAS_FOLLOW,
   DEFAULT_CANVAS_SHADOW,
   DEFAULT_THEME,
   distributeElements,
@@ -78,6 +79,9 @@ interface CanvasInspectorProps {
 }
 
 type Tab = 'shape' | 'text' | 'when'
+
+/** Ce qui se lit d'un coup d'œil sur grand écran. */
+const DEFAULT_LINE_LENGTH = 36
 
 const TABS = [
   { value: 'shape', label: 'Forme' },
@@ -443,6 +447,21 @@ function TextFields({ selected, onUpdate }: Pick<CanvasInspectorProps, 'selected
           {text.fit === 'none' ? 'Un texte trop long dépasse du cadre.' : text.fit === 'shrink' ? 'Un texte trop long rapetisse pour tenir.' : 'Le texte prend toute la place du cadre.'}
         </p>
         <SliderField label="Marge interne" value={text.padding} min={0} max={120} unit="px" onChange={(padding) => set({ padding }, 'padding')} />
+        <SwitchField label="Limiter la longueur des lignes" checked={Boolean(text.lineLength)} onChange={(on) => set({ lineLength: on ? DEFAULT_LINE_LENGTH : null })} />
+        {text.lineLength ? (
+          <SliderField label="Caractères par ligne" value={text.lineLength} min={12} max={80} onChange={(lineLength) => set({ lineLength }, 'lineLength')} />
+        ) : null}
+      </Section>
+      <Section title="Suite sous le texte">
+        <SwitchField label="Annoncer la suite" checked={Boolean(text.follow)} onChange={(on) => set({ follow: on ? DEFAULT_CANVAS_FOLLOW : null })} />
+        {text.follow ? (
+          <>
+            <ColorField label="Couleur" value={text.follow.color} onChange={(color) => set({ follow: { ...text.follow!, color } }, 'suite')} />
+            <ColorField label="Chevron" value={text.follow.mark} onChange={(mark) => set({ follow: { ...text.follow!, mark } }, 'suite')} />
+            <SliderField label="Taille" value={text.follow.scale} min={0.3} max={1} step={0.05} unit="%" onChange={(scale) => set({ follow: { ...text.follow!, scale } }, 'suite')} />
+          </>
+        ) : null}
+        <p className="rg-hint">Pour l’équipe : la suite d’un chant sur toute sortie, celle d’un verset sur un retour scène.</p>
       </Section>
       <Section title="Contour du texte">
         <SliderField label="Épaisseur" value={text.outlineWidth} min={0} max={12} step={0.5} unit="px" onChange={(outlineWidth) => set({ outlineWidth }, 'outline')} />

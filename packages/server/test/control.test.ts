@@ -174,6 +174,7 @@ async function fakeObs(password: string) {
         GetSceneItemId: () => (d.requestData.sceneName === 'Culte' ? { sceneItemId: 4 } : null),
         CreateSceneItem: () => ({ sceneItemId: 5 }),
         SetSceneItemTransform: () => ({}),
+        SetSceneItemLocked: () => ({}),
       }
       const responseData = answers[d.requestType]!()
       socket.send(JSON.stringify({ op: 7, d: { requestType: d.requestType, requestId: d.requestId, requestStatus: responseData ? { result: true, code: 100 } : { result: false, code: 600 }, responseData } }))
@@ -194,10 +195,13 @@ test('OBS : la source est créée une fois, puis seulement mise à jour', async 
     const source = { ...where, name: 'VerseCast', url: 'http://127.0.0.1/output/', width: 1920, height: 1080 }
     const save = async (scene: string, url = source.url) => (await server.call('POST', '/api/obs/source', { ...source, scene, url })).body.result
     assert.equal(await save('Culte'), 'created')
+    assert.equal(obs.calls.includes('SetSceneItemLocked'), false)
     obs.calls.length = 0
     assert.equal(await save('Culte', 'http://127.0.0.1/output/?stage=b'), 'updated')
     assert.equal(obs.calls.includes('SetSceneItemTransform'), false)
     assert.equal(obs.inputs.get('VerseCast')!.url, 'http://127.0.0.1/output/?stage=b')
+    await server.call('POST', '/api/obs/source', { ...source, name: 'Verrou', scene: 'Culte', fps: 60, fit: 'stretch', locked: true })
+    assert.deepEqual([obs.inputs.get('Verrou')!.fps, obs.calls.includes('SetSceneItemLocked')], [60, true])
     await save('Fin')
     assert.ok(obs.calls.includes('CreateSceneItem'))
     assert.deepEqual((await server.call('GET', '/api/obs')).body, { ...where, hasPassword: true })

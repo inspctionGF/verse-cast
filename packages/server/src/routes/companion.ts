@@ -3,11 +3,12 @@ import { z } from 'zod'
 import { buildSongSlides, COMPANION_TOKEN_HEADER } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import { broadcastSession, pushDisplay, releaseTimer } from '../display/push.js'
-import { missingTargetMessage, resolveTarget } from '../display/resolve.js'
+import { missingTargetMessage, neighbourPassage, resolveTarget } from '../display/resolve.js'
 import type { SessionManager } from '../session/manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
 import { searchVerses } from '../db.js'
+import { getAppPreferences } from '../settings/preferences.js'
 import { getSongLimits } from '../settings/stages.js'
 import { listSongbooks } from '../songs/songbooks.js'
 import { countUnfiledSongs, getSong, listSongs } from '../songs/store.js'
@@ -58,6 +59,8 @@ const previewBody = z.object({
   secondaryTranslation: z.string().optional(),
 })
 
+const isLocal = (ip: string) => /^(127\.|::1$|::ffff:127\.)/.test(ip)
+
 function readCompanionToken(request: FastifyRequest): string | undefined {
   const header = request.headers[COMPANION_TOKEN_HEADER]
   if (typeof header === 'string' && header.trim()) return header.trim()
@@ -85,6 +88,21 @@ export async function registerCompanionRoutes(
 ): Promise<void> {
   const context = { programManager, stageManager, sessionManager, wsHub }
 
+  /** Mode protégé : un téléphone parcourt le contenu en cours, le panneau OBS de cet ordinateur garde tout. */
+  function refuseLocked(request: FastifyRequest, reply: FastifyReply, allowed = false): boolean {
+    if (allowed || isLocal(request.ip) || !getAppPreferences().companionLock) return false
+    reply.status(423).send({ error: 'Mode protégé : la régie ne laisse ce téléphone que passer au suivant ou au précédent.' })
+    return true
+  }
+
+  function continues({ ref, translation, song }: z.infer<typeof displayBody>): boolean {
+    const program = programManager.getProgram()
+    const first = sessionManager.peekQueue()
+    if (first && (song ? first.song?.id === song.id && first.song.slide === song.slide : !first.song && first.reference === ref)) return true
+    if (song) return program.song?.cue.id === song.id
+    return Boolean(program.reference && !program.song) && [1, -1].some((direction) => neighbourPassage(program.reference!, translation, direction as 1 | -1) === ref)
+  }
+
   app.get('/api/companion/status', async () => getCompanionStatus())
 
   app.post('/api/companion/setup', async (request) => {
@@ -107,7 +125,7 @@ export async function registerCompanionRoutes(
 
   // Le panneau OBS tourne sur l'ordinateur de la régie, où rien n'est protégé par un code.
   app.post('/api/companion/local', async (request, reply) => {
-    if (!/^(127\.|::1$|::ffff:127\.)/.test(request.ip)) {
+    if (!isLocal(request.ip)) {
       return reply.status(403).send({ error: 'Ce panneau s’ouvre seulement sur l’ordinateur de la régie.' })
     }
     return { ok: true, ...createCompanionSession(true)! }
@@ -178,6 +196,7 @@ export async function registerCompanionRoutes(
   app.post('/api/companion/display', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
     const body = displayBody.parse(request.body ?? {})
+    if (refuseLocked(request, reply, continues(body))) return
     const states = pushDisplay(context, { ...body, reference: body.ref }, body)
     if (!states) {
       return reply.status(404).send({ error: 'Référence introuvable.' })
@@ -202,6 +221,7 @@ export async function registerCompanionRoutes(
 
   app.post('/api/companion/clear', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
+    if (refuseLocked(request, reply)) return
     const { stageIds, toggle } = clearBody.parse(request.body ?? {})
     if (stageIds && stageIds.length > 0) {
       stageManager.setStageBlack(stageIds)
@@ -222,6 +242,7 @@ export async function registerCompanionRoutes(
 
   app.post('/api/companion/reset', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
+    if (refuseLocked(request, reply)) return
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
     releaseTimer(context, stageIds?.length ? stageIds : undefined)
     if (stageIds && stageIds.length > 0) {
@@ -243,6 +264,7 @@ export async function registerCompanionRoutes(
 
   app.post('/api/companion/flip', async (request, reply) => {
     if (!requireCompanionAuth(request, reply)) return
+    if (refuseLocked(request, reply)) return
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
     if (!stageIds || stageIds.length === 0) {
       if (programManager.flip().mode === 'empty') stageManager.holdOthers(undefined, programManager.getProgram())

@@ -19,6 +19,7 @@ import {
   type CanvasDesign,
   type CanvasElement,
   type CanvasFill,
+  type CanvasFollow,
   type CanvasShadow,
   type CanvasText,
   type CanvasTextZone,
@@ -241,7 +242,26 @@ function ShapeLayer({ element }: { element: CanvasElement }) {
 
 const VALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
 
-function TextLayer({ text, content, zone }: { text: CanvasText; content: string; zone?: { top: number; height: number } }) {
+/** Au-delà, la suite prendrait la place du texte en cours. */
+const FOLLOW_LINES = 4
+
+/** Suite annoncée sous le texte : elle rapetisse avec lui. */
+function FollowText({ follow, content }: { follow: CanvasFollow; content: string }) {
+  return (
+    <span style={{ display: 'flex', alignItems: 'flex-start', marginTop: '0.3em', color: follow.color, fontSize: `${follow.scale}em`, fontWeight: 600, textAlign: 'left' }}>
+      <svg viewBox="0 0 10 20" aria-hidden="true" style={{ flexShrink: 0, width: '0.4em', height: '0.8em', margin: '0.18em 0.4em 0 0.1em' }}>
+        <path d="M1.5 3 8.5 10 1.5 17" fill="none" stroke={follow.mark} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span style={{ display: '-webkit-box', minWidth: 0, overflow: 'hidden', WebkitBoxOrient: 'vertical', WebkitLineClamp: FOLLOW_LINES }}>{content}</span>
+    </span>
+  )
+}
+
+/** Largeur moyenne d'un caractère, espaces compris, en part de la taille du texte. */
+const AVERAGE_CHARACTER = 0.52
+const LINE_SIDE: Partial<Record<CanvasText['align'], string>> = { left: 'flex-start', right: 'flex-end' }
+
+function TextLayer({ text, content, following, zone }: { text: CanvasText; content: string; following?: string; zone?: { top: number; height: number } }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const { fit, size } = text
 
@@ -303,6 +323,7 @@ function TextLayer({ text, content, zone }: { text: CanvasText; content: string;
         style={{
           flexShrink: 0,
           width: '100%',
+          ...(text.lineLength ? { maxWidth: `${text.lineLength * AVERAGE_CHARACTER}em`, alignSelf: LINE_SIDE[text.align] ?? 'center', textWrap: 'balance' as const } : {}),
           margin: 0,
           color: text.color,
           fontFamily: text.fontFamily,
@@ -331,6 +352,7 @@ function TextLayer({ text, content, zone }: { text: CanvasText; content: string;
         ) : (
           content
         )}
+        {text.follow && following ? <FollowText follow={text.follow} content={following} /> : null}
       </p>
     </div>
   )
@@ -426,11 +448,14 @@ function ElementLayer({ element, zone, incomingZone, before, after, progress, tr
   const { text } = element
   const oldText = text && before ? renderCanvasText(text, before) : null
   const newText = text && after ? renderCanvasText(text, after) : null
+  const followingOf = (values: CanvasValues | null | undefined) => (text?.follow && values ? renderCanvasText({ ...text, content: '{{suivant}}' }, values) : undefined)
+  const oldFollowing = followingOf(before)
+  const newFollowing = followingOf(after)
   const fading = after !== undefined
   const timing = fading ? `opacity ${transition.durationMs}ms ease, transform ${transition.durationMs}ms ease` : undefined
   // Un objet présent avant et après reste fixe : seul son texte change.
   const presence = !fading || (before && after) ? 1 : before ? 1 - progress : progress
-  const textChanges = fading && before !== null && after !== null && oldText !== newText
+  const textChanges = fading && before !== null && after !== null && (oldText !== newText || oldFollowing !== newFollowing)
   const relative = (value?: CanvasTextZone) => (value ? { top: value.top - element.y, height: value.height } : undefined)
   const textZone = relative(zone)
   const nextTextZone = relative(incomingZone) ?? textZone
@@ -455,7 +480,7 @@ function ElementLayer({ element, zone, incomingZone, before, after, progress, tr
         {text && textChanges ? (
           <>
             <div style={{ position: 'absolute', inset: 0, opacity: 1 - progress, transition: timing }}>
-              <TextLayer text={text} content={oldText!} zone={textZone} />
+              <TextLayer text={text} content={oldText!} following={oldFollowing} zone={textZone} />
             </div>
             <div
               style={{
@@ -466,11 +491,11 @@ function ElementLayer({ element, zone, incomingZone, before, after, progress, tr
                 transition: timing,
               }}
             >
-              <TextLayer text={text} content={newText!} zone={nextTextZone} />
+              <TextLayer text={text} content={newText!} following={newFollowing} zone={nextTextZone} />
             </div>
           </>
         ) : text ? (
-          <TextLayer text={text} content={(before ? oldText : newText) ?? ''} zone={before ? textZone : nextTextZone} />
+          <TextLayer text={text} content={(before ? oldText : newText) ?? ''} following={before ? oldFollowing : newFollowing} zone={before ? textZone : nextTextZone} />
         ) : null}
       </div>
     </>

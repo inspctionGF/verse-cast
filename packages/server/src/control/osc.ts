@@ -1,5 +1,5 @@
 import { createSocket, type Socket } from 'node:dgram'
-import { DEFAULT_OSC, SONG_SECTIONS, type ControlCommand, type OscSettings, type OscStatus } from '@verse-cast/shared'
+import { DEFAULT_OSC, OSC_FEEDBACK, SONG_SECTIONS, type ControlCommand, type OscSettings, type OscStatus } from '@verse-cast/shared'
 import { readSettingsFile, writeSettingsFile } from '../settings/file.js'
 
 export interface OscMessage {
@@ -50,6 +50,18 @@ export function parseOsc(packet: Buffer): OscMessage[] {
   }
 }
 
+const padded = (text: string) => {
+  const bytes = Buffer.from(text, 'utf8')
+  return Buffer.concat([bytes, Buffer.alloc(4 - (bytes.length % 4))])
+}
+
+/** Un message OSC 1.0 avec un seul argument. */
+export function encodeOsc(address: string, value: string | number): Buffer {
+  const content = typeof value === 'string' ? padded(value) : Buffer.alloc(4)
+  if (typeof value === 'number') content.writeInt32BE(value)
+  return Buffer.concat([padded(address), padded(typeof value === 'string' ? ',s' : ',i'), content])
+}
+
 const SIMPLE: Record<string, Exclude<ControlCommand, { value: unknown }>['type']> = {
   suivant: 'next',
   precedent: 'previous',
@@ -81,6 +93,9 @@ export class OscReceiver {
   private socket: Socket | null = null
   private error: string | null = null
   private lastAddress: string | null = null
+  /** Appareils entendus : messages de la seconde en cours. */
+  private readonly senders = new Map<string, { since: number; count: number }>()
+  private settings: OscSettings = DEFAULT_OSC
 
   constructor(private readonly run: (command: ControlCommand) => void) {}
 
@@ -97,10 +112,13 @@ export class OscReceiver {
   async restart(): Promise<void> {
     await this.close()
     this.error = null
-    const { enabled, port } = this.getStatus()
+    this.senders.clear()
+    this.settings = this.getStatus()
+    const { enabled, port, lan } = this.settings
     if (!enabled) return
     const socket = createSocket('udp4')
-    socket.on('message', (packet) => {
+    socket.on('message', (packet, { address }) => {
+      if (!this.accepts(address)) return
       for (const message of parseOsc(packet)) {
         this.lastAddress = message.address
         const command = oscToCommand(message)
@@ -113,13 +131,33 @@ export class OscReceiver {
         socket.close()
         resolve()
       })
-      socket.bind(port, () => {
+      socket.bind(port, lan ? undefined : '127.0.0.1', () => {
         this.socket = socket
         socket.removeAllListeners('error')
         socket.on('error', () => undefined)
         resolve()
       })
     })
+  }
+
+  /** État de l'antenne pour les consoles qui affichent un retour. */
+  sendState(reference: string, black: boolean): void {
+    if (!this.socket || !this.settings.feedback) return
+    const messages = [encodeOsc(OSC_FEEDBACK[0]!.address, reference), encodeOsc(OSC_FEEDBACK[1]!.address, black ? 1 : 0)]
+    for (const address of this.senders.keys()) {
+      for (const message of messages) this.socket.send(message, this.settings.feedbackPort, address, () => undefined)
+    }
+  }
+
+  private accepts(address: string): boolean {
+    const now = Date.now()
+    const sender = this.senders.get(address)
+    if (!sender || now - sender.since >= 1000) {
+      this.senders.set(address, { since: now, count: 1 })
+      return true
+    }
+    sender.count += 1
+    return sender.count <= this.settings.perSecond
   }
 
   close(): Promise<void> {

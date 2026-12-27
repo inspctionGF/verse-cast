@@ -1,8 +1,9 @@
 import type { NextSongSlide, SlideCard, SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
-import { cardLabel, cardVerses, cutSong, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference, songScreen } from '@verse-cast/shared'
+import { cardLabel, cardVerses, cutSong, displayVerseText, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference, songScreen } from '@verse-cast/shared'
 import { getVersesByReference, toVersePayload } from '../db.js'
 import { getSong } from '../songs/store.js'
 import { mediaExists } from '../assets.js'
+import { getAppPreferences } from '../settings/preferences.js'
 import { getSongLimits } from '../settings/stages.js'
 
 /** Élément à afficher : un verset (`reference`), une diapositive de chant (`song`), une annonce ou un média (`card`). */
@@ -136,6 +137,7 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
       last: target.song.slide === slides.length - 1,
       author: song.author,
       ccli: song.ccli,
+      license: getAppPreferences().ccliLicense || undefined,
       section: slide.section,
       total: slides.length,
     },
@@ -150,6 +152,33 @@ export function nextSongSlide(cue: SongCue): NextSongSlide | null {
   const slide = cue.slide + 1
   const following = song && cutSong(song, getSongLimits())[slide]
   return following ? { reference: songCueReference(song.title, following, slide), song: { id: cue.id, slide } } : null
+}
+
+/** Passage voisin de même longueur, dans le même chapitre ; `null` au bord du chapitre. */
+export function neighbourPassage(reference: string, translation: string, direction: 1 | -1): string | null {
+  const parsed = parseReference(reference)
+  const book = parsed && getBookByOrder(parsed.bookOrder)
+  if (!parsed || !book) return null
+  const size = (parsed.verseEnd ?? parsed.verseStart) - parsed.verseStart + 1
+  const verseStart = Math.max(1, direction > 0 ? parsed.verseStart + size : parsed.verseStart - size)
+  const verseEnd = direction > 0 ? verseStart + size - 1 : parsed.verseStart - 1
+  const found = verseEnd < verseStart ? [] : getVersesByReference(translation, { ...parsed, verseStart, verseEnd })
+  return found.length > 0 ? formatReference(book, parsed.chapter, verseStart, found[found.length - 1]!.verse) : null
+}
+
+/** Passage voisin, chaque verset précédé de son numéro. */
+export function followingVerses(reference: string, translation: string): string | undefined {
+  const following = neighbourPassage(reference, translation, 1)
+  const parsed = following ? parseReference(following) : null
+  return parsed ? getVersesByReference(translation, parsed).map((verse) => `${verse.verse} ${verse.text.trim()}`).join(' ') : undefined
+}
+
+/** Titre d'un élément, puis son texte : l'équipe sur scène voit ce qui arrive. */
+export function describeTarget(target: DisplayTarget): string {
+  const resolved = target.card ? null : resolveTarget({ ...target, dual: false })
+  if (!resolved) return target.reference
+  const title = resolved.song?.title ?? target.reference
+  return `${title}\n${resolved.verses.map(displayVerseText).join(' ')}`
 }
 
 export function missingTargetMessage(target: DisplayTarget): string {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Cable, Gamepad2, Info, MonitorSmartphone, SlidersHorizontal, X } from 'lucide-react'
+import { Cable, Gamepad2, Info, MonitorSmartphone, Music, SlidersHorizontal, X } from 'lucide-react'
 import type { ThemePreset } from '@verse-cast/shared'
 import { useDeckSettings } from '../../hooks/useDeckSettings'
 import { useNdiState } from '../../hooks/useNdiState'
@@ -10,10 +10,12 @@ import { ControlSection } from './ControlSection'
 import { DevicesSection } from './DevicesSection'
 import { GeneralSection } from './GeneralSection'
 import { NdiSection } from './NdiSection'
+import { SongsSection } from './SongsSection'
 import { PREFERENCES_NAV, type PreferencesSection } from './types'
 
 const ICONS: Record<PreferencesSection, typeof Info> = {
   general: SlidersHorizontal,
+  songs: Music,
   broadcast: MonitorSmartphone,
   control: Gamepad2,
   ndi: Cable,
@@ -88,6 +90,8 @@ export function PreferencesDialog({ section, onSectionChange, onClose }: Prefere
           ) : null}
           {section === 'general' ? (
             <GeneralSection deck={deck} translations={translations} themes={themes.presets} activeThemeId={themes.activeThemeId} onThemeChange={(themeId) => void changeTheme(themeId)} />
+          ) : section === 'songs' ? (
+            <SongsSection />
           ) : section === 'broadcast' ? (
             <DevicesSection />
           ) : section === 'control' ? (

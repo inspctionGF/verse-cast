@@ -67,7 +67,7 @@ import { TargetBar, targetableStages, toggleTarget } from '../components/regie/T
 import { TakeBlock } from '../components/regie/TakeBlock'
 import { TransportBar } from '../components/regie/TransportBar'
 import { SongsPanel } from '../components/regie/SongsPanel'
-import { ImportDialog } from '../components/regie/ImportDialog'
+import { ImportDialog, type ImportTab } from '../components/regie/ImportDialog'
 import { StageProjectionModal } from '../components/StageProjectionModal'
 import { StudioLayoutToggles } from '../components/studio/StudioLayoutToggles'
 import { StudioStatusBar } from '../components/studio/StudioStatusBar'
@@ -276,7 +276,7 @@ function ControlDeck() {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [confirming, setConfirming] = useState<'take' | 'next' | 'rundown' | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
-  const [importTab, setImportTab] = useState<'songbooks' | 'bibles' | null>(null)
+  const [importTab, setImportTab] = useState<ImportTab | null>(null)
   const [projectionStageId, setProjectionStageId] = useState<string | null>(null)
   const [previewingOutputs, setPreviewingOutputs] = useState(false)
   const [checkingReadiness, setCheckingReadiness] = useState(false)
@@ -1055,7 +1055,7 @@ function ControlDeck() {
     if (!openSong) return
     const cue = selection?.verse.song
     void run(async () => {
-      await startAutoplay({ ...settings, songId: openSong.id, slide: cue?.id === openSong.id ? cue.slide : 0, dual: songDual, stageIds: chosenTargets ?? undefined })
+      await startAutoplay({ ...settings, songId: openSong.id, slide: !settings.restart && cue?.id === openSong.id ? cue.slide : 0, dual: songDual, stageIds: chosenTargets ?? undefined })
     })
   }
 
@@ -1260,6 +1260,7 @@ function ControlDeck() {
         run: () => handleToggleLive(stage.id, !live),
       }
     }),
+    { id: 'song-prepare', label: 'Préparer des chants à importer', run: () => setImportTab('prepare') },
     { id: 'readiness', label: 'Vérification avant le culte', run: () => setCheckingReadiness(true) },
     { id: 'control', label: 'Clicker, MIDI et OSC', run: () => openPreferences('control') },
     { id: 'previews', label: 'Aperçu des sorties', run: () => setPreviewingOutputs(true) },
@@ -1828,7 +1829,9 @@ function ControlDeck() {
           black={state.mode === 'black' || Boolean(state.publicBlack)}
           queue={queue}
           timer={timer}
+          onAir={programReference}
           onOpenOutputs={() => navigate('/?espace=sorties')}
+          onOpenNdi={() => openPreferences('ndi')}
           onOpenProjection={setProjectionStageId}
           onToggleBlack={toggleBlack}
           onClose={() => setCheckingReadiness(false)}

@@ -72,6 +72,7 @@ Les noms et abréviations français, anglais et créole sont acceptés par `pack
 
 - Vérifiez l’extension : `.txt`, `.rtf`, `.lrc`, `.ldsong`, `.docx`, `.pptx`, `.vpc`, `.json` ou bases EasyWorship `.db`.
 - Un chant sans titre ou sans paroles est refusé.
+- « JSON incomplet ou mal formé » : la réponse de l’IA a sans doute été coupée. Demandez-lui moins de chants à la fois.
 - Un fichier `.ldsong` d’une version plus récente est refusé.
 - Un PowerPoint protégé ou au format `.ppt` doit être enregistré en `.pptx`.
 - Un chant déjà présent avec le même titre et les mêmes paroles est signalé comme doublon.

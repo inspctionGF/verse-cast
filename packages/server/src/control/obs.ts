@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { ObsConnection, ObsScenes } from '@verse-cast/shared'
+import type { ObsConnection, ObsFit, ObsScenes } from '@verse-cast/shared'
 
 /** Problème à expliquer à l'opérateur. */
 export class ObsError extends Error {
@@ -90,12 +90,17 @@ export interface ObsSource {
   url: string
   width: number
   height: number
+  fps: number
+  fit: ObsFit
+  locked: boolean
 }
 
+const BOUNDS: Record<ObsFit, string> = { contain: 'OBS_BOUNDS_SCALE_INNER', stretch: 'OBS_BOUNDS_STRETCH', none: 'OBS_BOUNDS_NONE' }
+
 /** Crée la source Navigateur, ou met à jour son adresse sans toucher à la place choisie dans OBS. */
-export const saveObsSource = (connection: ObsConnection, { scene, name, url, width, height }: ObsSource): Promise<'created' | 'updated'> =>
+export const saveObsSource = (connection: ObsConnection, { scene, name, url, width, height, fps, fit, locked }: ObsSource): Promise<'created' | 'updated'> =>
   withObs(connection, async (request) => {
-    const inputSettings = { url, width, height, fps_custom: true, fps: 30, css: '', shutdown: false, restart_when_active: false }
+    const inputSettings = { url, width, height, fps_custom: true, fps, css: '', shutdown: false, restart_when_active: false }
     const { inputs } = await request<{ inputs: Array<{ inputName: string; inputKind: string }> }>('GetInputList')
     const existing = inputs.find((input) => input.inputName === name)
     if (existing && existing.inputKind !== 'browser_source') throw new ObsError(`OBS a déjà une source « ${name} » d’un autre type. Renommez-la dans OBS.`)
@@ -117,7 +122,8 @@ export const saveObsSource = (connection: ObsConnection, { scene, name, url, wid
     await request('SetSceneItemTransform', {
       sceneName: scene,
       sceneItemId: item.sceneItemId,
-      sceneItemTransform: { positionX: 0, positionY: 0, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0, boundsWidth: baseWidth, boundsHeight: baseHeight },
+      sceneItemTransform: { positionX: 0, positionY: 0, boundsType: BOUNDS[fit], boundsAlignment: 0, boundsWidth: baseWidth, boundsHeight: baseHeight },
     })
+    if (locked) await request('SetSceneItemLocked', { sceneName: scene, sceneItemId: item.sceneItemId, sceneItemLocked: true })
     return existing ? 'updated' : 'created'
   })

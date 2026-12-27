@@ -8,6 +8,7 @@ import {
   canvasFromTheme,
   createCanvasElement,
   createCanvasText,
+  DEFAULT_CANVAS_FOLLOW,
   DEFAULT_THEME,
   distributeElements,
   elementBounds,
@@ -175,6 +176,13 @@ test('un chant fournit auteur, partie et nombre de diapositives', async () => {
     [values.titre, values.auteur, values.section, values.ccli, values.diapo, values.diapos, values.suivant],
     ['Gloire', 'Budry', 'Couplet', '7', '2', '3', 'C'],
   )
+})
+
+test('la suite annoncée sous le texte arrive jusqu’à la sortie', async () => {
+  const canvas = CANVAS_TEMPLATES.find((template) => template.id === 'scene')!.create()
+  assert.equal((await push({ ...DEFAULT_THEME, canvas })).status, 200)
+  const { follow } = (await live()).theme.canvas.elements.find((element: { name: string }) => element.name === 'Texte et suite').text
+  assert.deepEqual(follow, DEFAULT_CANVAS_FOLLOW)
 })
 
 test('un dessin invalide est refusé', async () => {

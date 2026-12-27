@@ -23,6 +23,14 @@
           "tab": "songs"
         },
         {
+          "target": "[data-tour='song-import']",
+          "placement": "right",
+          "title": "Importez vos propres chants",
+          "description": "Word, PowerPoint, texte ou EasyWorship. « Préparer des chants » fournit un modèle à remplir et un prompt pour confier un grand nombre de chants à une IA.",
+          "view": "navigator",
+          "tab": "songs"
+        },
+        {
           "target": "#studio-navigator",
           "placement": "right",
           "title": "Changez le fond",

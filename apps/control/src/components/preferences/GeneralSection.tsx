@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import type { ThemePreset } from '@verse-cast/shared'
 import { useAppTheme } from '../../hooks/useAppTheme'
 import type { useDeckSettings } from '../../hooks/useDeckSettings'
+import { setTooltipsEnabled, tooltipsEnabled } from '../../lib/tooltips'
 import { UI_THEMES } from '../../lib/uiThemes'
 import { Combobox } from '../Combobox'
 import { SegmentField } from '../design/fields'
@@ -11,6 +13,7 @@ import { SettingGroup, SettingRow } from './layout'
 const INTERFACE_THEMES = [
   { value: 'dark', label: 'Sombre' },
   { value: 'light', label: 'Clair' },
+  { value: 'system', label: 'Ordinateur' },
 ] as const
 
 interface GeneralSectionProps {
@@ -22,7 +25,8 @@ interface GeneralSectionProps {
 }
 
 export function GeneralSection({ deck, translations, themes, activeThemeId, onThemeChange }: GeneralSectionProps) {
-  const { theme, setTheme, preset: currentPreset, setPreset } = useAppTheme()
+  const { theme, choice, setTheme, preset: currentPreset, setPreset } = useAppTheme()
+  const [tips, setTips] = useState(tooltipsEnabled)
   const options = translations.map((item) => ({ value: item.code, label: `${item.code}, ${item.name}` }))
 
   return (
@@ -57,8 +61,8 @@ export function GeneralSection({ deck, translations, themes, activeThemeId, onTh
             onChange={onThemeChange}
           />
         </SettingRow>
-        <SettingRow label="Interface de la régie" hint="Clair pour une salle éclairée">
-          <SegmentField label="Interface de la régie" value={theme} options={INTERFACE_THEMES} onChange={setTheme} />
+        <SettingRow label="Interface de la régie" hint="Clair pour une salle éclairée ; Ordinateur suit le réglage du système">
+          <SegmentField label="Interface de la régie" value={choice} options={INTERFACE_THEMES} onChange={setTheme} />
         </SettingRow>
         <SettingRow label="Palette de l'interface" hint="Chaque palette a sa version sombre et sa version claire">
           <div className="pf-palettes" role="radiogroup" aria-label="Palette de l'interface">
@@ -86,6 +90,16 @@ export function GeneralSection({ deck, translations, themes, activeThemeId, onTh
               )
             })}
           </div>
+        </SettingRow>
+        <SettingRow label="Infobulles" hint="Explication affichée quand la souris passe sur un bouton">
+          <Switch
+            checked={tips}
+            label="Infobulles"
+            onChange={(next) => {
+              setTips(next)
+              setTooltipsEnabled(next)
+            }}
+          />
         </SettingRow>
       </SettingGroup>
       <BackgroundGroup />

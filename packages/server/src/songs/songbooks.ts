@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import type { Songbook, SongbookImportResult, SongbookInput } from '@verse-cast/shared'
+import type { Songbook, SongbookImportResult, SongbookInput, SongCollection, SongInput } from '@verse-cast/shared'
 import { createSong, getSongsDb, normalizeSongInput, SongInvalidError } from './store.js'
 import { parseVpcSongbook } from '../vpc/songbook.js'
+import { readSongCollection } from './collection.js'
 
 export class SongbookInvalidError extends Error {
   override name = 'SongbookInvalidError'
@@ -182,9 +183,65 @@ export function setSongSongbooks(songId: string, songbookIds: string[]): string[
   })()
 }
 
+type ImportCounts = Required<Pick<SongbookImportResult, 'imported' | 'linked' | 'alreadyPresent' | 'skipped'>>
+
+/** Ajoute les chants nouveaux et rattache les autres ; sans recueil, un chant connu est seulement compté. */
+function importIntoSongbook(songbook: Songbook | null, songs: Array<SongInput & { number?: number }>, now: string): ImportCounts {
+  const db = getSongsDb()
+  const library = new Map<string, string>()
+  for (const row of db.prepare('SELECT id, title, lyrics FROM songs').all() as Array<{ id: string; title: string; lyrics: string }>) {
+    library.set(`${row.title}\u0000${row.lyrics}`, row.id)
+  }
+  const counts: ImportCounts = { imported: 0, linked: 0, alreadyPresent: 0, skipped: [] }
+  let next = songbook ? nextNumber(songbook.id) : 0
+  const updateNumber = db.prepare('UPDATE songbook_songs SET number = ? WHERE songbook_id = ? AND song_id = ?')
+  for (const { number: wanted, ...song } of songs) {
+    let input
+    try {
+      input = normalizeSongInput(song)
+    } catch (error) {
+      if (!(error instanceof SongInvalidError)) throw error
+      counts.skipped.push({ title: song.title, error: error.message })
+      continue
+    }
+    const key = `${input.title}\u0000${input.lyrics}`
+    const known = library.get(key)
+    const songId = known ?? createSong(input).id
+    library.set(key, songId)
+    const number = wanted ?? next
+    if (songbook ? linkSong(songbook.id, songId, number, now) : !known) {
+      counts[known ? 'linked' : 'imported'] += 1
+      next = Math.max(next, number + 1)
+    } else {
+      counts.alreadyPresent += 1
+      if (songbook && wanted) {
+        updateNumber.run(wanted, songbook.id, songId)
+        next = Math.max(next, wanted + 1)
+      }
+    }
+  }
+  return counts
+}
+
+function importCollection(filename: string, { songbook: input, songs, skipped }: SongCollection): SongbookImportResult {
+  return getSongsDb().transaction(() => {
+    const existing = input ? findSongbookByName(input.name) : null
+    const songbook = existing ?? (input ? createSongbook(input) : null)
+    const counts = importIntoSongbook(songbook, songs, new Date().toISOString())
+    return {
+      filename,
+      ...(songbook ? { songbookId: songbook.id, songbookName: songbook.name, songbookCreated: !existing } : {}),
+      ...counts,
+      skipped: [...skipped, ...counts.skipped],
+    }
+  })()
+}
+
 export function importSongbookFile(filename: string, bytes: Buffer): SongbookImportResult {
   let parsed
   try {
+    const collection = readSongCollection(filename, bytes)
+    if (collection) return importCollection(filename, collection)
     parsed = parseVpcSongbook(filename, bytes)
   } catch (error) {
     return {
@@ -248,61 +305,14 @@ export function importSongbookFile(filename: string, bytes: Buffer): SongbookImp
       songbookCreated = true
     }
 
-    const library = new Map<string, string>()
-    for (const row of db.prepare('SELECT id, title, lyrics FROM songs').all() as Array<{ id: string; title: string; lyrics: string }>) {
-      library.set(`${row.title}\u0000${row.lyrics}`, row.id)
-    }
-    let imported = 0
-    let linked = 0
-    let alreadyPresent = 0
-    let next = nextNumber(songbook.id)
-    const linkExists = db.prepare('SELECT 1 FROM songbook_songs WHERE songbook_id = ? AND song_id = ?')
-    const insertLink = db.prepare('INSERT INTO songbook_songs (songbook_id, song_id, number, added_at) VALUES (?, ?, ?, ?)')
-    const updateNumber = db.prepare('UPDATE songbook_songs SET number = ? WHERE songbook_id = ? AND song_id = ?')
-    for (const rawSong of parsed.songs) {
-      let input
-      try {
-        input = normalizeSongInput({
-          title: rawSong.title,
-          author: rawSong.author,
-          copyright: rawSong.copyright,
-          lyrics: rawSong.lyrics,
-          arrangement: rawSong.arrangement,
-          linesPerSlide: rawSong.linesPerSlide,
-        })
-      } catch (error) {
-        if (error instanceof SongInvalidError) continue
-        throw error
-      }
-      const key = `${input.title}\u0000${input.lyrics}`
-      let songId = library.get(key)
-      let created = false
-      if (!songId) {
-        const song = createSong(input)
-        songId = song.id
-        library.set(key, songId)
-        created = true
-      }
-      const number = rawSong.number ?? next
-      if (linkExists.get(songbook.id, songId)) {
-        updateNumber.run(number, songbook.id, songId)
-        alreadyPresent += 1
-      } else {
-        insertLink.run(songbook.id, songId, number, now)
-        if (created) imported += 1
-        else linked += 1
-      }
-      next = Math.max(next, number + 1)
-    }
+    const counts = importIntoSongbook(songbook, parsed.songs, now)
     db.prepare('UPDATE songbooks SET updated_at = ? WHERE id = ?').run(now, songbook.id)
     return {
       filename,
       songbookId: songbook.id,
       songbookName: songbook.name,
       songbookCreated,
-      imported,
-      linked,
-      alreadyPresent,
+      ...counts,
     }
   })()
 }

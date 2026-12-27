@@ -64,6 +64,8 @@ export interface DesktopBackgroundState {
   /** La croix masque la régie au lieu de proposer de quitter. */
   closeToTray: boolean
   startHidden: boolean
+  /** Pris en compte au prochain lancement. */
+  softwareRendering: boolean
   openAtLogin: boolean
   canOpenAtLogin: boolean
 }

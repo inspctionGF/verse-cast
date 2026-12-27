@@ -6,10 +6,11 @@ import {
   buildSongSlides,
   cutAtBlankLines,
   cutAtCaret,
-  DEFAULT_LINES_PER_SLIDE,
+  DEFAULT_APP_PREFERENCES,
   freeSectionName,
   joinWithPrevious,
   parseSongFile,
+  polishLyrics,
   readDraft,
   renameSection,
   replaceSection,
@@ -28,6 +29,7 @@ import {
   type ThemeConfig,
   type VersePayload,
 } from '@verse-cast/shared'
+import { useAppPreferences } from '../../hooks/useAppPreferences'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useUndoable } from '../../hooks/useUndoable'
 import { PreviewStage } from '../PreviewStage'
@@ -90,6 +92,7 @@ export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, o
   const [caret, setCaret] = useState<{ slideId: string; at: number } | null>(null)
   const [saving, setSaving] = useState(false)
   const { confirm } = useDialogs()
+  const paste = (useAppPreferences().preferences ?? DEFAULT_APP_PREFERENCES).paste
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
 
   const input = useMemo<SongInput>(
@@ -177,10 +180,10 @@ export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, o
   function insertLyrics(text: string, afterSlideId?: string): boolean {
     const structured = /^\s*#LDSONG\s/i.test(text)
     const file = structured ? parseSongFile('', text) : null
-    const tidy = tidyLyrics(file?.lyrics ?? text)
+    const tidy = paste.tidy ? tidyLyrics(file?.lyrics ?? text) : { lyrics: text.replace(/\r\n?/g, '\n'), details: {}, notes: [] }
     const incoming = readDraft({
-      lyrics: file?.lyrics ?? tidy.lyrics,
-      linesPerSlide: file ? 0 : DEFAULT_LINES_PER_SLIDE,
+      lyrics: file?.lyrics ?? polishLyrics(tidy.lyrics, paste),
+      linesPerSlide: file ? 0 : paste.lines,
     })
     const slideCount = incoming.reduce((count, section) => count + section.slides.length, 0)
     if (slideCount === 0 || (afterSlideId && slideCount === 1 && !incoming[0]!.name)) return false

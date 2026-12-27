@@ -262,6 +262,7 @@ export function StylePanel({ kind, style, songSeparate, onChange, onSeparate, on
                     onChange={(event) => set({ songCredits: { ...credits, license: event.target.value } }, 'songCredits')}
                   />
                 </div>
+                <p className="rg-hint">Laissez vide pour utiliser la licence des Préférences, onglet Chants.</p>
               </>
             )}
           </Section>

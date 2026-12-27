@@ -29,6 +29,12 @@ export interface SongbookDetail {
   songs: SongSummary[]
 }
 
+/** Chant écarté à l'import, avec la raison à montrer. */
+export interface SkippedSong {
+  title: string
+  error: string
+}
+
 export interface SongbookImportResult {
   filename: string
   songbookId?: string
@@ -40,6 +46,7 @@ export interface SongbookImportResult {
   linked: number
   /** Chants déjà rattachés à ce recueil. */
   alreadyPresent: number
+  skipped?: SkippedSong[]
   error?: string
 }
 

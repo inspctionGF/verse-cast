@@ -128,6 +128,33 @@ Le bouton **Importer** accepte :
 
 Les chants déjà présents (même titre et mêmes paroles) sont signalés comme doublons. Les imports EasyWorship lisent toujours une copie et ne modifient jamais les bases d’origine.
 
+### Préparer un grand nombre de chants
+
+Ouvrez **Importer → Préparer des chants**.
+
+- **Modèle texte** : un seul chant, à remplir dans un éditeur de texte. Une ligne qui commence par `>` est la traduction de la ligne au-dessus.
+- **Modèle JSON** : plusieurs chants et leur recueil dans un seul fichier.
+
+Pour confier la mise en forme à une IA :
+
+1. Indiquez le nom du recueil, puis choisissez **Copier**.
+2. Collez le prompt dans votre assistant IA et ajoutez vos chants : texte, document ou photos, selon ce que l’assistant accepte.
+3. Collez sa réponse dans **Importer le résultat**. Écrivez « suite » à l’assistant pour recevoir les chants suivants, puis importez chaque réponse : le même nom de recueil les réunit.
+4. Relisez les paroles. Une IA peut se tromper ou changer un mot.
+
+Un chant mal formé est écarté et nommé dans le résultat ; les autres sont importés. Vérifiez aussi que vous avez le droit d’utiliser les paroles.
+
+#### Format JSON
+
+| Champ | Rôle |
+|---|---|
+| `format`, `version` | `"versecast-chants"` et `1` |
+| `recueil` | `nom`, `abreviation`, `langue`, `description` ; sans recueil, les chants vont dans **Sans recueil** |
+| `chants[].titre` | Obligatoire |
+| `chants[].numero`, `auteur`, `copyright`, `ccli` | Facultatifs |
+| `chants[].sections[]` | Obligatoire : `nom`, `paroles` et `traduction` facultative, une ligne par élément ; un élément vide dans `paroles` change de diapositive |
+| `chants[].ordre` | Noms des sections dans l’ordre chanté ; sans ce champ, l’ordre d’écriture |
+
 ### Éditer et classer
 
 - **Nouveau** crée un chant ; le crayon permet de modifier un chant existant.
@@ -285,6 +312,19 @@ Les thèmes intégrés incluent notamment **Classique**, **Minuit**, **Royal**, 
 
 Un thème peut avoir un style de chant distinct (`theme.song`) ou laisser les chants suivre le style des versets.
 
+### Limiter la longueur des lignes
+
+Dans **Canevas**, sélectionnez un texte, puis **Texte → Dans le cadre → Limiter la longueur des lignes**. Choisissez le nombre de caractères par ligne, environ ; VerseCast équilibre alors les lignes.
+
+### Annoncer la suite sur le retour scène
+
+Le thème **Retour scène** montre la suite en gris, avec un chevron, juste sous le texte en cours :
+
+- pour un **chant**, la diapositive suivante ; à la fin du chant, le premier élément du déroulé ;
+- pour un **verset**, le premier élément du déroulé ; si le déroulé est vide, les versets suivants du chapitre.
+
+C’est ce que la commande **Suivant** du clicker enverra. La suite est limitée à quatre lignes, pour laisser la place au texte en cours. Dans **Canevas**, sélectionnez **Texte et suite**, puis **Texte → Suite sous le texte** pour changer les couleurs et la taille, ou pour l’ajouter à un thème personnel.
+
 ### Dessiner un décor dans Photoshop
 
 Photoshop, Photopea, GIMP ou Affinity servent au décor ; VerseCast garde le texte, qui change à chaque verset ou chant.
@@ -376,6 +416,13 @@ Le moniteur est une page autonome : `/monitor?stage=main`. Il affiche :
 Les contrôles (choix de sortie, thème clair/sombre, plein écran) apparaissent au mouvement et disparaissent après quelques secondes. En écran noir, le moniteur garde le dernier texte pour que l’équipe continue à lire, même si la salle ne voit rien.
 
 Le menu du bureau propose **Afficher le moniteur pasteur** et **Masquer le moniteur pasteur**.
+
+## Préférences des chants, sécurité et journal
+
+- **Préférences → Chants** : mise en forme des paroles collées, réglages de départ du défilement et licence CCLI de l’église. Les chants déjà enregistrés ne changent pas.
+- **Préférences → Appareils → Mode protégé** : un téléphone peut seulement passer au suivant ou au précédent. Le panneau OBS de cet ordinateur garde toutes ses commandes.
+- **Préférences → Commandes → OSC** : limite de messages, réception réservée à cet ordinateur et retour de l’état de l’antenne vers votre console.
+- **Préférences → À propos → Journal des actions** : envois et changements depuis l’ouverture de VerseCast. Il s’efface à la fermeture.
 
 ## Compagnon téléphone
 

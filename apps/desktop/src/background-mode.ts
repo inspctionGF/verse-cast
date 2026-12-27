@@ -37,7 +37,9 @@ export class BackgroundMode {
   private readonly path = join(app.getPath('userData'), 'desktop-settings.json')
   private settings = readBackgroundSettings(this.path)
 
-  constructor(private readonly options: BackgroundModeOptions) {}
+  constructor(private readonly options: BackgroundModeOptions) {
+    if (this.settings.softwareRendering) app.disableHardwareAcceleration()
+  }
 
   start(): void {
     if (this.tray) return
@@ -92,11 +94,12 @@ export class BackgroundMode {
   }
 
   update(patch: unknown): BackgroundState {
-    const { closeToTray, startHidden, openAtLogin } = (patch ?? {}) as Partial<Record<keyof BackgroundState, unknown>>
-    if (typeof closeToTray === 'boolean' || typeof startHidden === 'boolean') {
+    const { closeToTray, startHidden, softwareRendering, openAtLogin } = (patch ?? {}) as Partial<Record<keyof BackgroundState, unknown>>
+    if (typeof closeToTray === 'boolean' || typeof startHidden === 'boolean' || typeof softwareRendering === 'boolean') {
       this.settings = {
         closeToTray: typeof closeToTray === 'boolean' ? closeToTray : this.settings.closeToTray,
         startHidden: typeof startHidden === 'boolean' ? startHidden : this.settings.startHidden,
+        softwareRendering: typeof softwareRendering === 'boolean' ? softwareRendering : this.settings.softwareRendering,
       }
       writeBackgroundSettings(this.path, this.settings)
     }

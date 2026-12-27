@@ -168,6 +168,8 @@ const canvasSchema = z.object({
             outlineColor: hexColor,
             shadow: canvasShadow,
             lineFill: z.object({ color: hexColor, opacity: ratio }).nullable(),
+            lineLength: z.number().int().min(12).max(100).nullable().optional(),
+            follow: z.object({ color: hexColor, mark: hexColor, scale: z.number().min(0.3).max(1) }).nullable().optional(),
           })
           .nullable(),
       }),

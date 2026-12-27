@@ -77,9 +77,19 @@ export interface ObsScenes {
   height: number
 }
 
+/** Placement de la source dans l'image d'OBS. */
+export type ObsFit = 'contain' | 'stretch' | 'none'
+
 export interface OscSettings {
   enabled: boolean
   port: number
+  /** Faux : seulement les logiciels de cet ordinateur. */
+  lan: boolean
+  /** Messages acceptés par seconde et par appareil ; le reste est ignoré. */
+  perSecond: number
+  /** Renvoie l'état de l'antenne aux appareils qui ont envoyé une commande. */
+  feedback: boolean
+  feedbackPort: number
 }
 
 export interface OscStatus extends OscSettings {
@@ -88,7 +98,13 @@ export interface OscStatus extends OscSettings {
   lastAddress: string | null
 }
 
-export const DEFAULT_OSC: OscSettings = { enabled: false, port: 8765 }
+export const DEFAULT_OSC: OscSettings = { enabled: false, port: 8765, lan: true, perSecond: 60, feedback: false, feedbackPort: 8766 }
+
+/** Messages envoyés aux consoles quand le retour d'état est activé. */
+export const OSC_FEEDBACK: ReadonlyArray<{ address: string; label: string }> = [
+  { address: '/versecast/etat/reference', label: 'Référence ou diapositive à l’antenne (texte)' },
+  { address: '/versecast/etat/noir', label: 'Écran noir (1 ou 0)' },
+]
 
 export const OSC_ADDRESSES: ReadonlyArray<{ address: string; label: string }> = [
   { address: '/versecast/suivant', label: 'Diapositive ou élément suivant' },
@@ -110,4 +126,14 @@ export interface ReadinessReport {
   missingItems: string[]
   missingMedia: string[]
   freeMegabytes: number | null
+  port: number
+}
+
+export type JournalSource = 'regie' | 'telephone' | 'osc'
+
+export interface JournalEntry {
+  at: number
+  source: JournalSource
+  action: string
+  detail?: string
 }

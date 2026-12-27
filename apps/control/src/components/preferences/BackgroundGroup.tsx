@@ -37,6 +37,9 @@ export function BackgroundGroup() {
       <SettingRow label="Garder en arrière-plan à la fermeture" hint="La croix masque la régie et la diffusion continue. Pour quitter : clic droit sur l’icône près de l’horloge">
         <Switch checked={state.closeToTray} label="Garder en arrière-plan à la fermeture" onChange={(closeToTray) => change({ closeToTray })} />
       </SettingRow>
+      <SettingRow label="Afficher sans la carte graphique" hint="Seulement si l’image scintille ou reste noire. Plus lent ; prend effet au prochain lancement">
+        <Switch checked={state.softwareRendering ?? false} label="Afficher sans la carte graphique" onChange={(softwareRendering) => change({ softwareRendering })} />
+      </SettingRow>
       {failed ? (
         <p className="pf-error" role="alert">
           Ce réglage n’a pas pu être enregistré.

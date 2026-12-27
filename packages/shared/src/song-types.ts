@@ -68,6 +68,8 @@ export interface SongCredits {
   last: boolean
   author?: string
   ccli?: string
+  /** Licence CCLI de l'église. */
+  license?: string
   /** Partie du chant : « Refrain ». */
   section?: string
   total?: number

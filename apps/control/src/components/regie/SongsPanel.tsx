@@ -175,7 +175,8 @@ export function SongsPanel({
             type="button"
             className="rg-btn"
             disabled={busy}
-            data-tip="Importer des recueils depuis le catalogue, ou des fichiers Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc ou bases EasyWorship"
+            data-tour="song-import"
+            data-tip="Importer des recueils depuis le catalogue, ou des fichiers Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc, .json ou bases EasyWorship"
             onClick={onOpenImport}
           >
             <Upload className="rg-icon-sm" aria-hidden="true" />

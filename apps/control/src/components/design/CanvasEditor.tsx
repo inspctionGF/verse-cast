@@ -34,7 +34,8 @@ import { PreviewStage } from '../PreviewStage'
 import { CanvasInspector } from './CanvasInspector'
 import { CanvasLayers } from './CanvasLayers'
 import { CANVAS_SHAPES } from './canvas-shapes'
-import { downloadBlob, isPageSized, placeDecor, renderPreview, renderTemplate, templateFileName, templateFrames } from './decor'
+import { downloadBlob } from '../../lib/download'
+import { isPageSized, placeDecor, renderPreview, renderTemplate, templateFileName, templateFrames } from './decor'
 import { SAMPLE_LENGTHS, sampleState, type SampleLength } from './samples'
 import { SegmentField } from './fields'
 import { useDialogs } from '../dialogs/DialogsProvider'
@@ -144,7 +145,7 @@ export function CanvasEditor({
   const state = useMemo(() => {
     const sample = sampleState({ ...style, canvas: shown }, kind, length, alternate)
     const serverNow = Date.now()
-    return { ...sample, next: 'Philippiens 4:13', clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
+    return { next: 'Philippiens 4:13', ...sample, clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
   }, [style, shown, kind, length, alternate])
   const values = useMemo(() => buildCanvasValues(state, { heure: '10:30', date: 'dimanche', minuteur: '04:59', minuteur_nom: 'Louange' }), [state])
   const selected = shown.elements.filter((element) => selection.includes(element.id))

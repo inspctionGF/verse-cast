@@ -165,6 +165,19 @@ const ndiInfoBody = z.object({
 
 const preferencesBody = z.object({
   ndiAutoStart: z.boolean().optional(),
+  companionLock: z.boolean().optional(),
+  ccliLicense: z.string().trim().max(30).optional(),
+  autoplay: z.object({ seconds: z.number().int().min(1).max(600), loop: z.boolean(), fromStart: z.boolean() }).optional(),
+  paste: z
+    .object({
+      tidy: z.boolean(),
+      lines: z.number().int().min(1).max(12),
+      capitalizeLines: z.boolean(),
+      capitalizeNames: z.boolean(),
+      names: z.array(z.string().trim().min(1).max(60)).max(200),
+      plainCharacters: z.boolean(),
+    })
+    .optional(),
 })
 
 const saveThemeBody = z.object({

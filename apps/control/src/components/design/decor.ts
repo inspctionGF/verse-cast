@@ -273,11 +273,3 @@ export const templateFileName = (part: 'zones' | 'apercu', theme: string, kind: 
   const slug = theme.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   return `gabarit-${part}-${slug || 'theme'}-${kind === 'song' ? 'chants' : 'versets'}.png`
 }
-
-export function downloadBlob(blob: Blob, name: string): void {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = name
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
-}

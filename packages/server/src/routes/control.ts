@@ -3,12 +3,13 @@ import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { SONG_SECTIONS, type ReadinessReport, type SongSectionId } from '@verse-cast/shared'
+import { DEFAULT_OSC, SONG_SECTIONS, type ReadinessReport, type SongSectionId } from '@verse-cast/shared'
 import { Controller } from '../control/controller.js'
 import { listObsScenes, ObsError, saveObsSource } from '../control/obs.js'
 import { OscReceiver } from '../control/osc.js'
 import type { DisplayContext } from '../display/push.js'
 import { resolveTarget } from '../display/resolve.js'
+import { Journal } from '../journal.js'
 import { getAssetsPath } from '../paths.js'
 import { readSettingsFile, writeSettingsFile } from '../settings/file.js'
 import { getStageRegistry, getStageTheme } from '../settings/stages.js'
@@ -32,6 +33,7 @@ const autoplayBody = stageIdsBody.extend({
   mode: z.enum(['timed', 'interval']),
   seconds: z.number().min(1).max(600),
   loop: z.boolean().default(false),
+  restart: z.boolean().default(false),
   dual: z.boolean().default(false),
 })
 
@@ -48,14 +50,34 @@ const obsSourceBody = obsBody.extend({
   url: z.string().url().regex(/^https?:/),
   width: z.number().int().min(320).max(7680),
   height: z.number().int().min(240).max(4320),
+  fps: z.number().int().min(1).max(60).default(30),
+  fit: z.enum(['contain', 'stretch', 'none']).default('contain'),
+  locked: z.boolean().default(false),
 })
 
-const oscBody = z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) })
+const udpPort = z.number().int().min(1024).max(65535)
+const oscBody = z.object({
+  enabled: z.boolean(),
+  port: udpPort,
+  lan: z.boolean().default(DEFAULT_OSC.lan),
+  perSecond: z.number().int().min(1).max(1000).default(DEFAULT_OSC.perSecond),
+  feedback: z.boolean().default(DEFAULT_OSC.feedback),
+  feedbackPort: udpPort.default(DEFAULT_OSC.feedbackPort),
+})
 const MAX_EASYWORSHIP_BYTES = 400 * 1024 * 1024
 
-export function registerControlRoutes(app: FastifyInstance, context: DisplayContext, timer: TimerManager): Controller {
+export function registerControlRoutes(app: FastifyInstance, context: DisplayContext, timer: TimerManager, port: number): Controller {
   const controller = new Controller(context, timer)
-  const osc = new OscReceiver((command) => controller.run(command))
+  const journal = new Journal(context.programManager)
+  journal.watch(app)
+  const osc = new OscReceiver((command) => {
+    if (controller.run(command) === null) journal.command('osc', command)
+  })
+  const followProgram = context.programManager.onChange
+  context.programManager.onChange = (program) => {
+    followProgram?.(program)
+    osc.sendState(program.mode === 'verse' ? (program.reference ?? '') : '', program.mode === 'black')
+  }
   app.addHook('onReady', () => osc.restart())
   app.addHook('onClose', async () => {
     controller.autoplay.stop()
@@ -74,6 +96,12 @@ export function registerControlRoutes(app: FastifyInstance, context: DisplayCont
   )
   app.delete('/api/autoplay', async () => {
     controller.autoplay.stop()
+    return { ok: true }
+  })
+
+  app.get('/api/journal', async () => ({ entries: journal.list() }))
+  app.delete('/api/journal', async () => {
+    journal.clear()
     return { ok: true }
   })
 
@@ -105,9 +133,9 @@ export function registerControlRoutes(app: FastifyInstance, context: DisplayCont
   })
 
   app.post('/api/obs/source', async (request, reply) => {
-    const { scene, name, url, width, height, ...body } = obsSourceBody.parse(request.body ?? {})
+    const { scene, name, url, width, height, fps, fit, locked, ...body } = obsSourceBody.parse(request.body ?? {})
     try {
-      return { ok: true, result: await saveObsSource(toConnection(body), { scene, name, url, width, height }) }
+      return { ok: true, result: await saveObsSource(toConnection(body), { scene, name, url, width, height, fps, fit, locked }) }
     } catch (error) {
       return sendObsProblem(reply, error)
     }
@@ -130,6 +158,7 @@ export function registerControlRoutes(app: FastifyInstance, context: DisplayCont
       missingItems: context.sessionManager.getQueue().filter((item) => !resolveTarget(item)).map((item) => item.reference),
       missingMedia: files.filter((file) => !existsSync(join(getAssetsPath(), file))),
       freeMegabytes,
+      port,
     }
   })
 

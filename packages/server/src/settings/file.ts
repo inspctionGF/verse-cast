@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { MediaSourceId, ObsConnection, OscSettings, ThemeDraft, ThemePreset } from '@verse-cast/shared'
+import type { AutoplayPreferences, MediaSourceId, ObsConnection, OscSettings, PastePreferences, ThemeDraft, ThemePreset } from '@verse-cast/shared'
 import {
   DEFAULT_APP_PREFERENCES,
   createDefaultStageRegistry,
@@ -26,7 +26,27 @@ export interface SettingsFile {
   /** Clés des sites de médias, propres à l'église. */
   mediaKeys?: Partial<Record<MediaSourceId, string>>
   osc?: OscSettings
+  companionLock?: boolean
+  ccliLicense?: string
+  autoplay?: AutoplayPreferences
+  paste?: PastePreferences
   obs?: ObsConnection
+}
+
+const LOCKED = new Set(['EPERM', 'EACCES', 'EBUSY'])
+const RETRY_DELAYS_MS = [10, 30, 80, 200]
+
+/** Un antivirus ou une synchronisation peut tenir le fichier un instant : on réessaie avant de renoncer. */
+export function retryLocked<T>(action: () => T): T {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return action()
+    } catch (error) {
+      if (!LOCKED.has((error as NodeJS.ErrnoException).code ?? '')) throw error
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
+    }
+  }
+  return action()
 }
 
 export function readSettingsFile(): SettingsFile {
@@ -42,8 +62,10 @@ export function readSettingsFile(): SettingsFile {
       stageThemeDrafts: [],
     }
   }
+  // Hors du `try` : un fichier illisible ne doit pas passer pour vide, la prochaine écriture effacerait les réglages.
+  const content = retryLocked(() => readFileSync(settingsPath, 'utf8'))
   try {
-    const parsed = JSON.parse(readFileSync(settingsPath, 'utf8')) as SettingsFile
+    const parsed = JSON.parse(content) as SettingsFile
     const registry = migrateStageRegistry(parsed)
     return {
       customThemes: parsed.customThemes ?? [],
@@ -60,6 +82,10 @@ export function readSettingsFile(): SettingsFile {
       stageThemeDrafts: parsed.stageThemeDrafts ?? [],
       mediaKeys: parsed.mediaKeys,
       osc: parsed.osc,
+      companionLock: parsed.companionLock,
+      ccliLicense: parsed.ccliLicense,
+      autoplay: parsed.autoplay,
+      paste: parsed.paste,
       obs: parsed.obs,
     }
   } catch {
@@ -101,12 +127,5 @@ export function writeSettingsFile(settings: SettingsFile): void {
   const payload = JSON.stringify(settings, null, 2)
   const tempPath = `${settingsPath}.tmp`
   writeFileSync(tempPath, payload, 'utf8')
-  try {
-    renameSync(tempPath, settingsPath)
-  } catch {
-    if (existsSync(settingsPath)) {
-      unlinkSync(settingsPath)
-    }
-    renameSync(tempPath, settingsPath)
-  }
+  retryLocked(() => renameSync(tempPath, settingsPath))
 }

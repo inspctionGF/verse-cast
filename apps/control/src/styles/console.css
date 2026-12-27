@@ -2075,6 +2075,19 @@ div.rg-song-notice,
   color: var(--rg-danger);
 }
 
+.rg-ready-summary > span {
+  margin-left: auto;
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-ready > footer > small {
+  margin-right: auto;
+  align-self: center;
+}
+
 .rg-ready > ul {
   max-height: min(26rem, 60dvh);
   overflow-y: auto;
@@ -2460,6 +2473,34 @@ div.rg-song-notice,
 
 .rg-obs-body > footer > .rg-obs-go:hover:not(:disabled) {
   background: var(--rg-select-hover);
+}
+
+.rg-obs-more > summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+  font-weight: 500;
+}
+
+.rg-obs-options {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+}
+
+.rg-obs-address {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rg-obs-address > code {
+  min-width: 0;
+  flex: 1 1 0;
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-sm);
+  overflow-wrap: anywhere;
 }
 
 .rg-obs-dock {
@@ -5802,6 +5843,63 @@ input.rg-agenda-note {
 .rg-bible-dialog .rg-segment {
   display: flex;
   align-self: flex-start;
+}
+
+.rg-prepare {
+  display: grid;
+  gap: 1rem;
+}
+
+.rg-prepare > section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rg-prepare h3 {
+  font-size: var(--rg-text-md);
+  font-weight: 600;
+}
+
+.rg-prepare p {
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+}
+
+.rg-prepare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rg-prepare-actions > input {
+  flex: 1 1 12rem;
+}
+
+.rg-prepare textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: var(--rg-radius-item);
+  background: var(--rg-field);
+  padding: 0.5rem 0.75rem;
+  color: var(--rg-ink);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-xs);
+  line-height: 1.5;
+}
+
+.rg-prepare textarea:focus-visible {
+  outline: 2px solid var(--rg-focus);
+  outline-offset: 1px;
+}
+
+.rg-prepare textarea::placeholder {
+  color: var(--rg-ink-3);
+}
+
+.rg-bible-result-info small.rg-import-skipped {
+  color: var(--rg-danger);
 }
 
 .rg-import-offline {

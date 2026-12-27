@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { tooltipsEnabled } from '../lib/tooltips'
 
 type Placement = 'top' | 'bottom'
 
@@ -130,7 +131,7 @@ interface ActiveTip {
 }
 
 function readTip(target: EventTarget | null): ActiveTip | null {
-  if (!(target instanceof Element)) return null
+  if (!tooltipsEnabled() || !(target instanceof Element)) return null
   const anchor = target.closest<HTMLElement>('[data-tip]')
   const label = anchor?.dataset.tip?.trim()
   if (!anchor || !label) return null

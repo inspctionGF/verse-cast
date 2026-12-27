@@ -212,7 +212,7 @@ export interface DisplayState {
   mediaTransition?: DisplayTransition
   /** Rien à l'antenne, et la sortie ne garde pas son fond dans ce cas. */
   noBackground?: boolean
-  /** Ce qui vient après, sur un retour scène : élément suivant du déroulé. */
+  /** Ce qui vient après, sur un retour scène : titre et texte du prochain élément du déroulé, sinon versets suivants. */
   next?: string
   /** L'écran noir est mis pour le public, mais cette sortie continue. */
   publicBlack?: boolean

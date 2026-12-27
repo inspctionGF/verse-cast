@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { BookPlus, Check, CircleAlert, Download, Trash2, Upload, X } from 'lucide-react'
 import type { BibleImportResult, CatalogImportResponse, CatalogResponse, SongbookImportResult, Translation } from '@verse-cast/shared'
-import { deleteImportedBible, fetchCatalog, importBibleFile, importCatalog } from '../../lib/api'
+import { deleteImportedBible, fetchCatalog, importBibleFile, importCatalog, importSongbookFile } from '../../lib/api'
 import { formatBytes } from '../../lib/format-bytes'
 import { useDialogs } from '../dialogs/DialogsProvider'
+import { SongPrepare } from './SongPrepare'
 
-type ImportTab = 'songbooks' | 'bibles'
+export type ImportTab = 'songbooks' | 'prepare' | 'bibles'
 
 interface ImportDialogProps {
   initialTab?: ImportTab
@@ -110,13 +111,46 @@ export function ImportDialog({
     }
   }
 
+  /** Chants en JSON : le résultat reste affiché, avec les chants écartés. `true` si au moins un fichier est lu. */
+  const importCollections = async (files: File[]): Promise<boolean> => {
+    const collected: SongbookImportResult[] = []
+    for (const file of files) {
+      try {
+        collected.push(...(await importSongbookFile(file)).results)
+      } catch (reason) {
+        collected.push({ filename: file.name, imported: 0, linked: 0, alreadyPresent: 0, error: reason instanceof Error ? reason.message : 'Fichier illisible.' })
+      }
+    }
+    if (aliveRef.current) setSongbookResults((current) => [...collected, ...current])
+    const read = collected.some((result) => !result.error)
+    if (read) await onImported({ songbooks: collected, bibles: [] })
+    return read
+  }
+
+  const importPasted = async (text: string): Promise<boolean> => {
+    if (importing) return false
+    setImporting(true)
+    setError(null)
+    try {
+      return await importCollections([new File([text], 'Réponse collée.json', { type: 'application/json' })])
+    } catch (reason) {
+      if (aliveRef.current) setError(reason instanceof Error ? reason.message : 'Import impossible.')
+      return false
+    } finally {
+      if (aliveRef.current) setImporting(false)
+    }
+  }
+
   const importLocalSongs = async (files: File[]) => {
     if (files.length === 0 || importing) return
     setImporting(true)
     setError(null)
+    const collections = files.filter((file) => /\.json$/i.test(file.name))
+    const others = files.filter((file) => !collections.includes(file))
     try {
-      await onImportLocalSongs(files)
-      ref.current?.close()
+      if (collections.length > 0) await importCollections(collections)
+      if (others.length > 0) await onImportLocalSongs(others)
+      if (collections.length === 0) ref.current?.close()
     } catch (reason) {
       if (aliveRef.current) {
         setError(reason instanceof Error ? reason.message : 'Import impossible.')
@@ -194,6 +228,9 @@ export function ImportDialog({
           <button type="button" role="tab" aria-selected={tab === 'songbooks'} aria-pressed={tab === 'songbooks'} onClick={() => setTab('songbooks')}>
             Recueils{songbooks.length > 0 ? ` (${songbooks.length})` : ''}
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'prepare'} aria-pressed={tab === 'prepare'} onClick={() => setTab('prepare')}>
+            Préparer des chants
+          </button>
           <button type="button" role="tab" aria-selected={tab === 'bibles'} aria-pressed={tab === 'bibles'} onClick={() => setTab('bibles')}>
             Bibles{bibles.length > 0 ? ` (${bibles.length})` : ''}
           </button>
@@ -201,7 +238,9 @@ export function ImportDialog({
 
         {error ? <p className="rg-error-text">{error}</p> : null}
 
-        {loading && catalog === null ? (
+        {tab === 'prepare' ? (
+          <SongPrepare busy={importing || busy} onImport={importPasted} onPickFiles={() => songFileRef.current?.click()} />
+        ) : loading && catalog === null ? (
           <p className="rg-empty">Chargement du catalogue…</p>
         ) : catalog?.error ? (
           <div className="rg-import-offline" role="status">
@@ -291,25 +330,25 @@ export function ImportDialog({
           </>
         )}
 
-        {tab === 'songbooks' ? (
+        <input
+          ref={songFileRef}
+          type="file"
+          accept=".docx,.pptx,.rtf,.txt,.lrc,.ldsong,.vpc,.json,.db"
+          multiple
+          hidden
+          onChange={(event) => {
+            const picked = [...(event.target.files ?? [])]
+            event.target.value = ''
+            void importLocalSongs(picked)
+          }}
+        />
+        {tab === 'prepare' ? null : tab === 'songbooks' ? (
           <div className="rg-bible-upload">
             <button type="button" className="rg-btn" disabled={importing || busy} onClick={() => songFileRef.current?.click()}>
               <Upload className="rg-icon-sm" aria-hidden="true" />
               Choisir des fichiers sur cet ordinateur
             </button>
-            <span className="rg-hint">Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc ou bases EasyWorship</span>
-            <input
-              ref={songFileRef}
-              type="file"
-              accept=".docx,.pptx,.rtf,.txt,.lrc,.ldsong,.vpc,.db"
-              multiple
-              hidden
-              onChange={(event) => {
-                const picked = [...(event.target.files ?? [])]
-                event.target.value = ''
-                void importLocalSongs(picked)
-              }}
-            />
+            <span className="rg-hint">Word, PowerPoint, RTF, texte, LRC, .ldsong, .vpc, .json ou bases EasyWorship</span>
           </div>
         ) : (
           <>
@@ -371,7 +410,7 @@ export function ImportDialog({
                   <li key={`songbook-${result.filename}-${index}`} data-status={status}>
                     {status === 'error' || status === 'exists' ? <CircleAlert className="rg-icon-sm" aria-hidden="true" /> : <Check className="rg-icon-sm" aria-hidden="true" />}
                     <span className="rg-bible-result-info">
-                      <strong>{result.error ? 'Refusé' : result.songbookName ?? result.filename}</strong>
+                      <strong>{result.error ? 'Refusé' : result.songbookName ?? 'Sans recueil'}</strong>
                       <small>
                         {result.error
                           ? `${result.filename} : ${result.error}`
@@ -383,6 +422,11 @@ export function ImportDialog({
                               .filter(Boolean)
                               .join(' · ')}
                       </small>
+                      {result.skipped?.map((song, position) => (
+                        <small key={position} className="rg-import-skipped">
+                          Écarté : {song.title}. {song.error}
+                        </small>
+                      ))}
                     </span>
                     {result.songbookId && !result.error ? (
                       <button

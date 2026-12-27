@@ -1,14 +1,13 @@
-import { buildSongSlides, findSectionSlide, formatReference, getBookByOrder, parseReference, type ControlCommand, type DisplayTransition } from '@verse-cast/shared'
-import { getVersesByReference } from '../db.js'
+import { buildSongSlides, findSectionSlide, parseReference, type ControlCommand, type DisplayTransition } from '@verse-cast/shared'
 import { playNextInQueue, pushDisplay, releaseTimer, type DisplayContext } from '../display/push.js'
+import { neighbourPassage } from '../display/resolve.js'
 import { publishTimer } from '../routes/timer.js'
 import { getSong } from '../songs/store.js'
+import { getAppPreferences } from '../settings/preferences.js'
 import { getSongLimits } from '../settings/stages.js'
 import { broadcastLiveStages } from '../stage/broadcast.js'
 import type { TimerManager } from '../timer/manager.js'
 import { Autoplay } from './autoplay.js'
-
-const DEFAULT_AUTOPLAY_SECONDS = 10
 
 /** Exécute les commandes venues du clicker, de MIDI et d'OSC. Renvoie la raison d'un refus, sinon `null`. */
 export class Controller {
@@ -75,7 +74,8 @@ export class Controller {
     const { song, dual } = this.context.programManager.getProgram()
     if (!song) return 'Aucun chant à l’antenne.'
     const timed = Boolean(getSong(song.cue.id)?.timings?.length)
-    this.autoplay.start({ songId: song.cue.id, slide: song.cue.slide, mode: timed ? 'timed' : 'interval', seconds: DEFAULT_AUTOPLAY_SECONDS, loop: false, dual })
+    const { seconds, loop, fromStart } = getAppPreferences().autoplay
+    this.autoplay.start({ songId: song.cue.id, slide: fromStart ? 0 : song.cue.slide, restart: fromStart, mode: timed ? 'timed' : 'interval', seconds, loop, dual })
     return null
   }
 
@@ -105,15 +105,9 @@ export class Controller {
     }
     if (direction > 0 && hasQueue) return playNextInQueue(this.context, { stageIds, transition }).error ?? null
 
-    const parsed = reference ? parseReference(reference) : null
-    const book = parsed && getBookByOrder(parsed.bookOrder)
-    if (!parsed || !book) return direction > 0 ? 'Le déroulé est vide.' : 'Rien avant cet élément.'
-    const size = (parsed.verseEnd ?? parsed.verseStart) - parsed.verseStart + 1
-    const verseStart = Math.max(1, direction > 0 ? parsed.verseStart + size : parsed.verseStart - size)
-    const verseEnd = direction > 0 ? verseStart + size - 1 : parsed.verseStart - 1
-    const found = verseEnd < verseStart ? [] : getVersesByReference(translation, { ...parsed, verseStart, verseEnd })
-    if (found.length === 0) return direction > 0 ? 'Fin du chapitre.' : 'Début du chapitre.'
-    const target = formatReference(book, parsed.chapter, verseStart, found[found.length - 1]!.verse)
+    if (!reference || !parseReference(reference)) return direction > 0 ? 'Le déroulé est vide.' : 'Rien avant cet élément.'
+    const target = neighbourPassage(reference, translation, direction)
+    if (!target) return direction > 0 ? 'Fin du chapitre.' : 'Début du chapitre.'
     pushDisplay(this.context, { reference: target, translation, dual, secondaryTranslation }, { stageIds, transition })
     return null
   }

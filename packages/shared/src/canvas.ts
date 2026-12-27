@@ -44,6 +44,14 @@ export interface CanvasShadow {
   opacity: number
 }
 
+export interface CanvasFollow {
+  color: string
+  /** Couleur du chevron. */
+  mark: string
+  /** Taille, en part de celle du texte. */
+  scale: number
+}
+
 export interface CanvasText {
   /** Texte libre, avec des variables : « {{reference}} ({{traduction}}) ». */
   content: string
@@ -66,6 +74,10 @@ export interface CanvasText {
   shadow: CanvasShadow | null
   /** Fond posé derrière chaque ligne, et non derrière tout le cadre. */
   lineFill: { color: string; opacity: number } | null
+  /** Ce qui vient après, juste sous le texte et dans le même cadre. Absent d'un ancien dessin. */
+  follow?: CanvasFollow | null
+  /** Caractères par ligne, environ ; les lignes sont alors équilibrées. Absent : toute la largeur du cadre. */
+  lineLength?: number | null
 }
 
 /** Moment où l'objet se montre. */
@@ -124,6 +136,7 @@ export const CANVAS_VARIABLES = [
   { name: 'auteur', label: 'Auteur', group: 'Chant', hint: 'Auteur des paroles' },
   { name: 'credits', label: 'Crédits complets', group: 'Chant', hint: 'Titre, auteur, droits et CCLI' },
   { name: 'ccli', label: 'Numéro CCLI', group: 'Chant', hint: '22025' },
+  { name: 'licence', label: 'Licence CCLI de l’église', group: 'Chant', hint: 'Licence CCLI n° 123456' },
   { name: 'diapo', label: 'Diapositive', group: 'Chant', hint: '2' },
   { name: 'diapos', label: 'Nombre de diapositives', group: 'Chant', hint: '6' },
   { name: 'etat', label: 'État de la salle', group: 'Direct', hint: '« Écran noir », sinon vide' },
@@ -182,6 +195,7 @@ export function buildCanvasValues(
     auteur: song?.credits?.author ?? '',
     credits: song?.credits?.text ?? '',
     ccli: song?.credits?.ccli ?? '',
+    licence: song?.credits?.license ? `Licence CCLI n° ${song.credits.license}` : '',
     diapo: song ? String(song.slide + 1) : '',
     diapos: song?.credits?.total ? String(song.credits.total) : '',
     etat: publicBlack ? 'Écran noir' : '',
@@ -278,6 +292,8 @@ export const canvasId = () => `obj-${Math.random().toString(36).slice(2, 10)}`
 
 const NO_FILL: CanvasFill = { type: 'none' }
 export const DEFAULT_CANVAS_SHADOW: CanvasShadow = { x: 0, y: 4, blur: 24, color: '#000000', opacity: 0.6 }
+
+export const DEFAULT_CANVAS_FOLLOW: CanvasFollow = { color: '#8a94a6', mark: '#ffb84d', scale: 0.62 }
 
 export function createCanvasText(patch: Partial<CanvasText> = {}): CanvasText {
   return {
@@ -446,14 +462,13 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
     create: () => ({
       background: solid('#000000'),
       elements: [
-        label('Référence', '{{reference}}', [70, 50, 1000, 70], { size: 44, align: 'left', color: '#9fb0c8' }),
-        label('Partie', '{{section}}', [70, 125, 1000, 60], { size: 40, weight: 700, align: 'left', color: '#ffb84d' }),
-        label('État', '{{etat}}', [1110, 50, 380, 76], { size: 40, weight: 700, casing: 'upper' }, { when: 'always', radius: 8, fill: solid('#a3231a') }),
-        label('Heure', '{{heure}}', [1530, 40, 320, 100], { size: 84, weight: 700, align: 'right' }, { when: 'always' }),
-        label('Minuteur', '{{minuteur}}', [1530, 140, 320, 70], { size: 56, weight: 700, align: 'right', color: '#ffb84d' }, { when: 'always' }),
-        label('Texte', '{{texte}}', [70, 230, 1780, 500], { size: 120, weight: 800, align: 'left', lineHeight: 1.18 }),
-        createCanvasElement({ name: 'Filet', x: 70, y: 760, width: 1780, height: 3, when: 'always', fill: solid('#3a4250') }),
-        label('Ensuite', 'Ensuite : {{suivant}}', [70, 790, 1780, 240], { size: 68, weight: 500, align: 'left', valign: 'top', color: '#9fb0c8' }, { when: 'always' }),
+        label('Référence', '{{reference}}', [70, 44, 1000, 64], { size: 40, align: 'left', color: '#9fb0c8' }),
+        label('Partie', '{{section}}', [70, 108, 1000, 54], { size: 36, weight: 700, align: 'left', color: '#ffb84d' }),
+        label('État', '{{etat}}', [1110, 44, 380, 76], { size: 40, weight: 700, casing: 'upper' }, { when: 'always', radius: 8, fill: solid('#a3231a') }),
+        label('Minuteur', '{{minuteur}}', [1530, 40, 320, 90], { size: 72, weight: 700, align: 'right', color: '#ffb84d' }, { when: 'always' }),
+        label('Texte et suite', '{{texte}}', [70, 190, 1780, 750], { size: 120, weight: 800, align: 'left', lineHeight: 1.14, follow: DEFAULT_CANVAS_FOLLOW }),
+        label('Ensuite', '{{suivant}}', [70, 190, 1780, 750], { size: 80, weight: 600, align: 'left', color: '#8a94a6' }, { when: 'empty' }),
+        label('Heure', '{{heure}}', [70, 965, 400, 80], { size: 60, weight: 700, align: 'left' }, { when: 'always' }),
       ],
     }),
   },
@@ -616,7 +631,7 @@ export function canvasFromTheme(theme: ThemeConfig): CanvasDesign {
     elements.push(
       label(
         'Crédits',
-        `{{credits}}${license ? ` · Licence CCLI n° ${license}` : ''}`,
+        `{{credits}}${license ? ` · Licence CCLI n° ${license}` : ' {{licence}}'}`,
         [80, 1010, 1760, 46],
         { ...base, casing: 'none', align: credits.align, size: credits.size, weight: 500 },
         { opacity: 0.75, when: credits.show === 'first' || credits.show === 'last' ? credits.show : 'content' },

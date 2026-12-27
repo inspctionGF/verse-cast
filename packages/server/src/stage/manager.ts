@@ -3,7 +3,7 @@ import { acceptsMedia, activeOverlay, applyScreenBackground, createDefaultProgra
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
-import { resolveCardVerses, resolveDisplayVerses, resolveSongVerses, songForStage } from '../display/resolve.js'
+import { describeTarget, followingVerses, resolveCardVerses, resolveDisplayVerses, resolveSongVerses, songForStage } from '../display/resolve.js'
 import {
   getLiveStageIds,
   getStageById,
@@ -113,7 +113,7 @@ export class StageManager {
     const publicBlack = role !== 'public' && global.mode === 'black'
     const visible = publicBlack ? { ...program, mode: program.reference ? ('verse' as const) : ('empty' as const) } : program
     const state = this.composeContent(stageId, role === 'horloge' ? { ...visible, mode: 'empty' } : visible)
-    const next = role === 'scene' && live ? this.session.peekQueue()?.reference : undefined
+    const next = role === 'scene' && live ? this.following(state, program) : undefined
     // Tant que son thème d'origine n'est pas redessiné, l'horloge suit les réglages du minuteur.
     const board = role === 'horloge' && stage?.themeId === 'horloge' && getStageThemeDraft(stageId, 'horloge')?.live !== true
     const timer = live && state.mode !== 'black' ? this.timer.overlayFor(stageId, state.mode === 'verse', board) : undefined
@@ -133,6 +133,14 @@ export class StageManager {
       ...(publicBlack ? { publicBlack } : {}),
       ...(live ? {} : { off: true }),
     }
+  }
+
+  /** Ce que « Suivant » enverra après le contenu de cette sortie ; la suite d'un chant est déjà dans le chant. */
+  private following(state: StageDisplayState, program: ProgramState): string | undefined {
+    const queued = this.session.peekQueue()
+    if (queued) return describeTarget(queued)
+    const verse = state.mode === 'verse' && !program.song && !program.card ? state.verses[0] : undefined
+    return verse && program.reference ? followingVerses(program.reference, verse.translationCode) : undefined
   }
 
   private composeContent(stageId: string, program: ProgramState): StageDisplayState {

@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Check, Clapperboard, Eye, EyeOff, TriangleAlert, X } from 'lucide-react'
-import type { ObsScenes, StageConfig, StageDisplayState } from '@verse-cast/shared'
+import { Check, Clapperboard, ExternalLink, Eye, EyeOff, TriangleAlert, X } from 'lucide-react'
+import type { ObsFit, ObsScenes, StageConfig, StageDisplayState } from '@verse-cast/shared'
 import { fetchNetworkInfo, fetchObs, fetchObsScenes, saveObsSource } from '../../lib/api'
 import { stageOutputUrl } from '../../lib/stage-outputs'
 import { Combobox } from '../Combobox'
 import { PreviewStage } from '../PreviewStage'
-import { CopyButton } from '../preferences/layout'
+import { SegmentField, SwitchField } from '../design/fields'
+import { CopyButton, NumberSetting } from '../preferences/layout'
 
 const isLocal = (host: string) => /^(localhost|127\.)/.test(host)
+
+const FITS: Array<{ value: ObsFit; label: string }> = [
+  { value: 'contain', label: 'Ajuster' },
+  { value: 'stretch', label: 'Étirer' },
+  { value: 'none', label: 'Taille réelle' },
+]
+type SourceHost = 'local' | 'lan'
 
 /** Crée dans OBS la source Navigateur de cette sortie, à la bonne taille. */
 export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state: StageDisplayState | undefined; onClose: () => void }) {
@@ -20,6 +28,12 @@ export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state
   const [revealed, setRevealed] = useState(false)
   const [scenes, setScenes] = useState<ObsScenes | null>(null)
   const [scene, setScene] = useState('')
+  const [name, setName] = useState(`VerseCast · ${stage.name}`)
+  const [fps, setFps] = useState(30)
+  const [fit, setFit] = useState<ObsFit>('contain')
+  const [locked, setLocked] = useState(false)
+  const [source, setSource] = useState<SourceHost>('local')
+  const [lanHost, setLanHost] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
@@ -27,6 +41,11 @@ export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state
   const link = busy ? 'busy' : error ? 'error' : scenes ? 'on' : 'off'
   const { width, height, transparent } = stage.output
   const dockUrl = `${window.location.protocol}//127.0.0.1:${window.location.port}/dock`
+  const sourceUrl = (() => {
+    const url = new URL(stageOutputUrl(stage))
+    url.hostname = source === 'lan' && lanHost ? lanHost : '127.0.0.1'
+    return url.href
+  })()
   const connection = { host: host.trim(), port: Number(port), ...(password === null ? {} : { password }) }
 
   useEffect(() => {
@@ -38,6 +57,10 @@ export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state
         if (saved.hasPassword) setPassword(null)
       })
       .catch(() => setError('Le serveur VerseCast ne répond pas.'))
+  }, [])
+
+  useEffect(() => {
+    fetchNetworkInfo().then((network) => setLanHost(network.lanHost), () => undefined)
   }, [])
 
   useEffect(() => {
@@ -63,16 +86,15 @@ export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state
       const found = await fetchObsScenes(connection)
       setScenes(found)
       setScene(found.current)
+      setSource(isLocal(connection.host) ? 'local' : 'lan')
     })
   }
 
   const create = () =>
     attempt(async () => {
-      const url = new URL(stageOutputUrl(stage))
-      url.hostname = isLocal(connection.host) ? '127.0.0.1' : (await fetchNetworkInfo()).lanHost
-      const name = `VerseCast · ${stage.name}`
-      const { result } = await saveObsSource({ ...connection, scene, name, url: url.href, width, height })
-      setDone(result === 'created' ? `« ${name} » est dans la scène « ${scene} ».` : `« ${name} » existait déjà : son adresse est à jour, sa place n’a pas changé.`)
+      if (source === 'lan' && !lanHost) throw new Error('L’adresse de cet ordinateur sur le réseau est introuvable.')
+      const { result } = await saveObsSource({ ...connection, scene, name: name.trim(), url: sourceUrl, width, height, fps, fit, locked })
+      setDone(result === 'created' ? `« ${name.trim()} » est dans la scène « ${scene} ».` : `« ${name.trim()} » existait déjà : son adresse est à jour, sa place n’a pas changé.`)
     })
 
   const image = state ? <PreviewStage state={state} still /> : null
@@ -131,15 +153,57 @@ export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state
               fullWidth
               disabled={busy}
               value={scene}
-              options={scenes.scenes.map((name) => ({ value: name, label: name, description: name === scenes.current ? 'À l’écran' : undefined }))}
+              options={scenes.scenes.map((item) => ({ value: item, label: item, description: item === scenes.current ? 'À l’écran' : undefined }))}
               ariaLabel="Scène OBS"
-              onChange={(name) => {
-                setScene(name)
+              onChange={(next) => {
+                setScene(next)
                 setDone(null)
                 setError(null)
               }}
             />
           </div>
+          {done ? null : (
+            <>
+              <label className="rg-obs-field">
+                <span>Nom de la source</span>
+                <input type="text" maxLength={200} disabled={busy} value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+              <details className="rg-obs-more">
+                <summary>Autres réglages</summary>
+                <div className="rg-obs-options">
+                  <div className="rg-form-row">
+                    <span>Taille dans l’image d’OBS</span>
+                    <SegmentField label="Taille dans l’image d’OBS" value={fit} options={FITS} onChange={setFit} />
+                  </div>
+                  <div className="rg-form-row">
+                    <span>Images par seconde</span>
+                    <NumberSetting label="Images par seconde" value={fps} min={1} max={60} onSave={setFps} />
+                  </div>
+                  <SwitchField label="Verrouiller la nouvelle source" checked={locked} onChange={setLocked} />
+                  <div className="rg-form-row">
+                    <span>OBS se trouve</span>
+                    <SegmentField
+                      label="Emplacement d’OBS"
+                      value={source}
+                      options={[
+                        { value: 'local', label: 'Sur cet ordinateur' },
+                        { value: 'lan', label: 'Sur le réseau' },
+                      ]}
+                      onChange={setSource}
+                    />
+                  </div>
+                  <div className="rg-obs-address">
+                    <code>{sourceUrl}</code>
+                    <CopyButton value={sourceUrl} label="l’adresse de la source" />
+                    <a className="rg-btn" href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="rg-icon-sm" aria-hidden="true" />
+                      Ouvrir
+                    </a>
+                  </div>
+                </div>
+              </details>
+            </>
+          )}
           {done ? (
             <p className="rg-obs-message" role="status">
               <Check className="rg-icon-sm" aria-hidden="true" />
@@ -147,7 +211,7 @@ export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state
             </p>
           ) : (
             <p className="rg-hint">
-              La source sera ajustée à l’image d’OBS.
+              Si une source porte déjà ce nom, seule son adresse est mise à jour : sa place dans OBS ne change pas.
               {transparent ? '' : ' Cette sortie a un fond opaque : elle cachera votre vidéo.'}
             </p>
           )}
@@ -170,7 +234,7 @@ export function ObsDialog({ stage, state, onClose }: { stage: StageConfig; state
                 Terminer
               </button>
             ) : (
-              <button type="button" className="rg-btn rg-obs-go" disabled={busy || !scene} onClick={() => void create()}>
+              <button type="button" className="rg-btn rg-obs-go" disabled={busy || !scene || !name.trim()} onClick={() => void create()}>
                 {busy ? 'Création…' : 'Créer la source'}
               </button>
             )}

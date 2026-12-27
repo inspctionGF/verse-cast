@@ -6,13 +6,18 @@ import {
   persistAppTheme,
   readStoredAppPreset,
   readStoredAppTheme,
+  resolveAppTheme,
+  SYSTEM_DARK,
   type AppTheme,
+  type AppThemeChoice,
 } from '../lib/appTheme'
 import type { AppPreset } from '../lib/uiThemes'
 
 interface AppThemeContextValue {
   theme: AppTheme
-  setTheme: (theme: AppTheme) => void
+  /** Réglage de l'opérateur, dont `theme` découle. */
+  choice: AppThemeChoice
+  setTheme: (theme: AppThemeChoice) => void
   toggleTheme: () => void
   preset: AppPreset
   setPreset: (preset: AppPreset) => void
@@ -21,20 +26,26 @@ interface AppThemeContextValue {
 const AppThemeContext = createContext<AppThemeContextValue | null>(null)
 
 export function AppThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<AppTheme>(() => readStoredAppTheme())
+  const [choice, setTheme] = useState<AppThemeChoice>(() => readStoredAppTheme())
+  const [theme, setThemeState] = useState<AppTheme>(() => resolveAppTheme(choice))
   const [preset, setPresetState] = useState<AppPreset>(() => readStoredAppPreset())
 
-  const setTheme = useCallback((next: AppTheme) => {
-    setThemeState(next)
-  }, [])
-
   const toggleTheme = useCallback(() => {
-    setThemeState((current) => (current === 'dark' ? 'light' : 'dark'))
+    setTheme((current) => (resolveAppTheme(current) === 'dark' ? 'light' : 'dark'))
   }, [])
 
   useEffect(() => {
+    persistAppTheme(choice)
+    const follow = () => setThemeState(resolveAppTheme(choice))
+    follow()
+    if (choice !== 'system') return
+    const media = window.matchMedia(SYSTEM_DARK)
+    media.addEventListener('change', follow)
+    return () => media.removeEventListener('change', follow)
+  }, [choice])
+
+  useEffect(() => {
     applyAppTheme(theme)
-    persistAppTheme(theme)
   }, [theme])
 
   useEffect(() => {
@@ -43,8 +54,8 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   }, [preset])
 
   const value = useMemo(
-    () => ({ theme, setTheme, toggleTheme, preset, setPreset: setPresetState }),
-    [theme, setTheme, toggleTheme, preset],
+    () => ({ theme, choice, setTheme, toggleTheme, preset, setPreset: setPresetState }),
+    [theme, choice, toggleTheme, preset],
   )
 
   return <AppThemeContext.Provider value={value}>{children}</AppThemeContext.Provider>

@@ -7,18 +7,16 @@ export function getAppPreferences(): AppPreferences {
   return {
     ndiAutoStart: settings.ndiAutoStart ?? DEFAULT_APP_PREFERENCES.ndiAutoStart,
     ndiEnabled: settings.ndiEnabled ?? DEFAULT_APP_PREFERENCES.ndiEnabled,
+    companionLock: settings.companionLock ?? DEFAULT_APP_PREFERENCES.companionLock,
+    ccliLicense: settings.ccliLicense ?? DEFAULT_APP_PREFERENCES.ccliLicense,
+    autoplay: { ...DEFAULT_APP_PREFERENCES.autoplay, ...settings.autoplay },
+    paste: { ...DEFAULT_APP_PREFERENCES.paste, ...settings.paste },
   }
 }
 
 export function setAppPreferences(partial: Partial<AppPreferences>): AppPreferences {
-  const settings = readSettingsFile()
-  if (partial.ndiAutoStart !== undefined) {
-    settings.ndiAutoStart = partial.ndiAutoStart
-  }
-  if (partial.ndiEnabled !== undefined) {
-    settings.ndiEnabled = partial.ndiEnabled
-  }
-  writeSettingsFile(settings)
+  const given = Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined))
+  writeSettingsFile({ ...readSettingsFile(), ...given })
   return getAppPreferences()
 }
 

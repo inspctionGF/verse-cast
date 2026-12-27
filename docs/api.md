@@ -206,7 +206,7 @@ Les rôles de sortie sont décrits dans [Guide utilisateur](guide-utilisateur.md
 | POST | `/api/songbooks/:id/songs` | `{ "songIds": [...] }` ajoute des chants |
 | DELETE | `/api/songbooks/:id/songs/:songId` | Retire un chant du recueil |
 | PUT | `/api/songs/:id/songbooks` | `{ "songbookIds": [...] }` remplace les recueils d’un chant |
-| POST | `/api/songbooks/import?filename=…` | Corps binaire `.vpc` ou `.json` |
+| POST | `/api/songbooks/import?filename=…` | Corps binaire `.vpc` ou `.json` (recueil ou format `versecast-chants`) ; `skipped` liste les chants écartés |
 
 Le corps d’un chant (`songBody`) contient `title`, `author`, `copyright`, `ccli`, `lyrics`, `arrangement`, `linesPerSlide` et éventuellement `timings`.
 

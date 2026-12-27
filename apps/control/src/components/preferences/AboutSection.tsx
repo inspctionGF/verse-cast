@@ -4,6 +4,7 @@ import { VERSECAST_COPYRIGHT, VERSECAST_CREDITS, VERSECAST_LICENSE_LABEL, VERSEC
 import { useVerseCastDesktop } from '../../hooks/useVerseCastDesktop'
 import { fetchNetworkInfo } from '../../lib/api'
 import { CopyButton, SettingGroup, SettingRow } from './layout'
+import { JournalGroup } from './JournalGroup'
 import { UpdatesSection } from './UpdatesSection'
 
 export function AboutSection({ appVersion, isDesktop }: { appVersion?: string | null; isDesktop: boolean }) {
@@ -68,6 +69,7 @@ export function AboutSection({ appVersion, isDesktop }: { appVersion?: string | 
           </SettingRow>
         </SettingGroup>
       ) : null}
+      <JournalGroup />
       <SettingGroup title="Crédits">
         {VERSECAST_CREDITS.map((credit) => (
           <SettingRow key={credit.role} label={credit.role} hint={credit.detail}>

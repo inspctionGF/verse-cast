@@ -12,9 +12,9 @@ import './styles/companion.css'
 import './styles/preferences.css'
 import './styles/onboarding.css'
 import App from './App'
-import { applyAppPreset, applyAppTheme, readStoredAppPreset, readStoredAppTheme } from './lib/appTheme'
+import { applyAppPreset, applyAppTheme, readStoredAppPreset, readStoredAppTheme, resolveAppTheme } from './lib/appTheme'
 
-applyAppTheme(readStoredAppTheme())
+applyAppTheme(resolveAppTheme(readStoredAppTheme()))
 applyAppPreset(readStoredAppPreset())
 
 createRoot(document.getElementById('root')!).render(

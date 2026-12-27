@@ -36,6 +36,8 @@ import type {
   ObsScenes,
   OscSettings,
   OscStatus,
+  JournalEntry,
+  ObsFit,
   ReadinessReport,
   SongProposal,
   MediaKind,
@@ -746,7 +748,7 @@ export function runCommand(command: ControlCommand): Promise<{ ok: boolean }> {
   })
 }
 
-export function startAutoplay(options: Pick<AutoplayState, 'songId' | 'mode' | 'seconds' | 'loop'> & { slide: number; dual: boolean; stageIds?: string[] }): Promise<{ autoplay: AutoplayState }> {
+export function startAutoplay(options: Pick<AutoplayState, 'songId' | 'mode' | 'seconds' | 'loop'> & { slide: number; dual: boolean; restart?: boolean; stageIds?: string[] }): Promise<{ autoplay: AutoplayState }> {
   return requestJson('/api/autoplay', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -784,12 +786,20 @@ export function fetchObsScenes(connection: ObsRequest): Promise<ObsScenes> {
   })
 }
 
-export function saveObsSource(source: ObsRequest & { scene: string; name: string; url: string; width: number; height: number }): Promise<{ result: 'created' | 'updated' }> {
+export function saveObsSource(source: ObsRequest & { scene: string; name: string; url: string; width: number; height: number; fps: number; fit: ObsFit; locked: boolean }): Promise<{ result: 'created' | 'updated' }> {
   return requestJson('/api/obs/source', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(source),
   })
+}
+
+export function fetchJournal(): Promise<{ entries: JournalEntry[] }> {
+  return requestJson('/api/journal')
+}
+
+export function clearJournal(): Promise<{ ok: boolean }> {
+  return requestJson('/api/journal', { method: 'DELETE' })
 }
 
 export function fetchReadiness(): Promise<ReadinessReport> {

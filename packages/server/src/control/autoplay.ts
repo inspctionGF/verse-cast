@@ -7,6 +7,8 @@ export interface AutoplayOptions {
   songId: string
   /** Première diapositive si le chant n'est pas encore à l'antenne. */
   slide: number
+  /** Repart de `slide` même si le chant est déjà à l'antenne. */
+  restart?: boolean
   mode: AutoplayState['mode']
   seconds: number
   loop: boolean
@@ -35,7 +37,7 @@ export class Autoplay {
     this.stop()
     this.options = { ...options, title: song.title }
     const program = this.context.programManager.getProgram()
-    if (program.mode === 'verse' && program.song?.cue.id === options.songId) this.follow(program)
+    if (!options.restart && program.mode === 'verse' && program.song?.cue.id === options.songId) this.follow(program)
     else if (!this.show(options.slide)) this.stop()
     return this.options !== null
   }

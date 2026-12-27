@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { FastForward, Play, Square } from 'lucide-react'
 import type { AutoplayState } from '@verse-cast/shared'
+import { fetchPreferences } from '../../lib/api'
 import { SegmentField, SwitchField } from '../design/fields'
 
-export type AutoplaySettings = Pick<AutoplayState, 'mode' | 'seconds' | 'loop'>
+export type AutoplaySettings = Pick<AutoplayState, 'mode' | 'seconds' | 'loop'> & { restart: boolean }
 
 interface AutoplayControlProps {
   autoplay: AutoplayState | null
@@ -19,7 +20,19 @@ export function AutoplayControl({ autoplay, timed, disabled, onStart, onStop }: 
   const [open, setOpen] = useState(false)
   const [seconds, setSeconds] = useState(10)
   const [loop, setLoop] = useState(false)
+  const [restart, setRestart] = useState(false)
   const [mode, setMode] = useState<AutoplayState['mode']>('timed')
+  // Les réglages des Préférences servent de départ, sans effacer ceux qu'on vient de choisir ici.
+  useEffect(() => {
+    fetchPreferences().then(
+      ({ preferences: { autoplay: defaults } }) => {
+        setSeconds(defaults.seconds)
+        setLoop(defaults.loop)
+        setRestart(defaults.fromStart)
+      },
+      () => undefined,
+    )
+  }, [])
   const chosen = timed ? mode : 'interval'
 
   useEffect(() => {
@@ -60,7 +73,7 @@ export function AutoplayControl({ autoplay, timed, disabled, onStart, onStop }: 
           onSubmit={(event) => {
             event.preventDefault()
             setOpen(false)
-            onStart({ mode: chosen, seconds, loop })
+            onStart({ mode: chosen, seconds, loop, restart })
           }}
         >
           {timed ? (
@@ -81,6 +94,7 @@ export function AutoplayControl({ autoplay, timed, disabled, onStart, onStop }: 
             </label>
           ) : null}
           <SwitchField label="Recommencer à la fin" checked={loop} onChange={setLoop} />
+          <SwitchField label="Partir du début du chant" checked={restart} onChange={setRestart} />
           <button type="submit" className="rg-btn">
             <Play className="rg-icon-sm" aria-hidden="true" />
             Envoyer et faire défiler

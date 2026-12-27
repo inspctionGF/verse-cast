@@ -139,6 +139,24 @@ test('un agenda signale les chants supprimés', async () => {
   assert.deepEqual((await server.call('GET', `/api/agendas/${agenda.id}`)).body.missingSongs, [gone])
 })
 
+test('le retour scène annonce le verset suivant, puis le déroulé, comme « Suivant » les enverra', async () => {
+  await server.call('DELETE', '/api/queue')
+  const scene = (await server.call('POST', '/api/stages', { name: 'Pupitre', role: 'scene' })).body.stage
+  const next = async () => (await live(scene.id)).next
+  const verse = (ref: string) => server.call('POST', '/api/display', { ref, translation: 'LSG' })
+  await verse('Jean 3:16')
+  assert.equal(await next(), '17 Verset 17')
+  await verse('Jean 3:16-17')
+  assert.equal(await next(), '18 Verset 18 19 Verset 19')
+  await verse('Jean 3:21')
+  assert.equal(await next(), undefined)
+  await verse('Jean 3:16')
+  await server.call('POST', '/api/queue', { song: { id, slide: 0 } })
+  assert.equal(await next(), 'Grand Dieu\nGrand Dieu')
+  await server.call('DELETE', '/api/queue')
+  await server.call('DELETE', `/api/stages/${scene.id}`)
+})
+
 test('le retour scène garde les paroles en écran noir et annonce la suite', async () => {
   const add = async (role: string) => (await server.call('POST', '/api/stages', { name: role, role })).body.stage
   const scene = await add('scene')
@@ -149,7 +167,7 @@ test('le retour scène garde les paroles en écran noir et annonce la suite', as
   await sendSong(1)
   assert.equal((await live(scene.id)).next, undefined)
   await server.call('POST', '/api/queue', { ref: 'Jean 3:16', translation: 'LSG' })
-  assert.equal((await live(scene.id)).next, 'Jean 3:16')
+  assert.equal((await live(scene.id)).next, 'Jean 3:16\nVerset 16')
   assert.equal((await live('main')).next, undefined)
 
   await server.call('POST', '/api/clear', {})

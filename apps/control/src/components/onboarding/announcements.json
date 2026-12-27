@@ -1,5 +1,19 @@
 [
   {
+    "id": "preparer-chants",
+    "badge": "Nouveau",
+    "title": "Importez tout un recueil avec une IA",
+    "description": "Copiez le prompt, donnez vos chants à votre assistant, puis collez sa réponse. Un modèle à remplir est aussi disponible.",
+    "action": { "label": "Préparer des chants", "command": "song-prepare" }
+  },
+  {
+    "id": "suite-retour-scene",
+    "badge": "Nouveau",
+    "title": "La suite s’affiche sous le texte",
+    "description": "Sur un retour scène, l’équipe voit en gris la diapositive ou le verset suivant. Réglez-le dans Design, Texte, Suite sous le texte.",
+    "action": { "label": "Ouvrir Design", "command": "space-design" }
+  },
+  {
     "id": "decor-photoshop",
     "badge": "Nouveau",
     "title": "Dessinez vos décors dans Photoshop",

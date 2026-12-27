@@ -244,6 +244,37 @@ test('compagnon : recueils d’abord, puis recherche par numéro ou par mots dan
   assert.equal((await get('/api/companion/songs?q=grand')).songs[0].excerpt, 'Paroles corrigées')
 })
 
+test('chants préparés par une IA : lots réunis dans un recueil, réponse entourée de texte, réponse coupée', async () => {
+  const song = (numero: number | undefined, titre: string) => ({ numero, titre, sections: [{ nom: 'Couplet 1', paroles: [`Paroles de ${titre}`] }] })
+  const send = async (content: string) =>
+    (await upload(`/api/songbooks/import?filename=${encodeURIComponent('Réponse collée.json')}`, content)).json().results[0]
+  const batch = (chants: object[], recueil?: object) => JSON.stringify({ format: 'versecast-chants', version: 1, recueil, chants })
+
+  const first = await send(`Voici {2} chants :\n\`\`\`json\n${batch([song(12, 'Un'), { titre: 'Vide' }], { nom: 'Joie' })}\n\`\`\`\nIl en reste 5.`)
+  assert.deepEqual([first.songbookName, first.songbookCreated, first.imported], ['Joie', true, 1])
+  assert.deepEqual(first.skipped, [{ title: 'Vide', error: 'Le champ « sections » manque.' }])
+
+  // Même nom de fichier, autre recueil : seul le nom du recueil compte.
+  assert.equal((await send(batch([song(1, 'Autre')], { nom: 'Paix' }))).songbookCreated, true)
+  const second = await send(batch([song(undefined, 'Un'), song(undefined, 'Deux')], { nom: 'joie' }))
+  assert.deepEqual([second.songbookCreated, second.imported, second.alreadyPresent], [false, 1, 1])
+  const books = (await server.call('GET', '/api/songbooks')).body.songbooks as Array<{ id: string; name: string; source: string }>
+  const joy = books.find((book) => book.name === 'Joie')!
+  assert.equal(joy.source, 'local')
+  const songs = (await server.call('GET', `/api/songs?songbook=${joy.id}`)).body.songs as Array<{ title: string; number: number }>
+  assert.deepEqual(
+    songs.map(({ number, title }) => [number, title]),
+    [
+      [12, 'Un'],
+      [13, 'Deux'],
+    ],
+  )
+
+  const loose = await send(batch([song(undefined, 'Seul'), song(undefined, 'Un')]))
+  assert.deepEqual([loose.songbookId, loose.imported, loose.alreadyPresent], [undefined, 1, 1])
+  assert.match((await send(batch([song(1, 'Coupé')]).slice(0, -4))).error, /réponse a pu être coupée/)
+})
+
 test('les réponses longues sont compressées pour qui l’accepte', async () => {
   for (let index = 0; index < 12; index += 1) await createSong(`Chant ${index}`, `Des paroles assez longues pour peser, couplet ${index}`)
   const plain = await server.inject({ method: 'GET', url: '/api/songs' })
