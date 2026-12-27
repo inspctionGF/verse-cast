@@ -2,6 +2,43 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## 1.3.1
+
+Suite sur le retour scène, préparation des chants et vérification complétée.
+
+### Import de chants
+
+- **Préparer des chants** : modèles texte et JSON à télécharger, prompt prêt à copier pour une IA, import direct de sa réponse.
+- **Format `versecast-chants`** : plusieurs chants par fichier, recueil, numéros, ordre de passage et traduction. Un chant fautif est écarté avec sa raison, sans bloquer les autres.
+- **Fichiers `.json`** : le sélecteur de fichiers des chants les accepte désormais.
+
+### Préférences
+
+- **Chants** : nouvel onglet pour les paroles collées (rangement, lignes par diapositive, majuscules, noms sacrés, caractères simples), le défilement automatique et la licence CCLI de l’église.
+- **Mode protégé** : un téléphone peut seulement passer au suivant ou au précédent.
+- **OSC** : limite de messages, réception réservée à cet ordinateur, retour de l’état de l’antenne.
+- **Journal des actions**, infobulles désactivables, thème de l’ordinateur, affichage sans la carte graphique.
+
+### Vérification avant le culte et OBS
+
+- **Vérification** : serveur, antenne, projection, sources NDI et version, avec le nombre de points en ordre et l’heure du contrôle.
+- **Source OBS** : nom, taille, images par seconde, verrouillage et adresse réglables.
+
+### Design
+
+- **Longueur des lignes** : `text.lineLength` limite et équilibre les lignes d’un objet du canevas.
+- **Variable `{{licence}}`** : licence CCLI de l’église, reprise aussi par les crédits d’un thème sans licence propre.
+
+### Retour scène
+
+- **Suite sous le texte** : la diapositive ou le verset suivant s’affiche en gris, avec un chevron, juste sous le texte en cours.
+- **Versets** : la suite du chapitre est annoncée ; si le déroulé contient un élément, c’est lui, avec son titre et son texte.
+- **Design** : réglage **Texte → Suite sous le texte** pour tout objet du canevas, champ `text.follow`.
+
+### Réglages
+
+- **Fichier verrouillé** : lecture et écriture de `settings.json` réessayées ; un fichier illisible ne passe plus pour vide.
+
 ## 1.3.0
 
 Décors Photoshop, fusion, fondus et flou des images.

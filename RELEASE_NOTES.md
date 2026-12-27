@@ -1,54 +1,61 @@
-## VerseCast NDI 1.3.0
+## VerseCast NDI 1.3.1
 
-Dessinez vos décors dans Photoshop, fondez vos images dans le fond et
-floutez-les : l’espace Design gagne de vrais outils de composition.
+L’équipe sur scène voit la suite sous le texte en cours, les chants
+s’importent par recueil entier et la vérification avant le culte en dit plus.
 
-### Décors dessinés dans Photoshop
+### Retour scène
 
-- **Exporter le gabarit** : dans **Design → Canevas → Décor**, VerseCast
-  enregistre deux PNG de 1920 × 1080, les zones de texte sur fond transparent
-  et l’aperçu du thème. Ils s’ouvrent aussi dans Photopea, GIMP ou Affinity.
-- **Importer un décor** : votre image remplit la page, derrière les textes.
-  Les versets et les chants continuent de changer par-dessus.
-- **Corriger sans recommencer** : un décor réimporté remplace le précédent.
+- **La suite sous le texte** : la diapositive ou le verset suivant s’affiche
+  en gris, avec un chevron, juste sous le texte en cours.
+- **Versets compris** : VerseCast annonce la suite du chapitre. Si le déroulé
+  contient un élément, c’est lui qui apparaît, avec son titre et son texte.
 
-### Images fondues dans le fond
+### Chants
 
-- **Fondu des bords** : une image, une vidéo ou un cadre s’efface vers les
-  côtés choisis, ou en ovale. Le texte reste entier.
-- **Modes de fusion** : douze modes, avec les noms de Photoshop. **Produit**
-  efface le blanc d’une texture, **Superposition** le noir d’une lumière.
-- **Luminosité, contraste et saturation** pour les images et les vidéos, en
-  mode Canevas comme en mode Simple.
+- **Préparer des chants** : dans la fenêtre d’import, téléchargez un modèle à
+  remplir, ou copiez un prompt pour votre assistant IA et collez sa réponse.
+  Relisez les paroles avant de les projeter.
+- **Paroles collées** : choisissez les lignes par diapositive, les majuscules
+  et les noms sacrés (Jésus, Bondye…) dans **Préférences → Chants**.
+- **Licence CCLI de l’église** : saisie une fois, elle complète les crédits.
 
-### Flou des images de fond
+### Avant et pendant le culte
 
-- **Quatre flous** : gaussien, mouvement, par points (Field) et tilt-shift,
-  sur une image ou une vidéo.
-- **Points à placer** : sur la vignette, glissez les points de flou ou le
-  centre de la bande nette.
+- **Vérification avant le culte** : elle contrôle aussi le serveur, la
+  projection, les images NDI et la version.
+- **Mode protégé** : un téléphone peut seulement passer au suivant ou au
+  précédent (**Préférences → Appareils**).
+- **Journal des actions** : ce qui a été envoyé, quand et depuis quel
+  appareil (**Préférences → À propos**).
 
-Aucun de ces réglages ne modifie le fichier d’origine.
+### OBS et OSC
 
-### Corrections
+- **Ajouter à OBS** : nom, taille, images par seconde, verrouillage et adresse
+  de la source se règlent avant sa création.
+- **OSC** : limite de messages, réception réservée à cet ordinateur et retour
+  de l’état de l’antenne vers votre console.
 
-- **« Flou derrière »** fonctionne maintenant sur un objet translucide ou
-  avec une ombre.
-- **Image de test** : « Flou derrière » n’y floute plus la caméra, car OBS et
-  le NDI ne le montrent pas. Le guide OBS explique comment flouter la caméra,
-  ou y fondre un décor, dans OBS.
+### Design et interface
+
+- **Longueur des lignes** : dans le Canevas, limitez les caractères par ligne ;
+  VerseCast équilibre les lignes.
+- **Général** : thème clair ou sombre de l’ordinateur, infobulles
+  désactivables, affichage sans la carte graphique en cas de scintillement.
+
+### Correction
+
+- **Réglages** : si un antivirus ou une synchronisation bloque le fichier un
+  instant, VerseCast réessaie au lieu de repartir des réglages par défaut.
 
 ### Après la mise à jour
 
-- **Vérifiez vos thèmes avant le prochain culte** : si un objet translucide ou
-  ombré avait « Flou derrière » activé, ce flou devient visible. Mettez-le à
-  `0` pour retrouver l’aspect précédent.
-- Les nouveautés s’affichent une fois, en bas à gauche de la régie. Le bouton
-  **Aide** relance la visite guidée, qui présente le bouton **Décor**.
+- Le thème **Retour scène** fourni change de disposition : l’heure passe en
+  bas à gauche. **Un thème que vous avez modifié ou copié reste comme avant** ;
+  activez-y **Texte → Suite sous le texte** dans Design.
 
 ### Installation
 
-Téléchargez `VerseCast-NDI-1.3.0-Setup.exe` ci-dessous, puis suivez
+Téléchargez `VerseCast-NDI-1.3.1-Setup.exe` ci-dessous, puis suivez
 l’assistant d’installation. Vos réglages, vos chants, vos recueils et vos
 traductions importées sont conservés lors de la mise à jour depuis une
 version précédente.

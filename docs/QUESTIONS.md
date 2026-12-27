@@ -5,7 +5,7 @@ Les questions ci-dessous sont marquées « À CONFIRMER » dans la documentation
 | ID | Question | Contexte / éléments observés | Statut |
 |---|---|---|---|
 | Q1 | Quelle est la version minimale officielle de Node.js et de npm ? | La documentation existante annonce Node.js 20+ et npm 10+ ; aucun champ `engines` n’est présent ; la CI utilise Node.js 22 ; npm 12 a été observé sur le poste de vérification et demande `--allow-git=all` lorsque les dépendances Git sont bloquées. | À CONFIRMER |
-| Q2 | Quelle version doit être affichée comme version de référence ? | La racine, le serveur, le contrôle, le renderer et le shared sont en `1.0.0` ; `apps/desktop/package.json` et `RELEASE_NOTES.md` sont en `1.3.0` ; les tags montent jusqu’à `1.2.0`. | À CONFIRMER |
+| Q2 | Quelle version doit être affichée comme version de référence ? | La racine, le serveur, le contrôle, le renderer et le shared sont en `1.0.0` ; `apps/desktop/package.json` et `RELEASE_NOTES.md` sont en `1.3.1` ; les tags montent jusqu’à `1.3.0`. | À CONFIRMER |
 | Q3 | Quels systèmes d’exploitation sont officiellement supportés ? | La documentation parle de Windows/macOS et de Linux en développement ; `electron-builder` configure Windows NSIS, macOS DMG et Linux AppImage/deb. | À CONFIRMER |
 | Q4 | Quels sont les prérequis NDI exacts ? | Le code utilise `@stagetimerio/grandiose`, mentionne NDI Tools et un runtime NDI ; la documentation existante parle du SDK NDI. | À CONFIRMER |
 | Q5 | Quel est le titulaire des droits à afficher ? | `LICENSE` et `README.md` indiquent IGF Digital ; `packages/shared/src/about.ts` affiche « © 2026 Jean Kemy Morose ». | À CONFIRMER |
@@ -18,7 +18,7 @@ Les questions ci-dessous sont marquées « À CONFIRMER » dans la documentation
 | Q12 | Faut-il mettre à jour les documents en créole haïtien ? | `INSTALLATION.ht.md`, `OBS.ht.md` et `ONBOARDING-SCRIPT.ht.md` contiennent des informations anciennes (port 3000, version 1.0.0, deux fenêtres). Ils sont actuellement préservés en l’état. | À CONFIRMER |
 | Q13 | Quelle est l’adresse de publication officielle du site de documentation ? | VitePress est configuré et produit un site statique, mais aucun workflow ni domaine de publication n’est défini dans le dépôt. | À CONFIRMER |
 | Q14 | Quelle est l’adresse de contact sécurité officielle ? | `SECURITY.md` renvoie vers GitHub Security Advisories ou un canal privé de l’éditeur, sans adresse dédiée dans le dépôt. | À CONFIRMER |
-| Q15 | Faut-il documenter les versions antérieures dans `CHANGELOG.md` ? | Les tags existent (`v1.0.1` à `1.2.0`), mais `RELEASE_NOTES.md` ne détaille que la version courante (`1.3.0`). | À CONFIRMER |
+| Q15 | Faut-il documenter les versions antérieures dans `CHANGELOG.md` ? | Les tags existent (`v1.0.1` à `1.3.0`), mais `RELEASE_NOTES.md` ne détaille que la version courante (`1.3.1`). | À CONFIRMER |
 | Q16 | Les captures d’écran de l’interface doivent-elles être ajoutées à la documentation ? | Aucune capture n’est utilisée dans les nouvelles pages ; l’interface est décrite par ses libellés réels. | À CONFIRMER |
 
 ## Questions traitées
