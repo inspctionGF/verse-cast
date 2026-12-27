@@ -1,3 +1,4 @@
+import type { EdgeFade } from './edge-fade.js'
 import type { ImageAdjust } from './image-adjust.js'
 import type { ImageBlur } from './image-blur.js'
 import { getActiveBackgroundVariant } from './theme-background-variants.js'
@@ -93,6 +94,8 @@ export interface CanvasElement {
   shadow: CanvasShadow | null
   /** Flou de ce qui se trouve derrière. */
   blur: number
+  /** Bords du remplissage qui s'effacent ; le texte et le contour restent entiers. */
+  edgeFade?: EdgeFade | null
   text: CanvasText | null
 }
 

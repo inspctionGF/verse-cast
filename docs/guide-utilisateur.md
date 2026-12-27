@@ -316,6 +316,7 @@ Le flou est visible sur les écrans, dans OBS et en NDI. Il demande une carte gr
 En mode **Canevas**, sélectionnez un objet et ouvrez **Forme** :
 
 - **Remplissage** : **Luminosité**, **Contraste** et **Saturation** d’une image ou d’une vidéo. `100 %` garde l’original ; **Image d’origine** annule tout. Sans sélection, les mêmes réglages s’appliquent au fond de la page. Ils existent aussi en mode **Simple**, dans le fond.
+- **Fondu des bords** : le fond de l’objet s’efface vers ses bords. **Côtés** règle chaque bord séparément, **Ovale** garde le centre. Le texte et le contour de l’objet restent entiers.
 - **Disposition → Mode de fusion** : mélange l’objet avec le fond et les objets placés dessous. **Produit** efface le blanc d’une texture, **Superposition** efface le noir d’un effet de lumière.
 
 Un mode de fusion n’agit pas sur la caméra d’OBS : sur une sortie transparente, il ne concerne que les objets de la page. Le [guide OBS](OBS.fr.md#fondre-un-decor-dans-la-camera) explique comment obtenir l’effet dans OBS.

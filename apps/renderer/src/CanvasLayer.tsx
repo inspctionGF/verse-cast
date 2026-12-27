@@ -5,6 +5,7 @@ import {
   CANVAS_POLYGONS,
   canvasIsTicking,
   DEFAULT_TIMER_LOOK,
+  edgeFadeCss,
   findTextFit,
   hasImageBlur,
   hexToRgba,
@@ -191,9 +192,15 @@ function FillMedia({ fill }: { fill: CanvasFill }) {
 
 const radiusOf = (element: CanvasElement) => (element.shape === 'ellipse' ? '50%' : element.radius)
 
+/** Découpe du remplissage : sa forme, puis ses bords fondus. */
 function outlineOf(element: CanvasElement): CSSProperties {
   const polygon = CANVAS_POLYGONS[element.shape]
-  return polygon ? { clipPath: `polygon(${polygon.map(([x, y]) => `${x}% ${y}%`).join(', ')})` } : { borderRadius: radiusOf(element) }
+  const mask = edgeFadeCss(element.edgeFade)
+  return {
+    ...(polygon ? { clipPath: `polygon(${polygon.map(([x, y]) => `${x}% ${y}%`).join(', ')})` } : { borderRadius: radiusOf(element) }),
+    // Les noms préfixés servent aux anciennes versions d'OBS.
+    ...(mask ? { WebkitMaskImage: mask, WebkitMaskComposite: 'source-in', maskImage: mask, maskComposite: 'intersect' } : {}),
+  }
 }
 
 function ShapeLayer({ element }: { element: CanvasElement }) {

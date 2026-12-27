@@ -54,6 +54,7 @@ import { MediaThumb } from '../MediaThumb'
 import { PreviewStage } from '../PreviewStage'
 import { CANVAS_SHAPES } from './canvas-shapes'
 import { BackdropBlurField, ColorField, Section, SegmentField, SliderField, SwitchField } from './fields'
+import { EdgeFadeFields } from './EdgeFadeFields'
 import { FontField } from './FontField'
 import { ImageAdjustFields } from './ImageAdjustFields'
 import { ImageBlurFields } from './ImageBlurFields'
@@ -227,6 +228,7 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
       radius: source.radius,
       shadow: source.shadow,
       blur: source.blur,
+      edgeFade: source.edgeFade,
       opacity: source.opacity,
       blend: source.blend,
       text: element.text && source.text ? { ...source.text, content: element.text.content } : element.text,
@@ -299,6 +301,9 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
             <Section title="Remplissage" open>
               <FillFields fill={first.fill} onChange={(fill, burst) => patch({ fill }, burst)} />
               <BackdropBlurField value={first.blur} max={40} onChange={(blur) => patch({ blur }, 'blur')} />
+            </Section>
+            <Section title="Fondu des bords">
+              <EdgeFadeFields fade={first.edgeFade} onChange={(edgeFade, burst) => patch({ edgeFade }, burst)} />
             </Section>
             <Section title="Contour">
               <SliderField label="Épaisseur" value={first.stroke.width} min={0} max={40} unit="px" onChange={(width) => patch({ stroke: { ...first.stroke, width } }, 'stroke')} />

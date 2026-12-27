@@ -108,6 +108,10 @@ const backgroundVariantSchema = z.object({
 
 const hexColor = z.string().regex(/^#[\da-f]{6}$/i)
 const ratio = z.number().min(0).max(1)
+const edgeFade = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('sides'), top: unit, right: unit, bottom: unit, left: unit }),
+  z.object({ type: z.literal('oval'), clear: unit }),
+])
 const canvasFill = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('solid'), color: hexColor, opacity: ratio }),
@@ -143,6 +147,7 @@ const canvasSchema = z.object({
         radius: z.number().min(0).max(1000),
         shadow: canvasShadow,
         blur: z.number().min(0).max(60),
+        edgeFade: edgeFade.nullable().optional(),
         text: z
           .object({
             content: z.string().max(4000),

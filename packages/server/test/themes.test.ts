@@ -8,6 +8,8 @@ import {
   findTextFit,
   formatSongCredits,
   createCanvasElement,
+  createEdgeFade,
+  edgeFadeCss,
   hasImageBlur,
   imageAdjustCss,
   NEUTRAL_ADJUST,
@@ -172,6 +174,25 @@ test('fusion et réglages d’image sont gardés par le serveur, et une valeur i
   assert.equal(converted.type === 'image' && converted.adjust?.saturation, 0)
   assert.equal(imageAdjustCss(NEUTRAL_ADJUST), undefined)
   assert.equal(imageAdjustCss({ brightness: 0.6, contrast: 1, saturation: 0 }), 'brightness(0.6) contrast(1) saturate(0)')
+})
+
+test('le fondu des bords est gardé par le serveur et borné', async () => {
+  const server = await startTestServer()
+  try {
+    const save = (name: string, edgeFade: object) =>
+      server.call('POST', '/api/themes', { name, theme: { ...DEFAULT_THEME, canvas: { background: { type: 'none' }, elements: [{ ...createCanvasElement(), edgeFade }] } } })
+    for (const type of ['sides', 'oval'] as const) {
+      const fade = createEdgeFade(type)
+      assert.equal((await save(type, fade)).status, 200)
+      const stored = (await server.call('GET', '/api/themes')).body.presets.find((preset: { name: string }) => preset.name === type).theme
+      assert.deepEqual(stored.canvas.elements[0].edgeFade, fade)
+    }
+    assert.equal((await save('Trop', { type: 'oval', clear: 2 })).status, 400)
+  } finally {
+    await server.close()
+  }
+  assert.equal(edgeFadeCss({ type: 'sides', top: 0, right: 0, bottom: 0, left: 0 }), undefined)
+  assert.equal(edgeFadeCss({ type: 'sides', top: 0, right: 0.5, bottom: 0, left: 1 })!.match(/linear-gradient/g)!.length, 2)
 })
 
 test('le flou d’une image de fond est gardé par le serveur, le changement de variante et le canevas', async () => {
