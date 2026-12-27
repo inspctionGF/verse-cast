@@ -27,6 +27,11 @@ Documentation intégrée, ajustement des textes à leur cadre et réglages dans 
 - **Grille** : le nombre de colonnes utilise le même curseur, en ligne dans la barre.
 - **Infobulles** : bascule au-dessus de l’ancre quand la place manque, et reste au-dessus des panneaux, volets et modales.
 
+### Projection sur un écran
+
+- **Écran débranché** : la projection se ferme sans recouvrir la régie et revient au rebranchement.
+- **Résolution modifiée** : la projection se replace quand l’écran change de taille, d’échelle ou de position.
+
 ## 1.1.1
 
 Améliorations des chants en direct, du compagnon sur téléphone, de l’interface et de la fiabilité.

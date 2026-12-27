@@ -258,9 +258,13 @@ ipcMain.handle(
 )
 
 function installDisplayListeners(): void {
-  screen.on('display-added', notifyDisplaysChanged)
-  screen.on('display-removed', notifyDisplaysChanged)
-  screen.on('display-metrics-changed', notifyDisplaysChanged)
+  const onDisplaysChanged = () => {
+    void stageOutputs?.handleDisplaysChanged()
+    notifyDisplaysChanged()
+  }
+  screen.on('display-added', onDisplaysChanged)
+  screen.on('display-removed', onDisplaysChanged)
+  screen.on('display-metrics-changed', onDisplaysChanged)
 }
 
 function getApiBase(): string {

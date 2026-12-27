@@ -47,6 +47,13 @@ s’ajustent à leur cadre et les réglages se manipulent dans des volets.
   manque de place en dessous (barre du bas du canevas, par exemple) et
   restent au-dessus des panneaux, des volets et des modales.
 
+### Projection sur un écran
+
+- **Écran débranché** : sa projection se ferme au lieu de recouvrir la régie,
+  puis revient seule quand l’écran est rebranché.
+- **Résolution modifiée** : la projection se replace si l’écran change de
+  taille, d’échelle ou de position.
+
 ### Installation
 
 Téléchargez `VerseCast-NDI-1.1.2-Setup.exe` ci-dessous, puis suivez

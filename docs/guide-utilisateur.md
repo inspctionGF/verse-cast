@@ -240,6 +240,8 @@ Chaque sortie NDI a son propre processus. Les noms de sources NDI doivent être 
 
 Dans l’application bureau, le bouton **Projeter sur un écran** ouvre la fenêtre de choix de l’écran. Une sortie projetée s’affiche en plein écran sur l’écran choisi. Un écran ne montre qu’une sortie à la fois.
 
+Si l’écran est débranché, sa projection se ferme sans recouvrir la régie. Elle revient seule quand il est rebranché, tant que l’application reste ouverte. Sous Windows, réglez l’affichage sur **Étendre** (`Win+P`), pas sur **Dupliquer**.
+
 ## Design des thèmes
 
 Ouvrez **Espace Design** (`Ctrl+4`).

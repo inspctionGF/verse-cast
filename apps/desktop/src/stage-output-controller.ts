@@ -17,6 +17,7 @@ function buildStageSyncKey(stage: StageConfig): string {
   return JSON.stringify({
     openOnStart: stage.electron?.openOnStart,
     displayId: stage.electron?.displayId ?? null,
+    displayFound: resolveDisplayBounds(stage) !== null,
     transparent: stage.output.transparent,
     width: stage.output.width,
     height: stage.output.height,
@@ -60,6 +61,10 @@ function resolveDisplayBounds(stage: StageConfig): Electron.Rectangle | null {
     .find((display) => String(display.id) === stage.electron?.displayId)
   if (!target) return null
   return { ...target.bounds }
+}
+
+function sameBounds(a: Electron.Rectangle, b: Electron.Rectangle): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 }
 
 export class StageOutputController {
@@ -208,6 +213,20 @@ export class StageOutputController {
     await this.reconcileStageById(stageId)
   }
 
+  /**
+   * Écran débranché : sa projection se ferme, sinon Windows la déplacerait sur la régie. Le choix de
+   * l'écran reste enregistré, et la projection revient quand il est rebranché.
+   */
+  async handleDisplaysChanged(): Promise<void> {
+    for (const [stageId, mode] of [...this.windowModes]) {
+      const stage = this.stageConfigs.get(stageId)
+      if (mode !== 'projection' || !stage) continue
+      if (resolveDisplayBounds(stage)) this.applyStageVisibility(stageId)
+      else this.closeStage(stageId)
+    }
+    await this.syncFromServer()
+  }
+
   async syncFromServer(): Promise<void> {
     if (this.syncInFlight) {
       await this.syncInFlight
@@ -308,8 +327,7 @@ export class StageOutputController {
   private stageNeedsWindow(stage: StageConfig): boolean {
     if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') return true
     if (stage.electron?.openOnStart) return true
-    if (stage.electron?.displayId) return true
-    return false
+    return resolveDisplayBounds(stage) !== null
   }
 
   private async fetchGlobalNdiEnabled(): Promise<boolean> {
@@ -383,7 +401,7 @@ export class StageOutputController {
 
   private resolveWindowMode(stage: StageConfig): StageWindowMode {
     if (process.env.VERSE_CAST_OUTPUT_ONLY === '1') return 'preview'
-    if (stage.electron?.displayId) return 'projection'
+    if (resolveDisplayBounds(stage)) return 'projection'
     return 'background'
   }
 
@@ -414,6 +432,7 @@ export class StageOutputController {
         restoreWindowInAltTab(win)
         win.setFocusable(true)
         win.setSkipTaskbar(false)
+        if (win.isFullScreen() && !sameBounds(win.getBounds(), displayBounds)) win.setFullScreen(false)
         if (!win.isFullScreen()) {
           win.setBounds(displayBounds, false)
           win.setFullScreen(true)
