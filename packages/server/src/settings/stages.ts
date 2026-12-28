@@ -173,6 +173,14 @@ function nextThemeOverrides(current: StageConfig, patch: StageConfigPatch): Them
   }
 }
 
+/** L'interrupteur « Fond transparent » l'emporte sur la transparence écrite dans les réglages d'origine de la sortie. */
+function followTransparency(overrides: StageConfig['themeOverrides'], transparent: boolean | undefined): StageConfig['themeOverrides'] {
+  if (transparent === undefined || overrides?.outputTransparent === undefined) return overrides
+  const { backgroundColor, ...rest } = overrides
+  const keepColor = backgroundColor !== undefined && (transparent || backgroundColor !== '#00000000')
+  return { ...rest, ...(keepColor ? { backgroundColor } : {}), outputTransparent: transparent }
+}
+
 export function updateStage(stageId: string, patch: StageConfigPatch): StageConfig | null {
   const registry = getStageRegistry()
   const index = registry.stages.findIndex((stage) => stage.id === stageId)
@@ -198,6 +206,8 @@ export function updateStage(stageId: string, patch: StageConfigPatch): StageConf
     contentOverride: patch.contentOverride ?? current.contentOverride,
     ...nextThemeOverrides(current, patch),
   }
+
+  next.themeOverrides = followTransparency(next.themeOverrides, patch.output?.transparent)
 
   registry.stages[index] = next
   // Un écran ne montre qu'une sortie : la nouvelle le retire à celle qui l'occupait.

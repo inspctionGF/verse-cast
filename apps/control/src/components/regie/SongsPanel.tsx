@@ -8,6 +8,7 @@ import {
   type Songbook,
   type SongbookInput,
   type SongInput,
+  type SongOutput,
   type SongProposal,
   type SongSummary,
   type ThemeConfig,
@@ -45,6 +46,8 @@ interface SongsPanelProps {
   openSongId: string | null
   busy: boolean
   theme: ThemeConfig
+  outputs: SongOutput[]
+  followedId: string
   recueils: SongbookActions
   onQueryChange: (query: string) => void
   onOpen: (id: string) => void
@@ -66,6 +69,8 @@ export function SongsPanel({
   openSongId,
   busy,
   theme,
+  outputs,
+  followedId,
   recueils,
   onQueryChange,
   onOpen,
@@ -366,6 +371,8 @@ export function SongsPanel({
             song={null}
             initial={{ title: reviewing.title, ...tidyLyrics(reviewing.lyrics).details, lyrics: tidyLyrics(reviewing.lyrics).lyrics, arrangement: [], linesPerSlide: DEFAULT_LINES_PER_SLIDE }}
             theme={theme}
+            outputs={outputs}
+            followedId={followedId}
             recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
             onSave={async (id, input) => {
               await onSave(id, input, membership)
@@ -379,6 +386,8 @@ export function SongsPanel({
           <SongEditor
             song={editing === 'new' ? null : editing}
             theme={theme}
+            outputs={outputs}
+            followedId={followedId}
             recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
             onSave={(id, input) => onSave(id, input, membership)}
             onDelete={onDelete}

@@ -48,6 +48,9 @@ test('un écran qui ne change pas garde son identité, et la suite est la sienne
   await send(1)
   const second = (await live('main')).state.verses[0].song
   assert.equal(second.screen, first.screen)
+  // Le repère de la régie avance, pas l'écran ; la sortie la plus fine n'en a pas besoin.
+  assert.deepEqual([first.step, second.step], [{ line: 0, count: 2 }, { line: 2, count: 2 }])
+  assert.equal((await live('stream')).state.verses[0].song.step, undefined)
   assert.equal(second.next, text('a', 5, 8))
   assert.equal((await live('stream')).state.verses[0].song.next, text('a', 5, 6))
   const preview = (await server.call('GET', `/api/verse/preview?song=${id}&slide=1&stage=main`)).body

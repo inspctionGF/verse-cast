@@ -1,3 +1,4 @@
+import type { WelcomeMode } from './welcome-screen.js'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, type CanvasElement, type CanvasFill } from './canvas.js'
 import { applyBackgroundVariant, getActiveBackgroundVariant } from './theme-background-variants.js'
 import type { SongStyle, ThemeConfig } from './types.js'
@@ -35,6 +36,8 @@ export interface StageScreen {
   /** `false` : le fond disparaît quand rien n'est à l'antenne. */
   alwaysBackground: boolean
   overlay: ScreenOverlay
+  /** Écran d'accueil VerseCast ; absent : voir `welcomeMode`. */
+  welcome?: WelcomeMode
 }
 
 export const DEFAULT_STAGE_SCREEN: StageScreen = {

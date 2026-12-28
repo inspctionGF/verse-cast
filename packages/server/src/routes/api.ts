@@ -698,6 +698,7 @@ export async function registerApiRoutes(
   app.post('/api/reset', async (request) => {
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
     releaseTimer(context, stageIds?.length ? stageIds : undefined)
+    stageManager.endWelcome()
     if (stageIds && stageIds.length > 0) {
       stageManager.setStageEmpty(stageIds)
     } else {

@@ -10,7 +10,16 @@ Toutes les versions publiées de l’application bureau sont accessibles dans le
 - **Mots-clés** : `[Refrain]`, `[2]`, `[#]` ou « Pont » seul sur sa ligne ouvre une section. « Annuler » rend le mot à chanter.
 - **Menu `/`** et **poignée** : ajouter, déplacer, répéter ou supprimer une section ou une diapositive.
 - **Traduction** : sous chaque ligne, et non plus dans une colonne ; `Entrée` passe à la ligne suivante.
+- **Découpage par sortie** : des pointillés montrent où chaque sortie change d’écran, et l’aperçu suit le nombre de lignes de la sortie suivie.
 - **Format des chants inchangé** : aucune conversion de la bibliothèque.
+
+### Sorties
+
+- **Écran d’accueil** : une sortie vide montre le logo VerseCast et son nom, sauf en écran noir ; le retour scène ajoute l’heure. Il remplace « VerseCast NDI, En attente ». Une sortie transparente et l’horloge ne le montrent qu’au démarrage. **Dans OBS, il couvre donc la caméra jusqu’au premier envoi, ou jusqu’à « Vider le programme ».** Réglage par sortie : **Sorties → Écran d’accueil VerseCast**.
+- **Fond transparent** : l’interrupteur agit enfin sur la sortie OBS / Stream d’origine, qui restait transparente.
+- **Lignes en cours** : quand une autre sortie avance plus vite, les moniteurs colorent les lignes de l’étape, en vert dans l’Aperçu et en rouge au Programme. Rien n’apparaît sur les sorties.
+- **Grille** : chaque carte montre l’écran de la sortie suivie, avec les lignes de l’étape en évidence.
+- **Lignes par écran** : avertissement quand deux sorties changent d’écran à contretemps, avec les nombres qui conviennent.
 
 ## 1.3.1
 

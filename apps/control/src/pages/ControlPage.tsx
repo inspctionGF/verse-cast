@@ -28,6 +28,7 @@ import {
   isVerseInQueue,
   moveSongSlide,
   songLimitsOf,
+  songOutputs,
   type SongLimits,
   planService,
   SERVICE_TEMPLATES,
@@ -235,6 +236,7 @@ function ControlDeck() {
   const preparing = workspace === 'preparation'
 
   const stages = useMemo(() => registry?.stages ?? [], [registry])
+  const outputsInUse = useMemo(() => songOutputs(registry ?? { stages: [], liveStageIds: [] }), [registry])
   const limitsKey = JSON.stringify(songLimitsOf(registry ?? { stages: [], liveStageIds: [] }))
   const songLimits = useMemo(() => JSON.parse(limitsKey) as SongLimits, [limitsKey])
   const liveStageIds = useMemo(
@@ -551,7 +553,8 @@ function ControlDeck() {
   }, [passage, translation, connection, setSelection, settleSearch, toRangeSelection])
 
   const openSong = loadedSong?.id === openSongId ? loadedSong : null
-  const songSlides = useMemo(() => (openSong ? songToSlides(openSong, songLimits) : []), [openSong, songLimits])
+  const followedLines = previewStage?.contentOverride?.songLines
+  const songSlides = useMemo(() => (openSong ? songToSlides(openSong, songLimits, followedLines) : []), [openSong, songLimits, followedLines])
 
   // Le nombre de lignes d'une sortie vient de changer : l'aperçu garde les mêmes paroles.
   const cutRef = useRef<SongLimits | null>(null)
@@ -643,13 +646,14 @@ function ControlDeck() {
   })
 
   const slides: Slide[] = source === 'results' ? results : openSongId ? songSlides : chapterVerses
+  const screensOnStage = new Set(songSlides.map((slide) => slide.screenId)).size
   const passageBook = passage ? getBookByOrder(passage.order) : undefined
   const gridTitle =
     source === 'results'
       ? `Résultats · ${results.length}`
       : openSongId
         ? openSong
-          ? `${openSong.title} · ${songSlides.length} diapositive${songSlides.length > 1 ? 's' : ''}`
+          ? `${openSong.title} · ${songSlides.length} diapositive${songSlides.length > 1 ? 's' : ''}${screensOnStage < songSlides.length ? `, ${screensOnStage} écran${screensOnStage > 1 ? 's' : ''} sur ${previewStage?.name}` : ''}`
           : 'Chant'
         : passageBook && passage
         ? `${passageBook.nameFr} ${passage.chapter} · ${chapterVerses.length} versets`
@@ -779,7 +783,7 @@ function ControlDeck() {
 
   const songSlideAfter = async (cue: SongCue) => {
     const song = openSong?.id === cue.id ? openSong : (await fetchSong(cue.id)).song
-    return songToSlides(song, songLimits)[cue.slide + 1]
+    return songToSlides(song, songLimits, followedLines)[cue.slide + 1]
   }
 
   const cueAfter = async (sent: Selection, remaining: QueuedVerse[]) => {
@@ -1023,7 +1027,7 @@ function ControlDeck() {
 
   const cueSong = (song: Song, slide = 0) => {
     setLoadedSong(song)
-    const slides = songToSlides(song, songLimits)
+    const slides = songToSlides(song, songLimits, followedLines)
     const verse = slides[slide] ?? slides[0]
     if (verse) setSelection({ verse, options: null, queueId: null, origin: 'song' })
   }
@@ -1664,6 +1668,8 @@ function ControlDeck() {
                   openSongId={openSongId}
                   busy={busy || !connected}
                   theme={state.theme}
+                  outputs={outputsInUse}
+                  followedId={previewStageId}
                   recueils={{
                     items: songs.songbooks,
                     unfiled: songs.unfiled,

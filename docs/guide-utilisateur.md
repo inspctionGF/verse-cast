@@ -262,9 +262,23 @@ Dans le panneau d’une sortie :
 - **Versets** : comme l’opérateur, une traduction imposée ou **Ne pas afficher** ;
 - **Chants** : comme le programme, les paroles, les deux, la traduction ou masqué ;
 - **Lignes par écran** : découpage propre à la sortie, `Comme le chant` ou bloc entier ;
+- **Écran d’accueil VerseCast** : le logo et le nom de la sortie. **Écran vide** (par défaut) : dès que rien n’est affiché, sauf en écran noir ; un fond en image, en vidéo ou en couleur choisi pour la sortie garde sa place après le démarrage. **Au démarrage** (par défaut sur une sortie transparente et une horloge) : jusqu’au premier envoi ou à **Vider le programme**. Dans OBS, il couvre la caméra jusque-là : choisissez **Jamais** si votre direct commence avant le premier verset ;
 - **Thème** : thème propre à la sortie.
 
-Le découpage des chants suit le pas le plus fin des sorties en service ; chaque sortie affiche ensuite son propre écran.
+Le découpage des chants suit le pas le plus fin des sorties en service ; chaque sortie affiche ensuite son propre écran. Un seul **Suivant** commande donc toutes les sorties.
+
+Exemple avec un couplet de 8 lignes, **Grand écran** à 4 lignes et **OBS / Stream** à 2 :
+
+| Suivant | Grand écran | OBS / Stream |
+|---|---|---|
+| Départ | lignes 1 à 4 | lignes 1 et 2 |
+| 1 | ne bouge pas | lignes 3 et 4 |
+| 2 | lignes 5 à 8 | lignes 5 et 6 |
+| 3 | ne bouge pas | lignes 7 et 8 |
+
+Dans la régie, l’**Aperçu** et le **Programme** colorent les lignes de l’étape en cours, et la grille montre l’écran de la sortie suivie : les lignes de l’étape sont nettes, les autres estompées. Changez de sortie en haut de l’Aperçu pour voir le découpage d’OBS. Ces repères ne sont jamais projetés.
+
+Choisissez des nombres dont l’un divise l’autre : 4 et 2, 6 et 3. Avec 4 et 3, les écrans se décalent, et VerseCast vous prévient. Gardez le couplet entier dans l’éditeur : des pointillés y montrent où chaque sortie change d’écran, alors qu’une ligne vide couperait toutes les sorties.
 
 ### Sortie transparente et OBS
 

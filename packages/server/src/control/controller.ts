@@ -41,6 +41,7 @@ export class Controller {
         return null
       case 'clear':
         stageManager.clearStageOverrides()
+        stageManager.endWelcome()
         programManager.clear()
         stageManager.holdOthers(undefined, programManager.getProgram())
         releaseTimer(this.context)

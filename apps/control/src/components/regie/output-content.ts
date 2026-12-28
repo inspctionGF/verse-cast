@@ -1,4 +1,4 @@
-import { MAX_LINES_PER_SLIDE, type StageConfig, type StageContentOverride } from '@verse-cast/shared'
+import { MAX_LINES_PER_SLIDE, songLinesDrift, type SongOutput, type StageConfig, type StageContentOverride } from '@verse-cast/shared'
 
 /** Valeur du menu, jamais un code de traduction. */
 export const HIDDEN_VERSES = '__masque'
@@ -22,6 +22,14 @@ export const songLinesValue = ({ contentOverride }: StageConfig) => String(conte
 export const songLinesPatch = ({ contentOverride }: StageConfig, value: string): Partial<StageConfig> => ({
   contentOverride: { ...contentOverride, songLines: value === '' ? null : Number(value) },
 })
+
+/** Avertit quand deux sorties changent d'écran à contretemps. */
+export function songLinesWarning(outputs: SongOutput[], id: string): string | null {
+  const drift = songLinesDrift(outputs, id)
+  if (!drift) return null
+  const others = drift.others.map(({ name, lines }) => `${name} (${lines} ligne${lines! > 1 ? 's' : ''})`).join(' et ')
+  return `Se décale avec ${others} : les écrans ne changent pas ensemble. Choisissez ${drift.suggestions.join(' ou ')}.`
+}
 
 export const versesValue = ({ contentOverride }: StageConfig) =>
   contentOverride?.verses === 'hide' ? HIDDEN_VERSES : (contentOverride?.translation ?? '')

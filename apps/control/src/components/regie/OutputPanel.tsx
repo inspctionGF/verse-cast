@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Clapperboard as ClapperboardIcon, Copy, ExternalLink, ImagePlus, MonitorPlay, Palette, Power, RefreshCw, Trash2, type LucideIcon } from 'lucide-react'
+import { Clapperboard as ClapperboardIcon, Copy, ExternalLink, ImagePlus, MonitorPlay, Palette, Power, RefreshCw, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
 import {
   DEFAULT_STAGE_SCREEN,
   OVERLAY_POSITIONS,
@@ -11,6 +11,7 @@ import {
   type StageConfig,
   type StageDisplayState,
   type StageScreen,
+  welcomeMode,
 } from '@verse-cast/shared'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { updateStage } from '../../lib/api'
@@ -33,6 +34,8 @@ interface OutputPanelProps {
   live: boolean
   ndi: NdiRuntimeState | null
   reception: Reception
+  /** Découpage des chants à contretemps d'une autre sortie. */
+  linesWarning: string | null
   themeOptions: Option[]
   translationOptions: Option[]
   /** Écrans physiques choisis ; `null` hors de l'application de bureau. */
@@ -50,6 +53,12 @@ interface OutputPanelProps {
 
 const SEND_DELAY_MS = 120
 
+const WELCOME = [
+  { value: 'always', label: 'Écran vide' },
+  { value: 'start', label: 'Au démarrage' },
+  { value: 'never', label: 'Jamais' },
+] as const
+
 const BACKGROUNDS = [
   { value: 'theme', label: 'Du thème' },
   { value: 'color', label: 'Couleur' },
@@ -63,6 +72,7 @@ export function OutputPanel({
   live,
   ndi,
   reception,
+  linesWarning,
   themeOptions,
   translationOptions,
   display,
@@ -98,6 +108,7 @@ export function OutputPanel({
   })
   useEffect(() => flush, [flush])
 
+  const welcome = welcomeMode({ ...stage, screen })
   const change = (patch: Partial<StageScreen>) => {
     const next = { ...screen, ...patch }
     setScreen(next)
@@ -190,6 +201,12 @@ export function OutputPanel({
                   onChange={(value) => onUpdateStage(stage.id, songLinesPatch(stage, value))}
                 />
               </div>
+              {linesWarning ? (
+                <p className="rg-lines-warning" role="status">
+                  <TriangleAlert className="rg-icon-sm" aria-hidden="true" />
+                  {linesWarning}
+                </p>
+              ) : null}
             </>
           )}
           <div className="rg-form-row">
@@ -222,6 +239,17 @@ export function OutputPanel({
               <SwitchField label="Toujours montrer le fond" checked={screen.alwaysBackground} onChange={(alwaysBackground) => change({ alwaysBackground })} />
             </>
           )}
+        </Section>
+
+        <Section title="Écran d’accueil VerseCast" open>
+          <SegmentField label="Écran d’accueil VerseCast" value={welcome} options={WELCOME} onChange={(value) => change({ welcome: value })} />
+          <p className="rg-hint">
+            {welcome === 'never'
+              ? 'Vide, la sortie montre seulement son fond.'
+              : welcome === 'start'
+                ? `Jusqu’au premier envoi, pour brancher et reconnaître les écrans.${stage.output.transparent ? ' Il couvre la caméra jusque-là ; « Vider le programme » l’enlève.' : ''}`
+                : `Dès que rien n’est affiché, sauf en écran noir.${stage.output.transparent ? ' Attention : il couvre la caméra entre deux versets.' : ''}`}
+          </p>
         </Section>
 
         <Section title="Image par-dessus le fond" open>

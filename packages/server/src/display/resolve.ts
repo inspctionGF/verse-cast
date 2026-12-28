@@ -1,5 +1,5 @@
-import type { NextSongSlide, SlideCard, SongCue, SongProgram, VersePayload } from '@verse-cast/shared'
-import { cardLabel, cardVerses, cutSong, displayVerseText, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference, songScreen } from '@verse-cast/shared'
+import type { NextSongSlide, SlideCard, SongCue, SongProgram, SongStep, VersePayload } from '@verse-cast/shared'
+import { cardLabel, cardVerses, cutSong, displayVerseText, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference, songScreen, songStep } from '@verse-cast/shared'
 import { getVersesByReference, toVersePayload } from '../db.js'
 import { getSong } from '../songs/store.js'
 import { mediaExists } from '../assets.js'
@@ -77,21 +77,24 @@ export function resolveDisplayVerses(
   }
 }
 
+type StageSong = SongProgram & { screen?: string; step?: SongStep }
+
 /** Le chant tel qu'une sortie le montre, avec son propre nombre de lignes. */
-export function songForStage(song: SongProgram, songLines?: number | null): SongProgram & { screen?: string } {
+export function songForStage(song: SongProgram, songLines?: number | null): StageSong {
   if (!song.passage) return song
-  const { first, last, ...shown } = songScreen(song.passage, songLines)
-  return { ...song, ...shown, credits: song.credits && { ...song.credits, first, last } }
+  const { first, last, start, ...shown } = songScreen(song.passage, songLines)
+  const step = songStep(song.passage.from, start, song.text, shown.text)
+  return { ...song, ...shown, ...(step ? { step } : {}), credits: song.credits && { ...song.credits, first, last } }
 }
 
 /** Diapositive de chant sous la forme commune à toutes les sorties. */
-export function resolveSongVerses(song: SongProgram & { screen?: string }, label: string, dual: boolean): ResolvedVerses {
+export function resolveSongVerses(song: StageSong, label: string, dual: boolean): ResolvedVerses {
   const payload = {
     translationCode: '',
     bookId: 0,
     chapter: 0,
     verse: song.cue.slide + 1,
-    song: { ...song.cue, label, ...(song.credits ? { credits: song.credits } : {}), ...(song.next ? { next: song.next } : {}), ...(song.screen ? { screen: song.screen } : {}) },
+    song: { ...song.cue, label, ...(song.credits ? { credits: song.credits } : {}), ...(song.next ? { next: song.next } : {}), ...(song.screen ? { screen: song.screen } : {}), ...(song.step ? { step: song.step } : {}) },
   }
   const primary: VersePayload = { ...payload, reference: song.title, text: song.text }
   if (!dual || !song.translation) return { verses: [primary], layout: 'single' }

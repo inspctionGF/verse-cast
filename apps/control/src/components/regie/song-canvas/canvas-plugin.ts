@@ -3,7 +3,7 @@ import { history } from '@tiptap/pm/history'
 import type { Slice } from '@tiptap/pm/model'
 import { Plugin, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
-import { fillTranslations, followRename, isBlankRow, reviewSlide, sameSection, writeRows, writtenSections, type DraftKind } from '@verse-cast/shared'
+import { fillTranslations, followRename, isBlankRow, outputsCuttingAt, reviewSlide, sameSection, summarizeCuts, writeRows, writtenSections, type DraftKind, type SongOutput } from '@verse-cast/shared'
 import { applyRows, caretRow, joinBackward, joinForward, orderOf, pressEnter, readDocument, shiftUnit, splitSlide, typeShortcut, unitAt } from './canvas-model'
 
 export interface CanvasHandlers {
@@ -11,11 +11,13 @@ export interface CanvasHandlers {
   onPaste: (text: string) => void
   /** Touches prises par le menu « / » quand il est ouvert. */
   onMenuKey: (event: KeyboardEvent) => boolean
+  /** Sorties en service : la page montre où chacune change d'écran. */
+  outputs: SongOutput[]
 }
 
 const EMPTY_LABELS: Record<DraftKind, string> = { section: 'Nom de la section', translation: 'Traduction', note: 'Note, jamais projetée', line: '' }
 
-function decorate(state: EditorState): DecorationSet {
+function decorate(state: EditorState, outputs: SongOutput[]): DecorationSet {
   const { rows, sections } = readDocument(state.doc)
   const written = writtenSections(rows)
   const caret = state.selection.$from.index(0)
@@ -29,9 +31,18 @@ function decorate(state: EditorState): DecorationSet {
     slides.forEach((slide, at) => {
       number += 1
       attributes[slide.from]!['data-slide'] = String(number)
-      const remark = reviewSlide(rows.slice(slide.from, slide.to))
+      const own = rows.slice(slide.from, slide.to)
+      const isCurrent = current?.kind === 'slide' && current.section === section && current.at === at
+      const remark = [reviewSlide(own, outputs), isCurrent ? summarizeCuts(own, outputs) : null].filter(Boolean).join(' ')
       if (remark) attributes[slide.to - 1]!['data-remark'] = remark
-      if (current?.kind === 'slide' && current.section === section && current.at === at) {
+      let line = 0
+      own.forEach((item, index) => {
+        if (item.kind !== 'line') return
+        const cutting = outputsCuttingAt(line, outputs)
+        if (cutting.length > 0) attributes[slide.from + index]!['data-cut'] = isCurrent ? cutting.map(({ name }) => name).join(', ') : ''
+        line += 1
+      })
+      if (isCurrent) {
         for (let row = slide.from; row < slide.to; row += 1) attributes[row]!['data-current'] = ''
       }
       if (at > 0) attributes[slides[at - 1]!.to]!['data-break'] = ''
@@ -63,7 +74,7 @@ function sliceToText(slice: Slice): string {
 export const SongBehaviour = Extension.create<{ handlers: () => CanvasHandlers }>({
   name: 'songBehaviour',
   priority: 1000,
-  addOptions: () => ({ handlers: () => ({ onPaste: () => undefined, onMenuKey: () => false }) }),
+  addOptions: () => ({ handlers: () => ({ onPaste: () => undefined, onMenuKey: () => false, outputs: [] }) }),
 
   addProseMirrorPlugins() {
     const { handlers } = this.options
@@ -99,7 +110,7 @@ export const SongBehaviour = Extension.create<{ handlers: () => CanvasHandlers }
           return tr.docChanged ? tr : null
         },
         props: {
-          decorations: decorate,
+          decorations: (state) => decorate(state, handlers().outputs),
           clipboardTextSerializer: sliceToText,
           handleTextInput: (view, _from, _to, text) => typeShortcut(view, text),
           handleKeyDown(view, event) {

@@ -14,6 +14,7 @@ import {
   writtenSections,
   type DraftChange,
   type DraftRow,
+  type SongOutput,
 } from '@verse-cast/shared'
 import { applyRows, caretRow, orderOf, readDocument, rowOf, setRow, shiftUnit, SONG_NODES, songDocument, unitAt, type EditorLike, type Unit } from './canvas-model'
 import { SongBehaviour } from './canvas-plugin'
@@ -59,17 +60,19 @@ function menuItems(rows: DraftRow[], row: number): MenuItem[] {
   ]
 }
 
-export function useSongCanvas(initial: DraftRow[], order: string[], onPaste: (text: string) => void) {
+export function useSongCanvas(initial: DraftRow[], order: string[], outputs: SongOutput[], onPaste: (text: string) => void) {
   const pasteRef = useRef(onPaste)
+  const outputsRef = useRef(outputs)
   const menuRef = useRef<(event: globalThis.KeyboardEvent) => boolean>(() => false)
   useEffect(() => {
     pasteRef.current = onPaste
+    outputsRef.current = outputs
   })
   const [content] = useState(() => songDocument(initial, order))
   const editor = useEditor({
     extensions: [
       ...SONG_NODES,
-      SongBehaviour.configure({ handlers: () => ({ onPaste: (text) => pasteRef.current(text), onMenuKey: (event) => menuRef.current(event) }) }),
+      SongBehaviour.configure({ handlers: () => ({ onPaste: (text) => pasteRef.current(text), onMenuKey: (event) => menuRef.current(event), outputs: outputsRef.current }) }),
     ],
     content,
     enableCoreExtensions: { clipboardTextSerializer: false },

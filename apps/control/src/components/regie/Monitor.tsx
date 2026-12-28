@@ -20,6 +20,8 @@ export function Monitor({ kind, state, empty, reference, detail, actions, safeAr
   const black = state?.mode === 'black'
   const media = Boolean(state?.media) && !black
   const tally = state?.mode === 'verse' || media
+  const song = state?.mode === 'verse' ? state.verses[0] : undefined
+  const step = song?.song?.step
   const Icon = isProgram ? MonitorPlay : Eye
   const stageState = useMemo(
     () => (state ? { ...state, theme: normalizeThemeConfig(state.theme) } : null),
@@ -43,14 +45,19 @@ export function Monitor({ kind, state, empty, reference, detail, actions, safeAr
       </header>
       <div className="rg-monitor-fit">
         <div className="rg-monitor-screen">
-          {stageState && !black ? <PreviewStage state={stageState} /> : null}
+          {stageState && !black ? <PreviewStage state={stageState} tracking={kind} /> : null}
           {black ? <p className="rg-monitor-black">Écran noir</p> : null}
-          {!black && !tally && (!state?.timer || state.timer.mode === 'corner') && (!state?.theme.canvas || state.off || error) ? <p className="rg-monitor-empty">{error ?? empty}</p> : null}
+          {!black && !tally && !state?.welcome && (!state?.timer || state.timer.mode === 'corner') && (!state?.theme.canvas || state.off || error) ? <p className="rg-monitor-empty">{error ?? empty}</p> : null}
           {safeArea ? <span className="rg-safe-area" aria-hidden="true" /> : null}
         </div>
       </div>
       <footer className="rg-monitor-foot">
         <span className="rg-ref">{reference ?? '—'}</span>
+        {song && step ? (
+          <span className="rg-monitor-step">
+            {step.count > 1 ? `Lignes ${step.line + 1} à ${step.line + step.count}` : `Ligne ${step.line + 1}`} sur {song.text.split('\n').length}
+          </span>
+        ) : null}
         <span>{detail}</span>
       </footer>
     </section>

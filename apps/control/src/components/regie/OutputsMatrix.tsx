@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, ExternalLink, LayoutGrid, MonitorPlay, Palette, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Copy, ExternalLink, LayoutGrid, MonitorPlay, Palette, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
 import {
   MAX_STAGES,
   STAGE_ROLES,
@@ -9,6 +9,7 @@ import {
   type StageDisplayState,
   type StageRole,
   type ThemePreset,
+  songOutputs,
 } from '@verse-cast/shared'
 import { useDesktopDisplays } from '../../hooks/useDesktopDisplays'
 import { useNdiState } from '../../hooks/useNdiState'
@@ -19,7 +20,7 @@ import { ndiStatusLabel, ndiStatusTitle } from '../NdiStatusBadge'
 import { PreviewStage } from '../PreviewStage'
 import { SegmentField } from '../design/fields'
 import { InlineText } from './InlineText'
-import { HIDDEN_VERSES, SONG_LINES_OPTIONS, SONG_OPTIONS, songLinesPatch, songLinesValue, versesPatch, versesValue } from './output-content'
+import { HIDDEN_VERSES, SONG_LINES_OPTIONS, SONG_OPTIONS, songLinesPatch, songLinesValue, songLinesWarning, versesPatch, versesValue } from './output-content'
 import { OutputPanel } from './OutputPanel'
 import { Switch } from './Switch'
 import { useDialogs } from '../dialogs/DialogsProvider'
@@ -67,6 +68,7 @@ export function OutputsMatrix({
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const current = stages.find((stage) => stage.id === currentId) ?? stages[0]
+  const outputs = songOutputs({ stages, liveStageIds })
   const full = stages.length >= MAX_STAGES
 
   // Une sortie qui vient d'être créée n'a pas encore d'état NDI.
@@ -208,6 +210,7 @@ export function OutputsMatrix({
             live={current.enabled && liveStageIds.includes(current.id)}
             ndi={ndiStates[current.id] ?? null}
             reception={reception(current)}
+            linesWarning={songLinesWarning(outputs, current.id)}
             themeOptions={themeOptions}
             translationOptions={translationOptions}
             display={isDesktop ? projectionLabel(current, displays) : null}
@@ -246,6 +249,7 @@ export function OutputsMatrix({
                 const ndi = ndiStates[stage.id] ?? null
                 const received = reception(stage)
                 const role = stageRole(stage)
+                const linesWarning = songLinesWarning(outputs, stage.id)
                 return (
                   <tr key={stage.id}>
                     <th scope="row">
@@ -312,6 +316,12 @@ export function OutputsMatrix({
                         ariaLabel={`Lignes de chant par écran sur ${stage.name}`}
                         onChange={(value) => onUpdateStage(stage.id, songLinesPatch(stage, value))}
                       />
+                      {linesWarning ? (
+                        <small className="rg-lines-warning" data-tip={linesWarning} tabIndex={0}>
+                          <TriangleAlert className="rg-icon-sm" aria-hidden="true" />
+                          Se décale
+                        </small>
+                      ) : null}
                     </td>
                     <td>
                       <Combobox

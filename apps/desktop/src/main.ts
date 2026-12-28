@@ -575,7 +575,7 @@ async function startEmbeddedServer(): Promise<void> {
     healthAttempts: SERVER_RESTART_HEALTH_ATTEMPTS,
     healthIntervalMs: SERVER_RESTART_HEALTH_INTERVAL_MS,
     stableMs: SERVER_STABLE_MS,
-    spawn: spawnServerProcess,
+    spawn: () => spawnServerProcess(true),
     kill: stopServerProcess,
     isRunning: () => serverProcess !== null,
     isHealthy: serverIsHealthy,
@@ -601,13 +601,15 @@ async function startEmbeddedServer(): Promise<void> {
   }
 }
 
-function spawnServerProcess(): void {
+/** `recovered` : relancé après un arrêt imprévu ; l'écran d'accueil ne doit pas couvrir un culte en cours. */
+function spawnServerProcess(recovered = false): void {
   const resourcesRoot = getResourcesRoot()
   const serverEntry = join(resourcesRoot, 'server', 'index.js')
   const child = spawn(process.execPath, [serverEntry], {
     env: {
       ...buildServerEnv(),
       ELECTRON_RUN_AS_NODE: '1',
+      ...(recovered ? { VERSE_CAST_RECOVERED: '1' } : {}),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,

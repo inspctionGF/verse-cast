@@ -1,4 +1,4 @@
-import { type ComponentProps, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { type ComponentProps, useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { SceneKind, DisplayState, ThemeConfig } from '@verse-cast/shared'
 import {
   applyCardTheme,
@@ -49,6 +49,7 @@ import { useContentScenes, useSceneFade, useTextFit } from './overlay-scenes.js'
 import { BackdropLayer } from './BackdropLayer.js'
 import { CanvasLayer, OverlayImage } from './CanvasLayer.js'
 import { TimerOverlay } from './TimerOverlay.js'
+import { WelcomeScreen } from './WelcomeScreen.js'
 import { useVerseCrossfade, type VerseSnapshot } from './useVerseCrossfade.js'
 import { useCanvasWebFonts, useThemeWebFont, useWebFonts } from './hooks/useThemeWebFont.js'
 
@@ -660,6 +661,7 @@ export function VerseOverlay(received: VerseOverlayProps) {
       <SceneLayer key={kind} fade={outgoing ? 'in' : 'none'} durationMs={durationMs}>
         <OverlayScene {...props} kind={kind} />
       </SceneLayer>
+      <WelcomeScreen welcome={raw.welcome} instant={raw.mode === 'black' || raw.transition === 'cut'} />
     </div>
   )
 }
@@ -752,7 +754,6 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
   const customStyles = buildOverlayCustomStyles(normalized)
 
   const isBlack = state.mode === 'black'
-  const isEmpty = state.mode === 'empty' || state.verses.length === 0
   const { hidden, active: activeVerses, incoming: incomingVerses, incomingOpacity, isTransitioning } = useVerseCrossfade(
     state,
     state.transition === 'cut' ? 0 : theme.transitionMs,
@@ -761,7 +762,6 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
   const active = showReference ? activeVerses : withoutReference(activeVerses)
   const incoming = incomingVerses && !showReference ? withoutReference(incomingVerses) : incomingVerses
   const activeOpacity = incoming ? 1 - incomingOpacity : 1
-  const [timerVisible, setTimerVisible] = useState(false)
   const layout = resolveVerseBlockLayout(theme, compact)
   const badgeSnapshot = incoming ?? active
   const credits = hidden ? null : songCreditsLine(badgeSnapshot, theme)
@@ -978,40 +978,8 @@ function ClassicScene({ state, kind, compact = false, forceTransparent = false }
       ) : null}
 
       {state.timer && !isBlack ? (
-        <TimerLayer timer={state.timer} theme={theme} onVisibleChange={setTimerVisible} />
+        <TimerLayer timer={state.timer} theme={theme} />
       ) : null}
-
-      {isEmpty && !state.media && !timerVisible && !isBlack && !forceTransparent && !theme.outputTransparent && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            gap: compact ? 6 : 16,
-            opacity: 0.35,
-            pointerEvents: 'none',
-            textAlign: 'center',
-            zIndex: 5,
-          }}
-        >
-          <p
-            style={{
-              fontSize: badgeTypography.placeholderTitleFontSize,
-              fontWeight: 600,
-              letterSpacing: '0.08em',
-              color: theme.referenceColor,
-            }}
-          >
-            VerseCast NDI
-          </p>
-          <p style={{ fontSize: badgeTypography.placeholderBodyFontSize, color: theme.textColor }}>
-            En attente
-          </p>
-        </div>
-      )}
     </div>
   )
 }

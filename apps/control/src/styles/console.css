@@ -877,6 +877,30 @@
   font-size: var(--rg-text-sm);
 }
 
+.rg-monitor-step {
+  flex-shrink: 0;
+  margin-right: auto;
+  color: var(--rg-ink);
+  font-weight: 600;
+}
+
+.rg-monitor-preview .rg-monitor-step {
+  color: var(--rg-preview);
+}
+
+.rg-monitor-program .rg-monitor-step {
+  color: var(--rg-program);
+}
+
+/* Teintes fixes : le fond d'un thème ne change pas avec le mode clair ou sombre de la régie. */
+::highlight(rg-step-preview) {
+  background-color: rgb(47 209 88 / 0.42);
+}
+
+::highlight(rg-step-program) {
+  background-color: rgb(255 59 48 / 0.5);
+}
+
 .rg-tally {
   display: inline-flex;
   min-width: 0;
@@ -1241,6 +1265,31 @@
   text-align: center;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
   white-space: pre-line;
+}
+
+/* Écran de la sortie suivie, quand une autre sortie avance plus vite. */
+.rg-slide-lines {
+  position: relative;
+  display: grid;
+  width: 100%;
+  color: var(--slide-ink, #fff);
+  font-size: max(0.5rem, min(5.4cqw, calc(33cqw / var(--slide-lines))));
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+
+.rg-slide-lines > span {
+  overflow: hidden;
+  opacity: 0.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rg-slide-lines > [data-active] {
+  font-weight: 700;
+  opacity: 1;
 }
 
 .rg-slide-foot {
@@ -2742,6 +2791,23 @@ div.rg-song-notice,
   pointer-events: none;
 }
 
+/* Changement d'écran d'une sortie, à l'intérieur d'une diapositive. */
+.rg-song-page > [data-cut] {
+  background: repeating-linear-gradient(90deg, var(--rg-line-strong) 0 3px, transparent 3px 7px) 0 0 / 100% 1px no-repeat;
+}
+
+.rg-song-page > [data-cut]::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--rg-ink-2);
+  content: attr(data-cut);
+  font-size: var(--rg-text-xs);
+  font-weight: 400;
+  line-height: 1.25rem;
+  pointer-events: none;
+}
+
 .rg-song-page > [data-remark] {
   padding-bottom: 1.375rem;
 }
@@ -2862,6 +2928,21 @@ div.rg-song-notice,
 .rg-song-menu > button:is([aria-selected='true'], [role='menuitem']:hover, :focus-visible) {
   background: var(--rg-hover);
   outline: none;
+}
+
+.rg-lines-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  color: var(--rg-ink);
+  font-size: var(--rg-text-sm);
+  line-height: 1.4;
+}
+
+.rg-lines-warning > svg {
+  flex-shrink: 0;
+  margin-top: 0.0625rem;
+  color: var(--rg-select-ink);
 }
 
 .rg-song-add {
@@ -4474,6 +4555,10 @@ input.rg-agenda-note {
   display: grid;
   align-items: start;
   grid-template-columns: 21rem minmax(0, 1fr);
+}
+
+.rg-output-settings .rg-hint {
+  white-space: normal;
 }
 
 .rg-output-settings {

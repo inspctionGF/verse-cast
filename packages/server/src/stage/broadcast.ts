@@ -20,10 +20,14 @@ export function broadcastLiveStages(
   stageIds?: string[],
 ): StageDisplayState[] {
   const program = programManager.getProgram()
-  const states =
-    stageIds && stageIds.length > 0
-      ? stageManager.composeAll(program, stageIds)
-      : stageManager.composeEvery(program)
+  const compose = () => (stageIds && stageIds.length > 0 ? stageManager.composeAll(program, stageIds) : stageManager.composeEvery(program))
+  let states = compose()
+  if (stageManager.takeStart()) {
+    // Le premier contenu, même destiné à une seule sortie, termine le démarrage des autres.
+    states = compose()
+    const sent = new Set(states.map((state) => state.stageId))
+    wsHub.broadcastStageStates(stageManager.composeEvery(program).filter((state) => !sent.has(state.stageId)))
+  }
   wsHub.broadcastStageStates(states, messageType)
   // Un chant retiré de toutes les sorties n'a plus de suite.
   const onAir = program.song && stageManager.activeTargets()?.length !== 0

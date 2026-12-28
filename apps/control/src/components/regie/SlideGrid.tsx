@@ -6,6 +6,7 @@ import {
   resolveOverlayBackgroundImage,
   type QueuedVerse,
   type SearchResult,
+  type SongStep,
   type ThemeConfig,
   type VerseResult,
 } from '@verse-cast/shared'
@@ -15,7 +16,7 @@ import { SERVICE_DRAG_TYPE } from '../../lib/service-items'
 import { Combobox } from '../Combobox'
 import { TrackSlider } from '../design/TrackSlider'
 
-export type Slide = (SearchResult | VerseResult) & { label?: string }
+export type Slide = (SearchResult | VerseResult) & { label?: string; screenId?: string; screen?: { text: string; step: SongStep } }
 
 interface SlideGridProps {
   slides: Slide[]
@@ -56,6 +57,29 @@ const PER_SCREEN_OPTIONS = VERSES_PER_SCREEN.map((count) => ({
   value: String(count),
   label: count === 0 ? 'Tout ensemble' : `${count} par écran`,
 }))
+
+/** Au-delà, les lignes d'une carte seraient illisibles : on montre celles qui entourent l'étape. */
+const MAX_CARD_LINES = 6
+
+/** L'écran de la sortie suivie ; seules les lignes de cette étape sont pleinement visibles. */
+function ScreenLines({ text, step }: { text: string; step: SongStep }) {
+  const lines = text.split('\n')
+  const size = Math.max(MAX_CARD_LINES, step.count)
+  const start = Math.max(0, Math.min(step.line - Math.floor((size - step.count) / 2), lines.length - size))
+  const shown = lines.slice(start, start + size)
+  return (
+    <span className="rg-slide-lines" style={{ '--slide-lines': shown.length } as CSSProperties}>
+      {shown.map((line, index) => {
+        const at = start + index
+        return (
+          <span key={at} data-active={(at >= step.line && at < step.line + step.count) || undefined}>
+            {line}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
 
 export const GRID_COLUMNS = { min: 2, max: 10 } as const
 
@@ -117,7 +141,7 @@ const SlideCard = memo(function SlideCard({
         }}
       >
         <span className="rg-slide-picture">
-          <span className="rg-slide-text">{slide.text}</span>
+          {slide.screen ? <ScreenLines {...slide.screen} /> : <span className="rg-slide-text">{slide.text}</span>}
         </span>
         <span className="rg-slide-foot">
           <span className="rg-ref">{label}</span>

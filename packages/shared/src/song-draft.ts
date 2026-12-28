@@ -1,4 +1,5 @@
 import { parseSections, parseSectionHeading, splitBlock } from './song-lyrics.js'
+import { screenCount, type SongOutput } from './song-outputs.js'
 import type { SongInput } from './song-types.js'
 
 /**
@@ -311,14 +312,42 @@ export function typedHeading(line: string, names: string[]): string | null {
 const MAX_LINES = 4
 const MAX_LENGTH = 46
 
-export function reviewSlide(rows: DraftRow[]): string | null {
+const countLines = (rows: DraftRow[]) => rows.filter(({ kind, text }) => kind === 'line' && text.trim()).length
+
+/** Sans sortie connue, la diapositive est jugée entière. */
+export function reviewSlide(rows: DraftRow[], outputs: SongOutput[] = []): string | null {
   const written = rows.filter(({ kind, text }) => kind !== 'note' && text.trim())
-  const lines = written.filter(({ kind }) => kind === 'line').length
-  if (lines > MAX_LINES) return `${lines} lignes : le texte sera petit à l’écran.`
+  const lines = countLines(rows)
+  const seen = outputs.filter(({ isPublic }) => isPublic)
+  const crowded = seen.filter((output) => Math.min(lines, output.lines ?? lines) > MAX_LINES)
+  if (lines > MAX_LINES && crowded.length === seen.length) return `${lines} lignes : le texte sera petit à l’écran.`
+  if (crowded.length > 0) return `${Math.min(lines, crowded[0]!.lines ?? lines)} lignes d’un coup sur ${crowded.map(({ name }) => name).join(' et ')} : le texte sera petit.`
   if (written.some(({ text }) => text.trim().length > MAX_LENGTH)) return 'Une ligne est longue et risque d’être coupée en deux.'
   const missing = written.filter(({ kind }, index) => kind === 'line' && written[index + 1]?.kind !== 'translation').length
   if (missing > 0 && written.length > lines) return missing > 1 ? `${missing} lignes n’ont pas de traduction.` : 'Une ligne n’a pas de traduction.'
   return null
+}
+
+/** Ce qu'une sortie de `lines` lignes montre de la diapositive, à l'endroit de la rangée `at`. */
+export function screenRows(rows: DraftRow[], lines: number | null, at: number): DraftRow[] {
+  if (!lines) return rows
+  let line = -1
+  const screens = rows.map(({ kind, text }) => {
+    if (kind === 'line' && text.trim()) line += 1
+    return Math.floor(Math.max(0, line) / lines)
+  })
+  const shown = screens[Math.min(Math.max(0, at), rows.length - 1)]
+  return rows.filter((_, index) => screens[index] === shown)
+}
+
+/** « Grand écran en 2 fois, OBS en 4 fois. » ; `null` si aucune sortie ne découpe la diapositive. */
+export function summarizeCuts(rows: DraftRow[], outputs: SongOutput[]): string | null {
+  const lines = countLines(rows)
+  const cuts = outputs.map((output) => ({ name: output.name, count: screenCount(lines, output) }))
+  const split = cuts.filter(({ count }) => count > 1)
+  if (split.length === 0) return null
+  if (cuts.length > 1 && cuts.every(({ count }) => count === cuts[0]!.count)) return `Toutes les sorties en ${cuts[0]!.count} fois.`
+  return `${split.map(({ name, count }) => `${name} en ${count} fois`).join(', ')}.`
 }
 
 /** Problèmes qui changent ce que la salle verra : répétitions sans modèle et ordre qui cite une section absente. */

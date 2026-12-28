@@ -1,4 +1,4 @@
-import type { SongInput, SongPassage, SongSlide } from './song-types.js'
+import type { SongInput, SongPassage, SongSlide, SongStep } from './song-types.js'
 import type { StageRegistry } from './stage-types.js'
 
 interface LyricLine {
@@ -191,17 +191,27 @@ export function songScreen(passage: SongPassage, limit?: number | null) {
     text,
     translation,
     screen: `${passage.block}:${index}`,
+    /** Première ligne de cet écran dans le bloc. */
+    start: end - (parts[index]?.length ?? end),
     first: passage.block === 0 && index === 0,
     last: passage.lastBlock && index === parts.length - 1,
     next: following && joinLines(following).text,
   }
 }
 
+/** `null` : l'étape occupe tout l'écran, il n'y a rien à repérer. */
+export function songStep(from: number, start: number, step: string, screen: string): SongStep | null {
+  const [count, total] = [step, screen].map((text) => text.split('\n').length)
+  return count! < total! ? { line: from - start, count: count! } : null
+}
+
+/** Sorties en service qui montrent les chants. */
+export const songStages = ({ stages, liveStageIds }: Pick<StageRegistry, 'stages' | 'liveStageIds'>) =>
+  stages.filter((stage) => stage.enabled && liveStageIds.includes(stage.id) && stage.role !== 'horloge' && stage.contentOverride?.songs !== 'hide')
+
 /** Découpages à prévoir pour les sorties en service. */
-export function songLimitsOf({ stages, liveStageIds }: Pick<StageRegistry, 'stages' | 'liveStageIds'>): SongLimits {
-  const limits = stages
-    .filter((stage) => stage.enabled && liveStageIds.includes(stage.id) && stage.role !== 'horloge' && stage.contentOverride?.songs !== 'hide')
-    .map((stage) => stage.contentOverride?.songLines ?? null)
+export function songLimitsOf(registry: Pick<StageRegistry, 'stages' | 'liveStageIds'>): SongLimits {
+  const limits = songStages(registry).map((stage) => stage.contentOverride?.songLines ?? null)
   return limits.length > 0 ? [...new Set(limits)].sort((a, b) => (a ?? -1) - (b ?? -1)) : OWN_LIMIT
 }
 

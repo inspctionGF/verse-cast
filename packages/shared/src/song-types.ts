@@ -88,6 +88,13 @@ export interface SongPassage {
   nextLines?: SongPassage['lines']
 }
 
+/** Lignes de l'étape en cours dans un écran plus long qu'elle : une autre sortie avance plus vite. */
+export interface SongStep {
+  /** Première ligne active, depuis 0. */
+  line: number
+  count: number
+}
+
 export interface SongProgram {
   passage?: SongPassage
   /** Paroles de la diapositive suivante, pour les musiciens et l'orateur. */

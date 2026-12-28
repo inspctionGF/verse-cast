@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { DisplayState } from '@verse-cast/shared'
+import { useStepHighlight, type StepTone } from '../hooks/useStepHighlight'
 import { PreviewVideoContext } from './CanvasLayer'
 import { VerseOverlay } from './VerseOverlay'
 
@@ -15,6 +16,8 @@ export interface PreviewStageProps {
   large?: boolean
   /** Montre la première image des vidéos sans les lire ni les télécharger : pour un téléphone. */
   still?: boolean
+  /** Colore les lignes en cours quand une autre sortie avance plus vite. Un seul moniteur par couleur. */
+  tracking?: StepTone
 }
 
 export function PreviewStage({
@@ -25,12 +28,14 @@ export function PreviewStage({
   stageClassName = '',
   large = false,
   still = false,
+  tracking,
 }: PreviewStageProps) {
   const transparent =
     forceTransparent || Boolean(state.theme?.outputTransparent)
 
   const stageRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
+  useStepHighlight(stageRef, state, tracking)
 
   useLayoutEffect(() => {
     const element = stageRef.current

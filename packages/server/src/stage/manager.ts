@@ -1,5 +1,5 @@
-import type { DisplayTransition, MediaLayer, ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState } from '@verse-cast/shared'
-import { acceptsMedia, activeOverlay, applyScreenBackground, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, stageRole, themeShowsTimer } from '@verse-cast/shared'
+import type { DisplayTransition, MediaLayer, ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState, WelcomeScreen } from '@verse-cast/shared'
+import { acceptsMedia, activeOverlay, applyScreenBackground, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, resolveBackdrop, stageRole, themeShowsTimer, welcomeMode } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
@@ -22,10 +22,17 @@ export class StageManager {
   /** Média de chaque sortie, indépendant du texte à l'antenne. */
   private mediaLayers = new Map<string, { media: MediaLayer | null; transition?: DisplayTransition }>()
 
+  /** Un contenu est déjà passé à l'antenne : l'accueil ne couvre plus ni la caméra, ni un fond choisi. */
+  private started = process.env.VERSE_CAST_RECOVERED === '1'
+  private startAnnounced = false
+  private readonly initialRun: string
+
   constructor(
     private readonly timer: TimerManager,
     private readonly session: SessionManager,
-  ) {}
+  ) {
+    this.initialRun = JSON.stringify(timer.getState().run)
+  }
 
   getRegistry(): StageRegistry {
     return getStageRegistry()
@@ -82,6 +89,7 @@ export class StageManager {
       media ? acceptsMedia(stage, Boolean(applyOutputTransparency(getStageTheme(stage.id), stage).outputTransparent), targets) : !targets || targets.includes(stage.id)
     const stageIds = getStageRegistry().stages.filter(accepts).map((stage) => stage.id)
     for (const id of stageIds) this.mediaLayers.set(id, { media, transition })
+    if (media && stageIds.length > 0) this.started = true
     return stageIds
   }
 
@@ -121,8 +129,13 @@ export class StageManager {
     const showsBackground = state.mode === 'verse' || stage?.screen?.alwaysBackground !== false
     const overlay = live && state.mode !== 'black' && showsBackground ? activeOverlay(stage?.screen) : undefined
     const layer = live ? this.mediaLayers.get(stageId) : undefined
+    if (global.mode !== 'empty' || (timer && this.timerRuns())) this.started = true
+    // Au démarrage l'accueil passe avant tout ; ensuite, un minuteur, un média ou la suite du déroulé remplissent l'écran.
+    const quiet = live && global.mode !== 'black' && program.mode === 'empty' && state.mode === 'empty' && (!this.started || (!timer && !next && !layer?.media))
+    const welcome = quiet && stage ? this.welcomeFor(stage, state, Boolean(overlay)) : undefined
     return {
       ...state,
+      ...(welcome ? { welcome } : {}),
       ...(layer?.media ? { media: layer.media } : {}),
       ...(layer?.transition ? { mediaTransition: layer.transition } : {}),
       ...(overlay ? { overlay } : {}),
@@ -133,6 +146,36 @@ export class StageManager {
       ...(publicBlack ? { publicBlack } : {}),
       ...(live ? {} : { off: true }),
     }
+  }
+
+  /** L'opérateur a pris la main : fin du démarrage, même s'il n'a encore rien projeté. */
+  endWelcome(): void {
+    this.started = true
+  }
+
+  /** Vrai une seule fois, quand le culte vient de commencer. */
+  takeStart(): boolean {
+    if (!this.started || this.startAnnounced) return false
+    this.startAnnounced = true
+    return true
+  }
+
+  private welcomeFor(stage: StageConfig, state: StageDisplayState, overlay: boolean): WelcomeScreen | undefined {
+    const mode = welcomeMode(stage, Boolean(state.theme.outputTransparent))
+    if (mode === 'never') return undefined
+    if (this.started) {
+      // Un fond ou une image choisis par l'église occupent déjà l'écran, sauf demande contraire.
+      const dressed = overlay || (stage.screen && stage.screen.background.mode !== 'theme') || resolveBackdrop(state, 'verse', false).media
+      if (mode === 'start' || (dressed && !stage.screen?.welcome)) return undefined
+    }
+    return { name: stage.name, ...(stageRole(stage).id === 'public' ? {} : { clock: true }) }
+  }
+
+  /** Un minuteur resté enregistré d'un culte précédent ne compte pas. */
+  private timerRuns(): boolean {
+    const { run } = this.timer.getState()
+    if (!run || run.endsAt === null) return false
+    return JSON.stringify(run) !== this.initialRun || (!run.up && run.endsAt > Date.now())
   }
 
   /** Ce que « Suivant » enverra après le contenu de cette sortie ; la suite d'un chant est déjà dans le chant. */

@@ -10,6 +10,7 @@ import {
   polishLyrics,
   readRows,
   reviewDraft,
+  screenRows,
   sectionNames,
   tidyLyrics,
   typedHeading,
@@ -19,6 +20,7 @@ import {
   type Song,
   type Songbook,
   type SongInput,
+  type SongOutput,
   type ThemeConfig,
   type VersePayload,
 } from '@verse-cast/shared'
@@ -35,6 +37,10 @@ interface SongEditorProps {
   initial?: SongInput
   /** Thème de la sortie suivie : l'aperçu montre l'image réelle. */
   theme: ThemeConfig
+  /** Sorties en service, avec leur nombre de lignes. */
+  outputs: SongOutput[]
+  /** Sortie que montre l'aperçu. */
+  followedId: string
   /** Recueils auxquels rattacher le chant. */
   recueils?: {
     songbooks: Songbook[]
@@ -56,11 +62,11 @@ const REGIE_KEYS = 'kbi,12345'
 
 const NEW_SONG: DraftRow[] = [{ kind: 'section', text: 'Couplet 1' }, { kind: 'line', text: '' }]
 
-export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, onClose }: SongEditorProps) {
+export function SongEditor({ song, initial, theme, outputs, followedId, recueils, onSave, onDelete, onClose }: SongEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const opened = song ?? initial ?? null
   const [initialRows] = useState(() => (opened ? readRows(opened) : NEW_SONG))
-  const { editor, menuRef, rows, sections, order, caret } = useSongCanvas(initialRows, opened?.arrangement ?? [], (text) => insertLyrics(text))
+  const { editor, menuRef, rows, sections, order, caret } = useSongCanvas(initialRows, opened?.arrangement ?? [], outputs, (text) => insertLyrics(text))
   const [details, setDetails] = useState(() => ({
     title: opened?.title ?? '',
     author: opened?.author ?? '',
@@ -82,7 +88,8 @@ export function SongEditor({ song, initial, theme, recueils, onSave, onDelete, o
   const slides = sections.flatMap((section) => section.slides)
   // Entre deux diapositives, l'aperçu garde celle qu'on vient de quitter ; sur un titre, il montre la suivante.
   const selected = (rows[caret]?.kind === 'section' ? slides.find(({ from }) => from > caret) : undefined) ?? slides.filter(({ from }) => from <= caret).pop() ?? slides[0]
-  const shownLyrics = selected ? writeRows(rows.slice(selected.from, selected.to)) : ''
+  const followed = outputs.find(({ id }) => id === followedId)
+  const shownLyrics = selected ? writeRows(screenRows(rows.slice(selected.from, selected.to), followed?.lines ?? null, caret - selected.from)) : ''
   const names = sectionNames(rows)
 
   const preview = useMemo((): DisplayState => {

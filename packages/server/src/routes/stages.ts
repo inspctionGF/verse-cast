@@ -42,6 +42,7 @@ const ratio = z.number().min(0).max(1)
 const screenSchema = z.object({
   background: z.object({ mode: z.enum(['theme', 'color', 'image']), color: hexColor, url: mediaUrl, opacity: ratio }),
   alwaysBackground: z.boolean(),
+  welcome: z.enum(['start', 'always', 'never']).optional(),
   overlay: z.object({
     enabled: z.boolean(),
     url: mediaUrl,

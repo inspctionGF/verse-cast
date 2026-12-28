@@ -245,6 +245,7 @@ export async function registerCompanionRoutes(
     if (refuseLocked(request, reply)) return
     const { stageIds } = stageIdsBody.parse(request.body ?? {})
     releaseTimer(context, stageIds?.length ? stageIds : undefined)
+    stageManager.endWelcome()
     if (stageIds && stageIds.length > 0) {
       stageManager.setStageEmpty(stageIds)
     } else {

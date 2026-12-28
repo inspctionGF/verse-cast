@@ -1,5 +1,7 @@
 import {
-  buildSongSlides,
+  cutSong,
+  songScreen,
+  songStep,
   type SongLimits,
   parseReference,
   songCueReference,
@@ -10,6 +12,7 @@ import {
   type SearchResult,
   type Song,
   type SongCue,
+  type SongStep,
   type VerseResult,
 } from '@verse-cast/shared'
 
@@ -107,22 +110,35 @@ export function targetCovers(target: SlideTarget | null | undefined, slide: Slid
 
 export interface SongSlideResult extends VerseResult {
   label: string
+  /** Le même pour les diapositives que la sortie suivie montre sans changer d'écran. */
+  screenId: string
+  /** Écran entier de la sortie suivie, quand une autre sortie avance plus vite qu'elle. */
+  screen?: { text: string; step: SongStep }
 }
 
-/** Diapositives d'un chant au format des versets, pour la grille et l'aperçu. */
-export function songToSlides(song: Song, limits: SongLimits): SongSlideResult[] {
-  return buildSongSlides(song, limits).map((slide, index) => ({
-    id: index + 1,
-    bookId: 0,
-    chapter: 0,
-    verse: index + 1,
-    text: slide.text,
-    reference: songCueReference(song.title, slide, index),
-    translationCode: '',
-    bookName: '',
-    song: { id: song.id, slide: index },
-    label: slide.label,
-  }))
+/**
+ * Diapositives d'un chant au format des versets, pour la grille et l'aperçu.
+ * `lines` : lignes par écran de la sortie suivie, dont chaque carte montre l'image.
+ */
+export function songToSlides(song: Song, limits: SongLimits, lines?: number | null): SongSlideResult[] {
+  return cutSong(song, limits).map(({ passage, ...slide }, index) => {
+    const shown = songScreen(passage, lines)
+    const step = songStep(passage.from, shown.start, slide.text, shown.text)
+    return {
+      id: index + 1,
+      bookId: 0,
+      chapter: 0,
+      verse: index + 1,
+      text: slide.text,
+      reference: songCueReference(song.title, slide, index),
+      translationCode: '',
+      bookName: '',
+      song: { id: song.id, slide: index },
+      label: slide.label,
+      screenId: shown.screen,
+      ...(step ? { screen: { text: shown.text, step } } : {}),
+    }
+  })
 }
 
 /** Regroupe des versets consécutifs d'un même chapitre en une seule sélection. */

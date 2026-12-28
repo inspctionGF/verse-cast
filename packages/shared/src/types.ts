@@ -1,6 +1,7 @@
 import type { ImageAdjust } from './image-adjust.js'
 import type { ImageBlur } from './image-blur.js'
-import type { SongCredits, SongCue } from './song-types.js'
+import type { SongCredits, SongCue, SongStep } from './song-types.js'
+import type { WelcomeScreen } from './welcome-screen.js'
 import type { TimerOverlayState, TimerRun } from './timer.js'
 import type { TimerLook } from './timer-look.js'
 import type { CanvasDesign } from './canvas.js'
@@ -192,8 +193,9 @@ export interface VersePayload {
   chapter: number
   verse: number
   /** Présent pour un chant : le texte garde alors ses retours à la ligne. */
+  /** `step` : repère de la régie, jamais dessiné sur une sortie. */
   /** `screen` : écran de cette sortie ; il reste le même quand une sortie plus fine avance seule. */
-  song?: SongCue & { label: string; credits?: SongCredits; next?: string; screen?: string }
+  song?: SongCue & { label: string; credits?: SongCredits; next?: string; screen?: string; step?: SongStep }
   /** Présent pour une annonce ou un média : le texte garde aussi ses retours à la ligne. */
   card?: SlideCard
 }
@@ -218,6 +220,8 @@ export interface DisplayState {
   publicBlack?: boolean
   /** Sortie désactivée : aucun objet du canevas ne doit s'afficher. */
   off?: boolean
+  /** Écran d'accueil VerseCast : rien n'a encore été projeté. */
+  welcome?: WelcomeScreen
   /** Minuteur en cours, pour un canevas qui l'affiche lui-même. */
   clock?: { run: TimerRun; serverNow: number; look?: TimerLook }
 }
