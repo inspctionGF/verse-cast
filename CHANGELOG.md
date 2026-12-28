@@ -2,6 +2,16 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## Non publié
+
+### Éditeur de chants
+
+- **Une seule page** : tout le chant s’écrit d’une traite ; sélection, copie et correction traversent les sections.
+- **Mots-clés** : `[Refrain]`, `[2]`, `[#]` ou « Pont » seul sur sa ligne ouvre une section. « Annuler » rend le mot à chanter.
+- **Menu `/`** et **poignée** : ajouter, déplacer, répéter ou supprimer une section ou une diapositive.
+- **Traduction** : sous chaque ligne, et non plus dans une colonne ; `Entrée` passe à la ligne suivante.
+- **Format des chants inchangé** : aucune conversion de la bibliothèque.
+
 ## 1.3.1
 
 Suite sur le retour scène, préparation des chants et vérification complétée.

@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "5.2.8",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
     "@verse-cast/shared": "*",
     "lucide-react": "^0.487.0",
     "mammoth": "^1.13.1",

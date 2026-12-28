@@ -158,9 +158,24 @@ Un chant mal formé est écarté et nommé dans le résultat ; les autres sont i
 ### Éditer et classer
 
 - **Nouveau** crée un chant ; le crayon permet de modifier un chant existant.
-- L’éditeur gère les sections entre crochets, l’ordre de passage, le nombre de lignes par diapositive, les crédits, l’auteur, le copyright et le CCLI.
+- L’éditeur est une seule page ; voir [Écrire dans la page](#ecrire-dans-la-page). Il gère les sections entre crochets, l’ordre de passage, le nombre de lignes par diapositive, les crédits, l’auteur, le copyright et le CCLI.
 - Le bouton de rapport (icône graphique) affiche les chants utilisés et permet d’exporter un CSV pour le rapport CCLI.
 - Les propositions envoyées depuis le compagnon apparaissent en haut de la liste ; **Relire** ouvre l’éditeur, **Refuser** les efface.
+
+#### Écrire dans la page
+
+| Pour… | Faites… |
+|---|---|
+| Ouvrir une section | `[Refrain]`, ou « Pont », « Couplet 2 » seul sur la ligne puis `Entrée` |
+| Aller plus vite | `[2]` : Couplet 2 ; `[#]` : couplet suivant ; `[R]`, `[P]`, `[PR]`, `[I]`, `[F]` : refrain, pont, pré-refrain, intro, final |
+| Répéter une section | Écrivez son titre sans paroles, ou choisissez **Répéter** dans le menu |
+| Séparer deux diapositives | Une ligne vide, ou `Ctrl+Entrée` au milieu d’une ligne |
+| Traduire | Bouton **Traduction**, ou `>` suivi d’une espace ; `Entrée` passe à la ligne chantée suivante |
+| Noter sans projeter | `//` suivi d’une espace |
+| Voir toutes les options | `/` sur une ligne vide |
+| Déplacer | Glissez la poignée à gauche, ou `Alt+↑` / `Alt+↓` |
+
+Si « Pont » ou « Final » est une vraie parole, `Ctrl+Z` juste après la conversion la rend telle quelle ; elle le reste une fois enregistrée. Pour coller une traduction entière, placez le curseur dans une ligne de traduction : chaque ligne collée va sous une ligne chantée.
 
 ## Préparer un service
 

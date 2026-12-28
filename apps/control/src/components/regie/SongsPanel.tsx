@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowLeft, BookOpenText, ChartColumn, ChevronRight, FolderMinus, LibraryBig, ListPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
 import { SERVICE_DRAG_TYPE } from '../../lib/service-items'
 import {
@@ -18,8 +18,10 @@ import { NO_SONGBOOK } from '../../lib/songbooks'
 import { useDialogs } from '../dialogs/DialogsProvider'
 import { AddSongsToSongbookDialog } from './AddSongsToSongbookDialog'
 import { SongbooksDialog } from './SongbooksDialog'
-import { SongEditor } from './SongEditor'
 import { SongUsageDialog } from './SongUsageDialog'
+
+/** Chargé à la première ouverture : l'éditeur de texte ne ralentit pas le démarrage de la régie. */
+const SongEditor = lazy(() => import('./SongEditor').then((module) => ({ default: module.SongEditor })))
 
 /** L'import EasyWorship n'est proposé qu'une fois. */
 const EASYWORSHIP_KEY = 'verse-cast:easyworship-vu'
@@ -358,30 +360,32 @@ export function SongsPanel({
           onClose={() => setAddingBook(null)}
         />
       ) : null}
-      {reviewing ? (
-        <SongEditor
-          song={null}
-          initial={{ title: reviewing.title, ...tidyLyrics(reviewing.lyrics).details, lyrics: tidyLyrics(reviewing.lyrics).lyrics, arrangement: [], linesPerSlide: DEFAULT_LINES_PER_SLIDE }}
-          theme={theme}
-          recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
-          onSave={async (id, input) => {
-            await onSave(id, input, membership)
-            await onRefuseProposal(reviewing.id)
-          }}
-          onDelete={onDelete}
-          onClose={() => setReviewing(null)}
-        />
-      ) : null}
-      {editing ? (
-        <SongEditor
-          song={editing === 'new' ? null : editing}
-          theme={theme}
-          recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
-          onSave={(id, input) => onSave(id, input, membership)}
-          onDelete={onDelete}
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
+      <Suspense fallback={null}>
+        {reviewing ? (
+          <SongEditor
+            song={null}
+            initial={{ title: reviewing.title, ...tidyLyrics(reviewing.lyrics).details, lyrics: tidyLyrics(reviewing.lyrics).lyrics, arrangement: [], linesPerSlide: DEFAULT_LINES_PER_SLIDE }}
+            theme={theme}
+            recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
+            onSave={async (id, input) => {
+              await onSave(id, input, membership)
+              await onRefuseProposal(reviewing.id)
+            }}
+            onDelete={onDelete}
+            onClose={() => setReviewing(null)}
+          />
+        ) : null}
+        {editing ? (
+          <SongEditor
+            song={editing === 'new' ? null : editing}
+            theme={theme}
+            recueils={{ songbooks: recueils.items, selected: membership, onToggle: toggleRecueil }}
+            onSave={(id, input) => onSave(id, input, membership)}
+            onDelete={onDelete}
+            onClose={() => setEditing(null)}
+          />
+        ) : null}
+      </Suspense>
     </>
   )
 }

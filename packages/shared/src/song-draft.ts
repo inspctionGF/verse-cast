@@ -1,257 +1,334 @@
 import { parseSections, parseSectionHeading, splitBlock } from './song-lyrics.js'
 import type { SongInput } from './song-types.js'
 
-/** Une diapositive en cours d'édition : la ligne n de la traduction répond à la ligne n des paroles. */
-export interface DraftSlide {
-  id: string
-  lyrics: string
-  translation: string
-  /** Notes `//` du fichier source : conservées, jamais affichées. */
-  notes: string
+/**
+ * Un chant en cours d'édition est une suite de rangées, comme dans un traitement de texte.
+ * Une ligne vide sépare deux diapositives ; une traduction ou une note suit la ligne qu'elle accompagne.
+ */
+export type DraftKind = 'section' | 'line' | 'translation' | 'note'
+
+export interface DraftRow {
+  kind: DraftKind
+  text: string
+}
+
+/** Rangées `from` à `to`, `to` exclu. */
+export interface DraftRange {
+  from: number
+  to: number
 }
 
 /** Une section sans diapositive rejoue la section du même nom. */
-export interface DraftSection {
-  id: string
-  name: string
-  slides: DraftSlide[]
+export interface DraftSection extends DraftRange {
+  /** `null` : paroles écrites avant le premier titre. */
+  name: string | null
+  slides: DraftRange[]
 }
 
 type SongBody = Pick<SongInput, 'lyrics' | 'arrangement' | 'linesPerSlide'>
 
-const newId = () => Math.random().toString(36).slice(2, 11)
-const linesOf = (text: string) => (text ? text.split('\n') : [])
-const sameName = (a: string, b: string) =>
-  a.trim().localeCompare(b.trim(), 'fr', { sensitivity: 'base' }) === 0
+const row = (kind: DraftKind, text = ''): DraftRow => ({ kind, text })
+const BLANK = () => row('line')
+export const isBlankRow = ({ kind, text }: DraftRow) => kind === 'line' && !text.trim()
+export const sameSection = (a: string, b: string) => a.trim().localeCompare(b.trim(), 'fr', { sensitivity: 'base' }) === 0
 
-export const blankSlide = (patch: Partial<Omit<DraftSlide, 'id'>> = {}): DraftSlide => ({
-  id: newId(),
-  lyrics: '',
-  translation: '',
-  notes: '',
-  ...patch,
-})
+// --- Lecture et écriture ------------------------------------------------------------------------
 
-export const blankSection = (name: string, slides = [blankSlide()]): DraftSection => ({ id: newId(), name, slides })
-
-export function readDraft(song: Pick<SongBody, 'lyrics' | 'linesPerSlide'>): DraftSection[] {
-  return parseSections(song.lyrics).map((section) =>
-    blankSection(
-      section.name,
-      section.blocks
-        .flatMap((block) => splitBlock(block, song.linesPerSlide))
+export function readRows({ lyrics, linesPerSlide }: Pick<SongBody, 'lyrics' | 'linesPerSlide'>): DraftRow[] {
+  return fromTree(
+    parseSections(lyrics).map(({ name, blocks }) => ({
+      title: name ? row('section', name) : null,
+      slides: blocks
+        .flatMap((block) => splitBlock(block, linesPerSlide))
         .map((lines) =>
-          blankSlide({
-            lyrics: lines.map((line) => line.text).join('\n'),
-            translation: lines
-              .map((line) => line.translation.join(' / '))
-              .join('\n')
-              .trimEnd(),
-            notes: lines.flatMap((line) => line.notes).join('\n'),
-          }),
+          lines.flatMap((line) => [
+            row('line', line.text),
+            ...line.translation.map((text) => row('translation', text)),
+            ...line.notes.map((text) => row('note', text)),
+          ]),
         ),
-    ),
+    })),
   )
 }
 
 const protect = (line: string) => (/^(?:[[>\\]|\/\/)/.test(line) || parseSectionHeading(line) ? `\\${line}` : line)
 
-function writeSlide(slide: DraftSlide): string {
-  const lyrics = linesOf(slide.lyrics).map((line) => line.trim())
-  const translation = linesOf(slide.translation).map((line) => line.trim())
-  // Sans paroles, la traduction est le seul texte à montrer.
-  const main = lyrics.some(Boolean) ? lyrics : translation
-  const second = main === lyrics ? translation : []
-  const last = main.reduce((found, line, index) => (line ? index : found), -1)
-  return main
-    .flatMap((line, index) => {
-      const extra = index === last ? second.slice(index) : second.slice(index, index + 1)
-      return line ? [protect(line), ...extra.filter(Boolean).map((text) => `> ${text}`)] : []
+function writeSlide(rows: DraftRow[]): string {
+  let sung = false
+  return rows
+    .flatMap(({ kind, text: raw }) => {
+      const text = raw.trim()
+      if (!text) return []
+      if (kind === 'note') return `// ${text}`
+      if (kind === 'translation' && sung) return `> ${text}`
+      // Sans paroles au-dessus, la traduction est le seul texte à montrer.
+      sung = true
+      return protect(text)
     })
-    .concat(
-      linesOf(slide.notes)
-        .filter((note) => note.trim())
-        .map((note) => `// ${note.trim()}`),
-    )
     .join('\n')
 }
 
-export function writeDraft(sections: DraftSection[]): string {
-  return sections
-    .map((section, index) => {
-      const name = section.name.replace(/[[\]]/g, '').trim() || (index > 0 ? `Section ${index + 1}` : '')
-      const slides = section.slides.map(writeSlide).filter(Boolean)
-      if (section.slides.length > 0 && slides.length === 0) return ''
-      return `${name ? `[${name}]\n` : ''}${slides.join('\n\n')}`.trim()
+export function writeRows(rows: DraftRow[]): string {
+  const tree = toTree(rows)
+  if (tree.every(({ slides }) => slides.length === 0)) return ''
+  return tree
+    .map(({ title, slides }, index) => {
+      const name = title ? title.text.replace(/[[\]]/g, '').trim() || `Section ${index + 1}` : ''
+      return [name && `[${name}]`, slides.map(writeSlide).join('\n\n')].filter(Boolean).join('\n')
     })
     .filter(Boolean)
     .join('\n\n')
 }
 
-// --- Modifications ----------------------------------------------------------------------------
-// Tout passe par deux opérations : remplacer une diapositive, ou remplacer une section, par une liste.
+// --- Plan du chant ------------------------------------------------------------------------------
 
-export function replaceSlide(
-  sections: DraftSection[],
-  slideId: string,
-  replacement: (slide: DraftSlide) => DraftSlide[],
-): DraftSection[] {
-  return sections.map((section) =>
-    section.slides.some((slide) => slide.id === slideId)
-      ? { ...section, slides: section.slides.flatMap((slide) => (slide.id === slideId ? replacement(slide) : slide)) }
-      : section,
-  )
-}
-
-export function replaceSection(
-  sections: DraftSection[],
-  sectionId: string,
-  replacement: (section: DraftSection) => DraftSection[],
-): DraftSection[] {
-  return sections.flatMap((section) => (section.id === sectionId ? replacement(section) : section))
-}
-
-/**
- * Coupe une diapositive à chaque ligne vide de ses paroles, en répartissant la traduction.
- * Deux fois Entrée suffisent donc à ouvrir une nouvelle diapositive.
- */
-export function cutAtBlankLines(slide: DraftSlide): DraftSlide[] {
-  const parts = slide.lyrics.split(/\n[ \t]*\n+/)
-  if (parts.length < 2) return [slide]
-  const translation = linesOf(slide.translation)
-  return parts.map((lyrics, index) => {
-    const count = index === parts.length - 1 ? translation.length : linesOf(lyrics).length
-    const own = { lyrics, translation: translation.splice(0, count).join('\n').trimEnd() }
-    return index === 0 ? { ...slide, ...own } : blankSlide(own)
-  })
-}
-
-/** Coupe au curseur : ce qui suit passe sur une nouvelle diapositive. */
-export function cutAtCaret(slide: DraftSlide, caret: number): DraftSlide[] {
-  const before = slide.lyrics.slice(0, caret).replace(/\n$/, '')
-  const after = slide.lyrics.slice(caret).replace(/^\n/, '')
-  const [first, ...rest] = cutAtBlankLines({ ...slide, lyrics: `${before}\n\n${after}` })
-  return [first!, ...rest]
-}
-
-/** Réunit une diapositive avec la précédente de sa section. `caret` : l'endroit de la soudure. */
-export function joinWithPrevious(sections: DraftSection[], slideId: string) {
-  for (const section of sections) {
-    const index = section.slides.findIndex((slide) => slide.id === slideId)
-    if (index < 1) continue
-    const [above, below] = [section.slides[index - 1]!, section.slides[index]!]
-    const stack = (a: string, b: string) => [a, b].filter(Boolean).join('\n')
-    // La traduction du dessus est complétée pour que celle du dessous reste en face de ses paroles.
-    const gap = Math.max(0, linesOf(above.lyrics).length - linesOf(above.translation).length)
-    const merged: DraftSlide = {
-      ...above,
-      lyrics: stack(above.lyrics, below.lyrics),
-      translation: below.translation
-        ? [...linesOf(above.translation), ...Array<string>(gap).fill(''), below.translation].join('\n')
-        : above.translation,
-      notes: stack(above.notes, below.notes),
-    }
-    return {
-      sections: replaceSection(sections, section.id, () => [
-        { ...section, slides: section.slides.flatMap((slide, at) => (at === index ? [] : at === index - 1 ? merged : slide)) },
-      ]),
-      slideId: above.id,
-      caret: above.lyrics.length + (above.lyrics && below.lyrics ? 1 : 0),
-    }
+export function outlineRows(rows: DraftRow[]): DraftSection[] {
+  const sections: DraftSection[] = []
+  let slide: DraftRange | null = null
+  const endSlide = () => {
+    if (slide && rows.slice(slide.from, slide.to).some(({ text }) => text.trim())) sections[sections.length - 1]!.slides.push(slide)
+    slide = null
   }
-  return null
-}
-
-/** Déplace une diapositive d'un cran ; au bord d'une section, elle passe dans la voisine. */
-export function shiftSlide(sections: DraftSection[], slideId: string, step: 1 | -1): DraftSection[] {
-  const from = sections.findIndex((section) => section.slides.some((slide) => slide.id === slideId))
-  if (from < 0) return sections
-  const slides = [...sections[from]!.slides]
-  const at = slides.findIndex((slide) => slide.id === slideId)
-  const [slide] = slides.splice(at, 1)
-  const target = at + step
-  if (target >= 0 && target <= slides.length) {
-    slides.splice(target, 0, slide!)
-    return sections.map((section, index) => (index === from ? { ...section, slides } : section))
-  }
-  const neighbour = sections[from + step]
-  if (!neighbour) return sections
-  return sections.flatMap((section) => {
-    if (section === neighbour) {
-      return { ...section, slides: step > 0 ? [slide!, ...section.slides] : [...section.slides, slide!] }
+  rows.forEach((item, index) => {
+    if (item.kind === 'section' || index === 0) {
+      endSlide()
+      sections.push({ name: item.kind === 'section' ? item.text : null, from: index, to: index, slides: [] })
     }
-    // Vidée, la section deviendrait un simple rappel : on la retire.
-    return section === sections[from] ? (slides.length > 0 ? { ...section, slides } : []) : section
+    if (item.kind !== 'section') {
+      if (isBlankRow(item)) endSlide()
+      else {
+        slide ??= { from: index, to: index }
+        slide.to = index + 1
+      }
+    }
+    sections[sections.length - 1]!.to = index + 1
   })
+  endSlide()
+  return sections
 }
 
-export function shiftSection(sections: DraftSection[], sectionId: string, step: 1 | -1): DraftSection[] {
-  const from = sections.findIndex((section) => section.id === sectionId)
-  if (from < 0 || !sections[from + step]) return sections
-  const next = [...sections]
-  next.splice(from + step, 0, ...next.splice(from, 1))
-  return next
+interface Branch {
+  title: DraftRow | null
+  slides: DraftRow[][]
+}
+
+const toTree = (rows: DraftRow[]): Branch[] =>
+  outlineRows(rows).map(({ name, from, slides }) => ({
+    title: name === null ? null : rows[from]!,
+    slides: slides.map((slide) => rows.slice(slide.from, slide.to)),
+  }))
+
+function fromTree(tree: Branch[]): DraftRow[] {
+  const rows = tree.flatMap(({ title, slides }, index) => [
+    ...(index > 0 ? [BLANK()] : []),
+    ...(title ? [title] : []),
+    ...slides.flatMap((slide, at) => (at > 0 ? [BLANK(), ...slide] : slide)),
+  ])
+  return rows.length > 0 ? rows : [BLANK()]
+}
+
+export const sectionNames = (rows: DraftRow[]): string[] => [
+  ...new Set(rows.flatMap(({ kind, text }) => (kind === 'section' && text.trim() ? text.trim() : []))),
+]
+
+/** Sections qui ont leurs propres paroles : elles seules peuvent être répétées. */
+export const writtenSections = (rows: DraftRow[]): string[] => [
+  ...new Set(outlineRows(rows).flatMap(({ name, slides }) => (name?.trim() && slides.length > 0 ? name.trim() : []))),
+]
+
+// --- Modifications ------------------------------------------------------------------------------
+
+export interface DraftChange {
+  rows: DraftRow[]
+  /** Rangée où placer le curseur. */
+  focus: number
+}
+
+const change = (tree: Branch[], target: DraftRow | undefined): DraftChange => {
+  const rows = fromTree(tree)
+  return { rows, focus: Math.max(0, target ? rows.indexOf(target) : 0) }
+}
+
+/** Place d'arrivée : avant la diapositive `at` de la section, comptée avant le déplacement. */
+export interface SlidePlace {
+  section: number
+  at: number
+}
+
+export function moveSlide(rows: DraftRow[], from: SlidePlace, to: SlidePlace): DraftChange | null {
+  const tree = toTree(rows)
+  const [source, target] = [tree[from.section], tree[to.section]]
+  if (!source?.slides[from.at] || !target) return null
+  if (source === target && (to.at === from.at || to.at === from.at + 1)) return null
+  const [slide] = source.slides.splice(from.at, 1)
+  target.slides.splice(source === target && to.at > from.at ? to.at - 1 : to.at, 0, slide!)
+  // Vidée, la section deviendrait une simple répétition : on la retire.
+  return change(tree.filter((branch) => branch !== source || branch.slides.length > 0), slide![0])
+}
+
+/** Déplace d'un cran ; au bord d'une section, la diapositive passe dans la voisine. */
+export function shiftSlide(rows: DraftRow[], from: SlidePlace, step: 1 | -1): DraftChange | null {
+  const sections = outlineRows(rows)
+  const count = sections[from.section]?.slides.length ?? 0
+  const inside = step < 0 ? from.at > 0 : from.at < count - 1
+  if (inside) return moveSlide(rows, from, { section: from.section, at: step < 0 ? from.at - 1 : from.at + 2 })
+  const neighbour = sections[from.section + step]
+  return neighbour ? moveSlide(rows, from, { section: from.section + step, at: step < 0 ? neighbour.slides.length : 0 }) : null
+}
+
+/** `to` : avant cette section, comptée avant le déplacement. */
+export function moveSection(rows: DraftRow[], from: number, to: number): DraftChange | null {
+  const tree = toTree(rows)
+  if (!tree[from]?.title || to < 0 || to > tree.length || to === from || to === from + 1) return null
+  // Des paroles sans titre restent en tête, sinon elles rejoindraient la section du dessus.
+  if (to === 0 && !tree[0]!.title) return null
+  const [branch] = tree.splice(from, 1)
+  tree.splice(to > from ? to - 1 : to, 0, branch!)
+  return change(tree, branch!.title!)
+}
+
+export function removeSlide(rows: DraftRow[], { section, at }: SlidePlace): DraftChange {
+  const tree = toTree(rows)
+  const branch = tree[section]!
+  branch.slides.splice(at, 1)
+  const kept = branch.slides[Math.min(at, branch.slides.length - 1)]?.[0]
+  return change(tree.filter((item) => item !== branch || item.slides.length > 0), kept)
+}
+
+export function removeSection(rows: DraftRow[], section: number): DraftChange {
+  const tree = toTree(rows)
+  tree.splice(section, 1)
+  const next = tree[Math.min(section, tree.length - 1)]
+  return change(tree, next?.title ?? next?.slides[0]?.[0])
 }
 
 /** La diapositive et les suivantes de sa section forment une nouvelle section. */
-export function sectionFrom(sections: DraftSection[], slideId: string, name: string): DraftSection[] {
-  const owner = sections.find((section) => section.slides.some((slide) => slide.id === slideId))
-  if (!owner) return sections
-  const at = owner.slides.findIndex((slide) => slide.id === slideId)
-  if (at === 0) return replaceSection(sections, owner.id, (section) => [{ ...section, name }])
-  return replaceSection(sections, owner.id, (section) => [
-    { ...section, slides: section.slides.slice(0, at) },
-    blankSection(name, section.slides.slice(at)),
-  ])
+export function startSection(rows: DraftRow[], { section, at }: SlidePlace, name: string): DraftChange {
+  const tree = toTree(rows)
+  const branch = tree[section]!
+  const title = row('section', name)
+  if (at === 0) branch.title = title
+  else tree.splice(section + 1, 0, { title, slides: branch.slides.splice(at) })
+  return change(tree, title)
 }
 
-/** Renomme une section et ses rappels, ainsi que son nom dans l'ordre de passage. */
-export function renameSection(sections: DraftSection[], order: string[], sectionId: string, name: string) {
-  const old = sections.find((section) => section.id === sectionId)
-  const twin = sections.some((section) => section !== old && section.slides.length > 0 && sameName(section.name, old?.name ?? ''))
-  const follows = Boolean(old?.name.trim()) && Boolean(old?.slides.length) && !twin
+/** Rejoue une section à la fin du chant, sans recopier ses paroles. */
+export function repeatSection(rows: DraftRow[], name: string): DraftChange {
+  const title = row('section', name.trim())
+  return change([...toTree(rows), { title, slides: [] }], title)
+}
+
+export function insertRows(rows: DraftRow[], at: number, incoming: DraftRow[]): DraftChange {
+  const last = incoming[incoming.length - 1]
+  const done = (next: DraftRow[]) => ({ rows: next, focus: last ? next.indexOf(last) : at })
+  if (rows.every(({ kind, text }) => kind === 'section' || !text.trim())) {
+    return done(incoming[0]?.kind === 'section' ? incoming : [row('section', sectionNames(rows)[0] ?? 'Couplet 1'), ...incoming])
+  }
+  if (incoming.some(({ kind }) => kind === 'section')) {
+    // Des sections entières se rangent après celle du curseur, sans la couper en deux.
+    const sections = outlineRows(rows)
+    const index = sections.findIndex(({ from, to }) => at >= from && at < to)
+    const { from, to, name, slides } = sections[index]!
+    const unused = slides.length === 0 && !writtenSections(rows).some((written) => sameSection(written, name ?? ''))
+    const [before, after] = [rows.slice(0, unused ? from : to), rows.slice(to)]
+    return done([
+      ...before,
+      ...(before.length > 0 && !isBlankRow(before[before.length - 1]!) ? [BLANK()] : []),
+      ...incoming,
+      ...(after.length > 0 ? [BLANK(), ...after] : []),
+    ])
+  }
+  const start = isBlankRow(rows[at]!) ? at : afterAttached(rows, at)
+  return done([...rows.slice(0, start), ...incoming, ...rows.slice(start === at ? at + 1 : start)])
+}
+
+/** Première rangée après celle-ci, sa traduction et ses notes. */
+export function afterAttached(rows: DraftRow[], at: number): number {
+  let next = at + 1
+  while (rows[at]!.kind !== 'section' && (rows[next]?.kind === 'translation' || rows[next]?.kind === 'note')) next += 1
+  return next
+}
+
+/** Traductions collées : chaque ligne va sous une ligne de paroles, à partir de celle du curseur. */
+export function fillTranslations(rows: DraftRow[], at: number, texts: string[]): DraftChange {
+  let start = at
+  while (start > 0 && rows[start]!.kind !== 'line') start -= 1
+  const rest = texts.map((text) => text.trim()).filter(Boolean)
+  const lines = rows.flatMap((item, index) => (index >= start && item.kind === 'line' && !isBlankRow(item) ? index : []))
+  let last: DraftRow | undefined
+  const filled = new Set<number>()
+  const next = rows.flatMap((item, index) => {
+    if (item.kind === 'translation' && filled.has(lines.filter((line) => line < index).pop() ?? -1)) return []
+    if (!lines.includes(index) || rest.length === 0) return item
+    filled.add(index)
+    const own = rest.splice(0, index === lines[lines.length - 1] ? rest.length : 1).map((text) => row('translation', text))
+    last = own[own.length - 1]
+    return [item, ...own]
+  })
+  return { rows: next, focus: last ? next.indexOf(last) : at }
+}
+
+/** Répétitions et ordre de passage qui suivent le nouveau nom d'une section ; `null` s'il n'y a rien à suivre. */
+export function followRename(before: DraftRow[], after: DraftRow[], order: string[]) {
+  if (before.length !== after.length) return null
+  const changed = after.flatMap((item, index) => (item.text !== before[index]!.text || item.kind !== before[index]!.kind ? index : []))
+  const [at] = changed
+  if (changed.length !== 1 || before[at!]!.kind !== 'section' || after[at!]!.kind !== 'section') return null
+  const [old, name] = [before[at!]!.text, after[at!]!.text]
+  const sections = outlineRows(before)
+  const owner = sections.find(({ from }) => from === at)!
+  const twin = sections.some((section) => section !== owner && section.slides.length > 0 && sameSection(section.name ?? '', old))
+  if (owner.slides.length === 0 || twin) return null
   return {
-    sections: sections.map((section) =>
-      section.id === sectionId || (follows && section.slides.length === 0 && sameName(section.name, old!.name))
-        ? { ...section, name }
-        : section,
-    ),
-    order: follows ? order.map((entry) => (sameName(entry, old!.name) ? name : entry)) : order,
+    repeats: sections.flatMap((section) => (section !== owner && section.name !== null && sameSection(section.name, old) ? section.from : [])),
+    order: order.map((entry) => (sameSection(entry, old) ? name : entry)),
+    name,
   }
 }
 
+// --- Noms de section ----------------------------------------------------------------------------
+
 /** Premier nom libre : « Couplet 1 », « Couplet 2 »… ; « Refrain » n'est numéroté qu'à partir du deuxième. */
-export function freeSectionName(sections: DraftSection[], base: string): string {
-  const candidates = [...(/^(couplet|kouplè)$/i.test(base) ? [] : [base]), ...sections.map((_, index) => `${base} ${index + 1}`)]
-  return (
-    candidates.find((name) => !sections.some((section) => sameName(section.name, name))) ?? `${base} ${sections.length + 1}`
-  )
+export function freeSectionName(names: string[], base: string): string {
+  const counted = /^(couplet|kouplè)$/i.test(base)
+  const candidates = Array.from({ length: names.length + 1 }, (_, index) => (index === 0 && !counted ? base : `${base} ${index + 1}`))
+  return candidates.find((name) => !names.some((item) => sameSection(item, name)))!
 }
 
-// --- Vérification -----------------------------------------------------------------------------
+const SHORT_NAMES: Record<string, string> = { r: 'Refrain', p: 'Pont', pr: 'Pré-refrain', i: 'Intro', f: 'Final' }
+
+/** Titre écrit au clavier. Les raccourcis entre crochets ne valent que dans l'éditeur : « [2] », « [#] », « [R] ». */
+export function typedHeading(line: string, names: string[]): string | null {
+  const heading = parseSectionHeading(line)
+  if (!heading || !line.trim().startsWith('[')) return heading
+  if (/^\d{1,2}$/.test(heading)) return `Couplet ${Number(heading)}`
+  if (/^[#c]$/i.test(heading)) return freeSectionName(names, 'Couplet')
+  return SHORT_NAMES[heading.toLowerCase()] ?? heading
+}
+
+// --- Vérification -------------------------------------------------------------------------------
 
 const MAX_LINES = 4
 const MAX_LENGTH = 46
 
-export function reviewSlide(slide: DraftSlide): string | null {
-  const lyrics = linesOf(slide.lyrics).filter((line) => line.trim())
-  const translation = linesOf(slide.translation).filter((line) => line.trim())
-  if (lyrics.length > MAX_LINES) return `${lyrics.length} lignes : le texte sera petit à l’écran.`
-  if ([...lyrics, ...translation].some((line) => line.trim().length > MAX_LENGTH)) {
-    return 'Une ligne est longue et risque d’être coupée en deux.'
-  }
-  if (translation.length > 0 && translation.length !== lyrics.length) {
-    return `${lyrics.length} ligne(s) de paroles pour ${translation.length} de traduction.`
-  }
+export function reviewSlide(rows: DraftRow[]): string | null {
+  const written = rows.filter(({ kind, text }) => kind !== 'note' && text.trim())
+  const lines = written.filter(({ kind }) => kind === 'line').length
+  if (lines > MAX_LINES) return `${lines} lignes : le texte sera petit à l’écran.`
+  if (written.some(({ text }) => text.trim().length > MAX_LENGTH)) return 'Une ligne est longue et risque d’être coupée en deux.'
+  const missing = written.filter(({ kind }, index) => kind === 'line' && written[index + 1]?.kind !== 'translation').length
+  if (missing > 0 && written.length > lines) return missing > 1 ? `${missing} lignes n’ont pas de traduction.` : 'Une ligne n’a pas de traduction.'
   return null
 }
 
-/** Problèmes qui changent ce que la salle verra : rappels sans modèle et ordre qui cite une section absente. */
-export function reviewDraft(sections: DraftSection[], order: string[]): string[] {
-  const written = (name: string) => sections.some((section) => section.slides.length > 0 && sameName(section.name, name))
-  const empty = sections.filter((section) => section.slides.length === 0 && !written(section.name))
+/** Problèmes qui changent ce que la salle verra : répétitions sans modèle et ordre qui cite une section absente. */
+export function reviewDraft(rows: DraftRow[], order: string[]): string[] {
+  const written = writtenSections(rows)
+  const known = (name: string) => written.some((item) => sameSection(item, name))
+  const sections = outlineRows(rows)
+  if (sections.every(({ slides }) => slides.length === 0)) return []
   return [
-    ...empty.map((section) => `« ${section.name || 'Section sans nom'} » n’a aucune parole.`),
-    ...[...new Set(order)].filter((name) => !written(name)).map((name) => `« ${name} » est dans l’ordre de passage, mais pas dans le chant.`),
+    ...sections.filter(({ name, slides }) => name !== null && slides.length === 0 && !known(name)).map(({ name }) => `« ${name!.trim() || 'Section sans nom'} » n’a aucune parole.`),
+    ...[...new Set(order)].filter((name) => !known(name)).map((name) => `« ${name} » est dans l’ordre de passage, mais pas dans le chant.`),
   ]
 }
