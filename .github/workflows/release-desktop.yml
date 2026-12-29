@@ -30,7 +30,9 @@ jobs:
         os:
           # Visual Studio 2022 : node-gyp ne reconnaît pas encore la version de windows-latest.
           - windows-2022
-          - macos-latest
+          # Un runner par architecture : le module NDI se compile pour celle du runner.
+          - macos-15
+          - macos-15-intel
           - ubuntu-latest
 
     steps:
