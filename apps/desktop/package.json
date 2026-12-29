@@ -16,6 +16,7 @@
     "dist:publish": "npm run build && npm run prepare-pack && electron-builder --publish always"
   },
   "author": "Jean Kemy Morose",
+  "homepage": "https://versecast.tech",
   "build": {
     "appId": "com.igfdigital.versecast",
     "productName": "VerseCast NDI",
@@ -134,6 +135,7 @@
     },
     "linux": {
       "executableName": "versecast-ndi",
+      "maintainer": "Jean Kemy Morose <152180614+inspctionGF@users.noreply.github.com>",
       "icon": "build/icon.png",
       "category": "AudioVideo",
       "target": [
