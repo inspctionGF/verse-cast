@@ -4,12 +4,20 @@
 name: Release Desktop
 
 on:
-  # Déclenchement manuel depuis l'onglet Actions.
+  # Déclenchement manuel depuis l'onglet Actions : sans publication, pour essayer.
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publier les installateurs dans la release GitHub
+        type: boolean
+        default: false
   # Déclenchement automatique sur un tag de version (ex. v1.0.8).
   push:
     tags:
       - 'v*'
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -32,7 +40,8 @@ jobs:
       - name: Installation de Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Node 24 : son npm accepte le fichier de verrouillage (npm 10 le refuse).
+          node-version: 24
           cache: npm
 
       # Outils de compilation requis par node-gyp sur Linux (better-sqlite3, NDI).
@@ -43,7 +52,29 @@ jobs:
       - name: Installation des dépendances
         run: npm ci
 
+      - name: Génération des installateurs
+        if: github.event_name != 'push' && !inputs.publish
+        run: npm run dist:desktop
+        env:
+          # macOS : pas de signature/notarisation automatique sans certificat.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Téléverser les installateurs
+        if: github.event_name != 'push' && !inputs.publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: installateurs-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest.yml
+          if-no-files-found: error
+
       - name: Génération et publication de l'installeur
+        if: github.event_name == 'push' || inputs.publish
         run: npm run dist:desktop:publish
         env:
           # Jeton fourni automatiquement par GitHub Actions pour la release.
