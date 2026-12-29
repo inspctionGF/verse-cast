@@ -1,5 +1,5 @@
 import { songLimitsOf, type SongLimits } from '@verse-cast/shared'
-import type { ProgramState, StageConfig, StageRegistry, StageRole, StageThemeDraft, ThemeConfig } from '@verse-cast/shared'
+import type { StageConfig, StageRegistry, StageRole, StageThemeDraft, ThemeConfig } from '@verse-cast/shared'
 import {
   DEFAULT_STAGE_ID,
   DEFAULT_THEME,

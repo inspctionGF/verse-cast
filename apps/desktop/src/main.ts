@@ -1,4 +1,4 @@
-import { autoUpdater as nativeUpdater, app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
+import { autoUpdater as nativeUpdater, app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -214,6 +214,23 @@ ipcMain.handle('desktop:set-app-theme', (_event, theme: unknown) => {
 
 ipcMain.handle('desktop:open-docs', () => {
   openDocsWindow()
+})
+
+ipcMain.handle('desktop:pick-folder', async (event, options: unknown) => {
+  const { defaultPath, title } = (options ?? {}) as { defaultPath?: unknown; title?: unknown }
+  const win = BrowserWindow.fromWebContents(event.sender) ?? controlWindow
+  const dialogOptions = {
+    title: typeof title === 'string' && title.trim() ? title : 'Choisir un dossier',
+    ...(typeof defaultPath === 'string' && defaultPath.trim() ? { defaultPath: defaultPath.trim() } : {}),
+    properties: ['openDirectory' as const, 'createDirectory' as const],
+  }
+  const result = win && !win.isDestroyed() ? await dialog.showOpenDialog(win, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+})
+
+ipcMain.handle('desktop:open-folder', async (_event, path: unknown) => {
+  if (typeof path !== 'string' || !path.trim()) return false
+  return (await shell.openPath(path.trim())) === ''
 })
 
 ipcMain.handle('desktop:ndi-get-info', () => getDesktopNdiInfo())
@@ -934,6 +951,7 @@ app.whenReady().then(async () => {
         void serviceFiles.choose()
       },
       openPreferences: () => openPreferencesModal('general'),
+      openBackup: () => openPreferencesModal('backup'),
       openAbout: () => openPreferencesModal('about'),
       openDocs: openDocsWindow,
       checkForUpdates: () => {

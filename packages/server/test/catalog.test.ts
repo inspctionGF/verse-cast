@@ -122,6 +122,33 @@ test('le catalogue liste les recueils et Bibles disponibles, puis leur état ins
   assert.equal((await server.call('GET', '/api/translations')).body.filter((translation: { code: string }) => translation.code === 'TSTB').length, 1)
 })
 
+test('le téléchargement du catalogue annonce son avancement, puis le résultat', async () => {
+  const response = await server.inject({
+    method: 'POST',
+    url: '/api/catalog/import?progress=1',
+    payload: { songbooks: ['recueil-chiffre'], bibles: ['bible-test'] },
+  })
+  assert.equal(response.statusCode, 200)
+  assert.match(String(response.headers['content-type']), /ndjson/)
+  const events = response.body
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { type: string; progress?: { task: string; label: string; fraction: number; total?: number }; result?: any; error?: string })
+  const progress = events.filter((event) => event.type === 'progress').map((event) => event.progress!)
+  assert.ok(progress.every((item) => item.task === 'catalog'))
+  assert.ok(progress.some((item) => /Téléchargement — Recueil chiffré/.test(item.label)))
+  assert.ok(progress.some((item) => /Téléchargement — TSTB — Bible test/.test(item.label)))
+  assert.ok(progress.some((item) => /Installation — /.test(item.label)))
+  assert.ok(progress.every((item) => item.fraction >= 0 && item.fraction <= 1))
+  const fractions = progress.map((item) => item.fraction)
+  assert.deepEqual(fractions, [...fractions].sort((a, b) => a - b))
+  assert.equal(progress.at(-1)!.fraction, 1)
+  const last = events.at(-1)!
+  assert.equal(last.type, 'result')
+  assert.equal(last.result.ok, true)
+  assert.equal(last.result.bibles[0].code, 'TSTB')
+})
+
 test('un identifiant inconnu et un manifeste invalide sont signalés proprement', async () => {
   const unknown = (await server.call('POST', '/api/catalog/import', { songbooks: ['absent'], bibles: ['absent'] })).body
   assert.match(unknown.songbooks[0].error, /introuvable/i)

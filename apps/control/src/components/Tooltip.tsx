@@ -166,12 +166,14 @@ export function TooltipLayer() {
     document.addEventListener('mouseout', hide)
     document.addEventListener('focusout', hide)
     window.addEventListener('pointerdown', clear)
+    document.addEventListener('dragstart', clear)
     return () => {
       document.removeEventListener('mouseover', show)
       document.removeEventListener('focusin', show)
       document.removeEventListener('mouseout', hide)
       document.removeEventListener('focusout', hide)
       window.removeEventListener('pointerdown', clear)
+      document.removeEventListener('dragstart', clear)
     }
   }, [])
 

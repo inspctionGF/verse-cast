@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Check, FileCheck, CalendarDays, ListOrdered, Save, Trash2, X } from 'lucide-react'
 import {
   queueToAgendaItems,
@@ -11,6 +11,9 @@ import {
 import { useQueueExcerpts } from '../../hooks/useQueueExcerpts'
 import { AgendaSaveDialog } from '../AgendaSaveDialog'
 import { Tooltip } from '../Tooltip'
+import { useReorder } from '../../hooks/useReorder'
+import { reordered } from '../../lib/reorder'
+import { DropSlot } from '../DropSlot'
 import { ContentIcon } from './ContentIcon'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
@@ -52,20 +55,18 @@ export function RundownStrip({
   onOpenAgendas,
   onSaveAgenda,
 }: RundownStripProps) {
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [dropId, setDropId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const { confirm } = useDialogs()
-  const excerpts = useQueueExcerpts(queue)
-  const listRef = useRef<HTMLOListElement>(null)
+  const excerpts = useQueueExcerpts(useMemo(() => [...played, ...queue], [played, queue]))
   const nextId = queue[0]?.id
+  const { listRef, itemProps, slot } = useReorder<HTMLOListElement>({ ids: queue.map((item) => item.id), arrangement: 'grid', onMove: (id, to) => move(id, to) })
 
   // Les éléments déjà projetés s'accumulent en tête : la rangée du suivant reste en haut de la liste.
   useLayoutEffect(() => {
     const list = listRef.current
     const next = list?.querySelector('[data-next]')
     if (list && next) list.scrollTop += next.getBoundingClientRect().top - list.getBoundingClientRect().top - Number.parseFloat(getComputedStyle(list).paddingTop)
-  }, [nextId])
+  }, [nextId, listRef])
 
   const detailOf = (item: QueuedVerse) =>
     [
@@ -80,9 +81,7 @@ export function RundownStrip({
     const ids = queue.map((item) => item.id)
     const from = ids.indexOf(id)
     if (from < 0 || to < 0 || to >= ids.length || from === to) return
-    ids.splice(from, 1)
-    ids.splice(to, 0, id)
-    onReorder(ids)
+    onReorder(reordered(ids, from, to))
   }
 
   function handleKeyDown(event: KeyboardEvent, item: QueuedVerse, index: number) {
@@ -145,14 +144,18 @@ export function RundownStrip({
       ) : (
         <ol ref={listRef} className="rg-rundown vc-scroll">
           {played.map((item) => (
-            <li key={item.id} className="rg-cue-card" data-played>
-              <button type="button" className="rg-cue-main" data-tip="Déjà projeté. Cliquez pour le remettre en aperçu." onClick={() => onSelectPlayed(item)}>
+            <li key={item.id} className="rg-cue-card" data-played data-selected={selectedId === item.id || undefined}>
+              <button type="button" className="rg-cue-main" data-hot data-current={selectedId === item.id || undefined} data-tip="Déjà projeté. Cliquez pour le remettre en aperçu." onClick={() => onSelectPlayed(item)}>
                 <span className="rg-cue-number">
                   <Check className="rg-icon-sm" role="img" aria-label="Déjà projeté" />
                 </span>
                 <span className="rg-cue-top">
                   <ContentIcon song={Boolean(item.song)} card={item.card} />
                   <span className={item.song || item.card ? 'rg-cue-title' : 'rg-ref'}>{item.reference}</span>
+                </span>
+                <span className="rg-cue-bottom">
+                  {item.note ? <span className="rg-cue-note">{item.note}</span> : <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>}
+                  <span className="rg-cue-meta">{detailOf(item)}</span>
                 </span>
               </button>
             </li>
@@ -163,27 +166,7 @@ export function RundownStrip({
               className="rg-cue-card"
               data-next={index === 0 || undefined}
               data-selected={selectedId === item.id || undefined}
-              data-dragging={dragId === item.id || undefined}
-              data-drop={dropId === item.id && dragId !== item.id ? true : undefined}
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = 'move'
-                event.dataTransfer.setData('text/plain', item.reference)
-                setDragId(item.id)
-              }}
-              onDragEnd={() => {
-                setDragId(null)
-                setDropId(null)
-              }}
-              onDragOver={(event) => {
-                if (!dragId) return
-                event.preventDefault()
-                setDropId(item.id)
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                if (dragId) move(dragId, index)
-              }}
+              {...itemProps(item.id)}
             >
               <button
                 type="button"
@@ -217,6 +200,7 @@ export function RundownStrip({
               </Tooltip>
             </li>
           ))}
+          <DropSlot box={slot} />
         </ol>
       )}
 

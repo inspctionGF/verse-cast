@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Cable, Gamepad2, Info, MonitorSmartphone, Music, SlidersHorizontal, X } from 'lucide-react'
+import { Archive, Cable, Gamepad2, Info, MonitorSmartphone, Music, SlidersHorizontal, X } from 'lucide-react'
 import type { ThemePreset } from '@verse-cast/shared'
 import { useDeckSettings } from '../../hooks/useDeckSettings'
 import { useNdiState } from '../../hooks/useNdiState'
 import { useVerseCastDesktop } from '../../hooks/useVerseCastDesktop'
 import { fetchThemes, fetchTranslations, setActiveTheme } from '../../lib/api'
 import { AboutSection } from './AboutSection'
+import { BackupSection } from './BackupSection'
 import { ControlSection } from './ControlSection'
 import { DevicesSection } from './DevicesSection'
 import { GeneralSection } from './GeneralSection'
@@ -18,6 +19,7 @@ const ICONS: Record<PreferencesSection, typeof Info> = {
   songs: Music,
   broadcast: MonitorSmartphone,
   control: Gamepad2,
+  backup: Archive,
   ndi: Cable,
   about: Info,
 }
@@ -96,6 +98,8 @@ export function PreferencesDialog({ section, onSectionChange, onClose }: Prefere
             <DevicesSection />
           ) : section === 'control' ? (
             <ControlSection />
+          ) : section === 'backup' ? (
+            <BackupSection />
           ) : section === 'ndi' ? (
             <NdiSection />
           ) : (

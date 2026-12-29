@@ -4,6 +4,7 @@ export type PreferencesSection =
   | 'general'
   | 'appearance'
   | 'broadcast'
+  | 'backup'
   | 'ndi'
   | 'obs'
   | 'advanced'
@@ -83,6 +84,8 @@ export interface VerseCastDesktopBridge {
   setBackgroundState: (patch: Partial<DesktopBackgroundState>) => Promise<DesktopBackgroundState>
   setAppTheme: (theme: 'light' | 'dark') => Promise<void>
   openDocs: () => Promise<void>
+  pickFolder: (options?: { defaultPath?: string; title?: string }) => Promise<string | null>
+  openFolder: (path: string) => Promise<boolean>
   getNdiInfo: () => Promise<DesktopNdiInfo>
   stopNdi: () => Promise<void>
   restartNdi: () => Promise<void>

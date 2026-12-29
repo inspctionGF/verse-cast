@@ -29,7 +29,13 @@ import {
 } from 'lucide-react'
 import {
   alignElements,
+  CAMERA_SHARES,
+  cameraArea,
   CANVAS_TEMPLATES,
+  DEFAULT_CAMERA_SPACE,
+  withCameraSpace,
+  withPageBackground,
+  type CanvasTemplate,
   CANVAS_VARIABLES,
   copyLayout,
   createCanvasText,
@@ -64,6 +70,7 @@ import { EdgeFadeFields } from './EdgeFadeFields'
 import { FontField } from './FontField'
 import { ImageAdjustFields } from './ImageAdjustFields'
 import { ImageBlurFields } from './ImageBlurFields'
+import { ObjectMotionFields, PageMotionFields, type MotionSettings } from './MotionFields'
 import { layoutLabel, layoutsFor, sampleState } from './samples'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
@@ -85,9 +92,15 @@ interface CanvasInspectorProps {
   onPageChange: (page: CanvasDesign, burst?: string) => void
   onStyleChange: (patch: Partial<ThemeConfig>, burst?: string) => void
   onPlayTransition: () => void
+  motion: MotionSettings
+  /** Valeurs à l'instant choisi, au-dessus des onglets. */
+  keyframe: ReactNode
+  /** La sortie laisse voir la caméra ; sinon, de quoi l'y autoriser. */
+  transparent: boolean
+  onMakeTransparent: () => void
 }
 
-type Tab = 'shape' | 'text' | 'when'
+type Tab = 'shape' | 'text' | 'when' | 'motion'
 
 /** Ce qui se lit d'un coup d'œil sur grand écran. */
 const DEFAULT_LINE_LENGTH = 36
@@ -96,6 +109,7 @@ const TABS = [
   { value: 'shape', label: 'Forme' },
   { value: 'text', label: 'Texte' },
   { value: 'when', label: 'Affichage' },
+  { value: 'motion', label: 'Animation' },
 ] as const
 
 const ALIGN: Array<{ to: CanvasAlignment; label: string; Icon: LucideIcon }> = [
@@ -141,6 +155,9 @@ const TEXT_VALIGN: Array<{ value: CanvasText['valign']; label: string; Icon: Luc
   { value: 'bottom', label: 'Texte en bas', Icon: AlignVerticalJustifyEnd },
 ]
 
+/** Animer se fait objet après objet : l'onglet reste ouvert d'une sélection à l'autre. */
+let animating = false
+
 /** Style copié, conservé d'un thème à l'autre. */
 let copiedStyle: CanvasElement | null = null
 
@@ -155,10 +172,17 @@ export function CanvasInspector(props: CanvasInspectorProps) {
 
 // --- Page -----------------------------------------------------------------------------------
 
-function PagePanel({ design, page, layout, style, kind, pageSettings, onDesignChange, onPageChange, onStyleChange, onPlayTransition }: CanvasInspectorProps) {
+function PagePanel({ design, page, layout, style, kind, pageSettings, onDesignChange, onPageChange, onStyleChange, onPlayTransition, motion, transparent, onMakeTransparent }: CanvasInspectorProps) {
   const [scope, setScope] = useState<'layout' | 'page'>('layout')
   const label = layoutLabel(layout)
-  const applyTemplate = (template: CanvasDesign) => onPageChange(scope === 'page' ? template : withLayout(page, layout, layoutElements(template, layout)))
+  const { camera } = page
+  const applyTemplate = ({ create, wholePage }: CanvasTemplate) => {
+    const template = create()
+    if (scope === 'page' || wholePage) onPageChange(template)
+    // Un modèle pleine page se serre à côté de la caméra, comme les autres onglets.
+    else onPageChange(withLayout(page, layout, layoutElements(camera ? withCameraSpace({ ...template, background: page.background }, camera) : template, layout)))
+  }
+  const area = camera && cameraArea(camera)
   return (
     <>
       <header className="rg-panel-head">
@@ -194,6 +218,36 @@ function PagePanel({ design, page, layout, style, kind, pageSettings, onDesignCh
             />
           </div>
         </Section>
+        <Section title="Espace caméra" open>
+          <SegmentField
+            label="Côté de la caméra"
+            value={camera?.side ?? 'none'}
+            options={[
+              { value: 'none', label: 'Aucun' },
+              { value: 'left', label: 'À gauche' },
+              { value: 'right', label: 'À droite' },
+            ]}
+            onChange={(side) => onPageChange(withCameraSpace(page, side === 'none' ? null : { ...(camera ?? DEFAULT_CAMERA_SPACE), side }))}
+          />
+          {camera && area ? (
+            <>
+              <SegmentField label="Largeur de la caméra" value={camera.share} options={CAMERA_SHARES.map(({ id, label: name }) => ({ value: id, label: name }))} onChange={(share) => onPageChange(withCameraSpace(page, { ...camera, share }))} />
+              <p className="rg-hint">
+                Dans OBS ou vMix, placez la caméra sous VerseCast : X {area.x}, Y {area.y}, {area.width} × {area.height} px sur une image de 1920 × 1080.
+              </p>
+              {transparent ? null : (
+                <div className="rg-camera-warning">
+                  <p>Cette sortie est opaque : le fond de la page cacherait la caméra.</p>
+                  <button type="button" className="rg-btn" onClick={onMakeTransparent}>
+                    Rendre la sortie transparente
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="rg-hint">Serre le texte d’un côté et laisse l’autre transparent pour la caméra, dans tous les onglets.</p>
+          )}
+        </Section>
         <Section title="Partir d'un modèle" open>
           <SegmentField
             label="Où appliquer le modèle"
@@ -207,7 +261,7 @@ function PagePanel({ design, page, layout, style, kind, pageSettings, onDesignCh
           <ul className="rg-canvas-templates">
             {CANVAS_TEMPLATES.map((template) => (
               <li key={template.id}>
-                <button type="button" onClick={() => applyTemplate(template.create())}>
+                <button type="button" data-tip={template.wholePage ? 'S’applique à tous les onglets, avec le fond' : undefined} onClick={() => applyTemplate(template)}>
                   <TemplateThumbnail id={template.id} kind={kind} layout={scope === 'layout' ? layout : undefined} />
                   <span>{template.name}</span>
                 </button>
@@ -217,7 +271,7 @@ function PagePanel({ design, page, layout, style, kind, pageSettings, onDesignCh
           <p className="rg-hint">{scope === 'layout' ? `Remplace les objets de « ${label} » et garde le fond.` : 'Remplace tous les onglets et le fond.'} Ctrl+Z annule.</p>
         </Section>
         <Section title="Fond de la page" open>
-          <FillFields fill={design.background} allowNone={false} onChange={(background, burst) => onDesignChange({ ...design, background }, burst && `page:${burst}`)} />
+          <FillFields fill={design.background} allowNone={false} onChange={(background, burst) => onPageChange(withPageBackground(page, background), burst && `page:${burst}`)} />
           <p className="rg-hint">Une sortie transparente (OBS, NDI) ignore ce fond, mais garde les objets.</p>
         </Section>
         <Section title="Transition" open>
@@ -236,6 +290,7 @@ function PagePanel({ design, page, layout, style, kind, pageSettings, onDesignCh
             Voir la transition
           </button>
         </Section>
+        <PageMotionFields design={design} page={page} style={style} {...motion} onDesignChange={onDesignChange} onPageChange={onPageChange} />
       </div>
     </>
   )
@@ -255,9 +310,13 @@ const TemplateThumbnail = memo(function TemplateThumbnail({ id, kind, layout }: 
 
 // --- Objet ----------------------------------------------------------------------------------
 
-function ObjectPanel({ design, layout, kind, selected, onUpdate, onSetElements, onDuplicate, onRemove }: CanvasInspectorProps) {
+function ObjectPanel({ design, page, layout, kind, selected, motion, keyframe, onUpdate, onSetElements, onDesignChange, onPageChange, onDuplicate, onRemove }: CanvasInspectorProps) {
   const first = selected[0]!
-  const [tab, setTab] = useState<Tab>(first.text ? 'text' : 'shape')
+  const [tab, setTab] = useState<Tab>(animating ? 'motion' : first.text ? 'text' : 'shape')
+  const openTab = (next: Tab) => {
+    animating = next === 'motion'
+    setTab(next)
+  }
   const [, refresh] = useState(0)
   const single = selected.length === 1
   const ids = selected.map((element) => element.id)
@@ -303,8 +362,9 @@ function ObjectPanel({ design, layout, kind, selected, onUpdate, onSetElements, 
         {button('Dupliquer (Ctrl+D)', Copy, onDuplicate)}
         {button('Supprimer (Suppr)', Trash2, onRemove, unlocked.length === 0)}
       </header>
+      {keyframe}
       <div className="rg-canvas-tabs">
-        <SegmentField label="Réglages de l'objet" value={tab} options={TABS} onChange={setTab} />
+        <SegmentField label="Réglages de l'objet" value={tab} options={TABS} onChange={openTab} />
       </div>
       <div className="rg-inspector-body vc-scroll">
         {tab === 'shape' ? (
@@ -364,6 +424,8 @@ function ObjectPanel({ design, layout, kind, selected, onUpdate, onSetElements, 
           </>
         ) : tab === 'text' ? (
           <TextFields key={ids.join()} selected={selected} onUpdate={onUpdate} />
+        ) : tab === 'motion' ? (
+          <ObjectMotionFields design={design} page={page} selected={selected} {...motion} onDesignChange={onDesignChange} onPageChange={onPageChange} />
         ) : (
           <Section title="Quand l'afficher" open>
             <p className="rg-hint">Seulement dans « {layoutLabel(layout)} ». Pour l’avoir ailleurs : Ctrl+C, ouvrez l’autre onglet, puis Ctrl+V.</p>

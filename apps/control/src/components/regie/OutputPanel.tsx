@@ -227,6 +227,20 @@ export function OutputPanel({
             <Palette className="rg-icon-sm" aria-hidden="true" />
             Police, taille et position du texte
           </button>
+          <div className="rg-form-row">
+            <span>Animations</span>
+            <Combobox
+              fullWidth
+              ariaLabel={`Profil d'animation de ${stage.name}`}
+              value={stage.output.motion ?? 'auto'}
+              options={[
+                { value: 'auto', label: 'Automatique', description: `Profil ${stage.output.transparent ? 'OBS' : 'Écran'}, selon le fond` },
+                { value: 'screen', label: 'Écran', description: 'Réglages de la salle' },
+                { value: 'obs', label: 'OBS', description: 'Réglages de la vidéo' },
+              ]}
+              onChange={(motion) => onUpdateStage(stage.id, { output: { ...stage.output, motion: motion === 'auto' ? null : (motion as 'screen' | 'obs') } })}
+            />
+          </div>
         </Section>
 
         <Section title="Plein écran" open>

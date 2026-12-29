@@ -1,4 +1,4 @@
-import type { ThemeConfig, BackgroundImageFit, WatermarkPosition } from './types.js'
+import type { ThemeConfig, BackgroundImageFit } from './types.js'
 import { verseCastAssetUrl } from './urls.js'
 
 export const BACKGROUND_IMAGE_FIT_OPTIONS: Array<{ id: BackgroundImageFit; label: string }> = [

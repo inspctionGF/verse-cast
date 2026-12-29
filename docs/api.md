@@ -248,9 +248,21 @@ Adresses OSC : `/versecast/suivant`, `/versecast/precedent`, `/versecast/deroule
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/api/catalog` | Manifeste, état installé et erreur éventuelle |
-| POST | `/api/catalog/import` | `{ "songbooks": ["id"], "bibles": ["id"] }` télécharge et importe |
+| POST | `/api/catalog/import` | `{ "songbooks": ["id"], "bibles": ["id"] }` télécharge et importe ; `?progress=1` renvoie l’avancement en NDJSON |
 
 L’adresse du manifeste est `CATALOG_URL` (par défaut `https://versecast.tech/catalogue/`).
+
+## Sauvegarde
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/api/backup?folder=…` | Contenu à sauvegarder (chants, bibles, médias, services, réglages) et état du dossier choisi |
+| POST | `/api/backup` | `{ "folder": "…", "categories": { "songs": "keep" \| "clean", … } }` écrit la sauvegarde et son manifeste |
+| POST | `/api/backup/restore` | `{ "folder": "…", "categories": ["songs", …] }` copie d’abord les données actuelles dans un dossier de sécurité, puis restaure la sélection |
+
+Le dossier contient `sauvegarde.json` (manifeste) et un sous-dossier par catégorie : `chants/`, `bibles/`, `medias/`, `services/`, `reglages/`. Les chemins viennent uniquement de ces noms fixes ; un dossier déjà rempli par d’autres fichiers, ou placé dans les données de VerseCast, est refusé.
+
+`POST /api/backup?progress=1` et `POST /api/backup/restore?progress=1` répondent en NDJSON : une ligne `{ "type": "progress", "progress": { "task", "label", "fraction", "loaded?", "total?" } }` par avancement, puis `{ "type": "result", "result": … }` ou `{ "type": "error", "error": "…" }`.
 
 ## NDI et préférences
 

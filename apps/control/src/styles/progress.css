@@ -1,0 +1,129 @@
+/* Barre de progression des tâches longues : sauvegarde, restauration, import du catalogue. */
+.tp {
+  display: grid;
+  gap: 0.4375rem;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: var(--rg-radius-item);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rg-select) 8%, transparent), transparent 60%),
+    var(--rg-fill);
+  padding: 0.625rem 0.75rem;
+  box-shadow: var(--rg-float);
+}
+
+.tp-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tp-icon {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--rg-select-line);
+  border-radius: 50%;
+  background: var(--rg-select-wash);
+  color: var(--rg-select-ink);
+}
+
+.tp-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--rg-ink);
+  font-size: var(--rg-text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tp-percent {
+  flex-shrink: 0;
+  color: var(--rg-ink-2);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tp-track {
+  position: relative;
+  height: 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: 999px;
+  background: var(--rg-well);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.tp-fill {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-width: 0.5rem;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--rg-select), var(--rg-signal));
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--rg-signal) 50%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.35);
+  transition: width 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.tp-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgb(255 255 255 / 0.5) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: tp-sheen 1.35s linear infinite;
+}
+
+.tp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-xs);
+}
+
+.tp-detail {
+  font-variant-numeric: tabular-nums;
+}
+
+.tp-spin {
+  flex-shrink: 0;
+  color: var(--rg-signal);
+  animation: tp-turn 0.9s linear infinite;
+}
+
+@keyframes tp-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes tp-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-fill {
+    transition: none;
+  }
+
+  .tp-fill::after {
+    animation: none;
+    opacity: 0;
+  }
+
+  .tp-spin {
+    animation: none;
+  }
+}

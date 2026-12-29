@@ -2,17 +2,20 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BookOpen, Frame, Link2, Music, Redo2, RotateCcw, Save, SaveAll, Trash2, Undo2, Unlink } from 'lucide-react'
 import {
   canvasFromTheme,
+  MOTION_PROFILES,
+  motionProfileOf,
   resolveContentTheme,
   suggestUniqueThemeName,
   withContentTheme,
   type ContentKind,
+  type MotionProfileId,
   type StageConfig,
   type ThemeConfig,
   type ThemePreset,
 } from '@verse-cast/shared'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useUndoable } from '../../hooks/useUndoable'
-import { deleteTheme, discardStageTheme, previewStageTheme, saveCustomTheme, setStageTheme, updateCustomTheme } from '../../lib/api'
+import { deleteTheme, discardStageTheme, previewStageTheme, saveCustomTheme, setStageTheme, updateCustomTheme, updateStage } from '../../lib/api'
 import { PreviewStage } from '../PreviewStage'
 import { Switch } from '../regie/Switch'
 import { CanvasEditor } from './CanvasEditor'
@@ -23,6 +26,10 @@ import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface DesignWorkspaceProps {
   stage: StageConfig
+  /** Toutes les sorties, pour dire laquelle se sert d'un profil d'animation. */
+  stages: StageConfig[]
+  profile: MotionProfileId
+  onProfileChange: (profile: MotionProfileId) => void
   presets: ThemePreset[]
   initialTheme: ThemeConfig
   /** Des modifications d'une séance précédente attendent d'être enregistrées. */
@@ -32,12 +39,14 @@ interface DesignWorkspaceProps {
   kind: ContentKind
   onKindChange: (kind: ContentKind) => void
   onReload: () => Promise<void>
+  /** Relit les sorties sans rouvrir le thème : les modifications en cours restent. */
+  onRefreshStages: () => Promise<unknown>
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 const SYNC_DELAY_MS = 120
 
-export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initialLive, kind, onKindChange, onReload, notify }: DesignWorkspaceProps) {
+export function DesignWorkspace({ stage, stages, profile, onProfileChange, presets, initialTheme, hasDraft, initialLive, kind, onKindChange, onReload, onRefreshStages, notify }: DesignWorkspaceProps) {
   const draft = useUndoable(() => initialTheme)
   const { confirm } = useDialogs()
   const theme = draft.value
@@ -58,6 +67,16 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
   const design = useMemo(() => style.canvas ?? canvasFromTheme(style), [style])
   const classic = !style.canvas
   const transparent = stage.output.transparent || Boolean(theme.outputTransparent)
+
+  const profileNote = useMemo(() => {
+    if (motionProfileOf(stage.output, transparent) === profile) return null
+    const users = stages.filter((item) => item.id !== stage.id && item.role !== 'horloge' && motionProfileOf(item.output) === profile)
+    const { label } = MOTION_PROFILES.find(({ id }) => id === profile)!
+    if (users.length === 0) return `${stage.name} joue l’autre profil, et aucune sortie ne joue « ${label} ».`
+    const apart = users.filter((item) => item.themeId !== stage.themeId)
+    if (apart.length === 0) return `Joué par ${users.map((item) => item.name).join(', ')}, après l’enregistrement.`
+    return `${apart.map((item) => item.name).join(', ')} : un autre thème y est choisi. Prenez aussi celui-ci dans Sorties pour y voir ces animations.`
+  }, [stage, stages, profile, transparent])
 
   // --- Brouillon : gardé par le serveur, montré sur la sortie seulement en direct. ---
 
@@ -135,6 +154,20 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
       await setStageTheme(stage.id, created.preset.id)
       return `Thème « ${name} » créé.`
     })
+
+  const makeTransparent = async () => {
+    const accepted = await confirm({ title: `Rendre « ${stage.name} » transparente ?`, message: 'Le fond de ses thèmes disparaît aussitôt : seuls les objets restent, par-dessus la caméra. À réserver à OBS, vMix ou NDI, pas à un projecteur.', confirmLabel: 'Rendre transparente' })
+    if (!accepted) return
+    try {
+      await updateStage(stage.id, { output: { ...stage.output, transparent: true } })
+      await onRefreshStages()
+      // Le brouillon porte la transparence de la sortie telle qu'elle était à l'ouverture.
+      draft.set({ ...theme, outputTransparent: true })
+      notify(`« ${stage.name} » est transparente.`, 'success')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Réglage impossible.', 'error')
+    }
+  }
 
   const discard = async () => {
     if (!(await confirm({ title: 'Abandonner les modifications ?', message: 'Le thème reviendra à sa version enregistrée.', confirmLabel: 'Abandonner', danger: true }))) return
@@ -256,6 +289,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
           style={style}
           design={design}
           transparent={transparent}
+          onMakeTransparent={() => void makeTransparent()}
           alternate={alternate}
           header={header}
           status={status}
@@ -278,6 +312,7 @@ export function DesignWorkspace({ stage, presets, initialTheme, hasDraft, initia
           onChange={(canvas, burst) => setStyle({ ...style, canvas }, burst)}
           onStyleChange={(patch, burst) => setStyle({ ...style, ...patch }, burst)}
           onPlayTransition={() => setAlternate((value) => !value)}
+          motion={{ profile, onProfileChange, profileNote }}
           notify={notify}
         />
         {dialog}

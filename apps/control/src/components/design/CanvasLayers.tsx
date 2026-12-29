@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Eye, EyeOff, Image, Lock, LockOpen, Type } from 'lucide-react'
 import type { CanvasElement } from '@verse-cast/shared'
+import { useReorder } from '../../hooks/useReorder'
+import { reordered } from '../../lib/reorder'
+import { DropSlot } from '../DropSlot'
 import { CANVAS_SHAPES } from './canvas-shapes'
 
 interface CanvasLayersProps {
@@ -19,20 +22,12 @@ const iconOf = (element: CanvasElement) =>
 /** Calques, celui de devant en premier. */
 export function CanvasLayers({ elements, selection, shownIds, onSelect, onReorder, onPatch }: CanvasLayersProps) {
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [dropId, setDropId] = useState<string | null>(null)
-
-  const drop = (targetId: string) => {
-    const moved = elements.find((element) => element.id === dragId)
-    const from = elements.findIndex((element) => element.id === dragId)
-    const to = elements.findIndex((element) => element.id === targetId)
-    setDragId(null)
-    setDropId(null)
-    if (!moved || from === to) return
-    const next = elements.filter((element) => element !== moved)
-    next.splice(to, 0, moved)
-    onReorder(next)
-  }
+  // Le calque de devant est en haut : la liste se lit à l'envers du dessin.
+  const rows = [...elements].reverse()
+  const { listRef, itemProps, slot } = useReorder<HTMLUListElement>({
+    ids: rows.map((element) => element.id),
+    onMove: (id, to) => onReorder(reordered(rows, rows.findIndex((element) => element.id === id), to).reverse()),
+  })
 
   return (
     <aside className="rg-panel rg-canvas-layers" aria-label="Objets">
@@ -43,33 +38,15 @@ export function CanvasLayers({ elements, selection, shownIds, onSelect, onReorde
       {elements.length === 0 ? (
         <p className="rg-empty">Page vide. Ajoutez un texte, une forme ou une variable.</p>
       ) : (
-        <ul className="vc-scroll">
-          {[...elements].reverse().map((element) => {
+        <ul ref={listRef} className="vc-scroll">
+          {rows.map((element) => {
             const Icon = iconOf(element)
             return (
               <li
                 key={element.id}
                 data-selected={selection.includes(element.id) || undefined}
                 data-off={!shownIds.has(element.id) || undefined}
-                data-drop={(dropId === element.id && dragId !== element.id) || undefined}
-                draggable={renaming !== element.id}
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move'
-                  setDragId(element.id)
-                }}
-                onDragEnd={() => {
-                  setDragId(null)
-                  setDropId(null)
-                }}
-                onDragOver={(event) => {
-                  if (!dragId) return
-                  event.preventDefault()
-                  setDropId(element.id)
-                }}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  drop(element.id)
-                }}
+                {...itemProps(element.id)}
               >
                 {renaming === element.id ? (
                   <input
@@ -131,6 +108,7 @@ export function CanvasLayers({ elements, selection, shownIds, onSelect, onReorde
               </li>
             )
           })}
+          <DropSlot box={slot} />
         </ul>
       )}
     </aside>

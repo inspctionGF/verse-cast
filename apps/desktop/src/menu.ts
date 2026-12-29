@@ -24,6 +24,7 @@ export interface ApplicationMenuOptions {
   reloadOutput: () => void
   openServiceFile: () => void
   openPreferences: () => void
+  openBackup: () => void
   openAbout: () => void
   openDocs: (path?: string) => void
   checkForUpdates: () => void
@@ -89,6 +90,7 @@ function buildActionHandlers(options: ApplicationMenuOptions): Record<string, ()
   return {
     'file.open-service': () => options.openServiceFile(),
     'file.preferences': () => options.openPreferences(),
+    'file.backup': () => options.openBackup(),
     'file.quit': () => options.requestQuit(),
     'file.close-window': () => focusedWindow()?.close(),
     'edit.undo': () => focusedWebContents()?.undo(),
@@ -140,7 +142,7 @@ function buildActionHandlers(options: ApplicationMenuOptions): Record<string, ()
   }
 }
 
-function buildMenuSections(options: ApplicationMenuOptions): MenuSectionDef[] {
+function buildMenuSections(): MenuSectionDef[] {
   const isMac = process.platform === 'darwin'
 
   const openService: MenuItemDef = { id: 'file.open-service', label: 'Ouvrir un service…', accelerator: 'CmdOrCtrl+O' }
@@ -149,6 +151,7 @@ function buildMenuSections(options: ApplicationMenuOptions): MenuSectionDef[] {
         openService,
         'separator',
         { id: 'file.preferences', label: 'Préférences…', accelerator: 'CmdOrCtrl+,' },
+        { id: 'file.backup', label: 'Sauvegarde…' },
         'separator',
         { id: 'file.close-window', label: 'Fermer la fenêtre' },
       ]
@@ -156,6 +159,7 @@ function buildMenuSections(options: ApplicationMenuOptions): MenuSectionDef[] {
         openService,
         'separator',
         { id: 'file.preferences', label: 'Préférences…', accelerator: 'CmdOrCtrl+,' },
+        { id: 'file.backup', label: 'Sauvegarde…' },
         'separator',
         { id: 'file.quit', label: 'Quitter', accelerator: 'Alt+F4' },
       ]
@@ -286,7 +290,7 @@ export function runDesktopMenuAction(actionId: string): void {
 
 export function installApplicationMenu(options: ApplicationMenuOptions): void {
   actionHandlers = buildActionHandlers(options)
-  cachedSections = buildMenuSections(options)
+  cachedSections = buildMenuSections()
 
   const isMac = process.platform === 'darwin'
   const template: MenuItemConstructorOptions[] = []

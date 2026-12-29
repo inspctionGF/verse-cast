@@ -3,6 +3,8 @@ import { Clapperboard, Clock, FileDown, Heading, Hourglass, ImagePlus, Megaphone
 import { MAX_ITEM_MINUTES, planService, serviceItemKind, type AgendaVerseItem, type StageConfig } from '@verse-cast/shared'
 import type { ServiceEditorState } from '../../hooks/useServiceEditor'
 import { formatMinutes, readDraggedItem, SERVICE_DRAG_TYPE } from '../../lib/service-items'
+import { useReorder } from '../../hooks/useReorder'
+import { DropSlot } from '../DropSlot'
 import { ContentIcon } from '../regie/ContentIcon'
 
 interface ServiceEditorProps {
@@ -17,7 +19,8 @@ interface ServiceEditorProps {
   onClose: () => void
 }
 
-const MOVE_TYPE = 'application/x-versecast-move'
+/** Place ouverte pour un chant ou un verset qui arrive de la recherche. */
+const ROOM_PX = 44
 const blank = { translation: '', dual: false }
 
 const KIND_ICONS = { section: Heading, step: Clock, card: Megaphone } as const
@@ -40,8 +43,7 @@ export function ServiceEditor({ editor, stages, busy, onSelect, onAddMedia, onSa
   const { problems, saveState, selectedId } = editor
   const content = editor.content!
   const { items } = content
-  const [dropAt, setDropAt] = useState<number | null>(null)
-  const [dragging, setDragging] = useState<string | null>(null)
+  const [incoming, setIncoming] = useState<{ at: number; y: number; width: number } | null>(null)
   const plan = planService(content)
   const playable = items.filter((item) => !item.kind).length
   const issues = Object.keys(problems).filter((id) => items.some((item) => item.id === id)).length
@@ -52,23 +54,30 @@ export function ServiceEditor({ editor, stages, busy, onSelect, onAddMedia, onSa
   }
   const add = (item: AgendaVerseItem) => editor.insert([item])
 
-  function handleDragOver(event: DragEvent, index: number) {
-    const { types } = event.dataTransfer
-    if (!types.includes(MOVE_TYPE) && !types.includes(SERVICE_DRAG_TYPE)) return
+  // `moveItem` attend une place comptée avant le retrait de l'élément.
+  const { listRef, itemProps, slot } = useReorder<HTMLOListElement>({
+    ids: items.map((item) => item.id!),
+    onMove: (id, to) => editor.moveItem(id, to > items.findIndex((item) => item.id === id) ? to + 1 : to),
+  })
+
+  /** Bords des rangées au repos : `offsetTop` ignore l'écart déjà ouvert, la place visée ne tremble pas. */
+  const rowsOf = () => [...listRef.current!.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.reorder !== undefined)
+  function handleDragOver(event: DragEvent) {
+    if (!event.dataTransfer.types.includes(SERVICE_DRAG_TYPE)) return
     event.preventDefault()
-    event.stopPropagation()
-    const { top, height } = event.currentTarget.getBoundingClientRect()
-    setDropAt(index < items.length && event.clientY > top + height / 2 ? index + 1 : index)
+    const list = listRef.current!
+    const y = event.clientY - list.getBoundingClientRect().top - list.clientTop + list.scrollTop
+    const rows = rowsOf()
+    const at = rows.filter((row) => row.offsetTop + row.offsetHeight / 2 < y).length
+    const before = rows[at - 1]
+    setIncoming({ at, y: rows[at]?.offsetTop ?? (before ? before.offsetTop + before.offsetHeight : 4), width: list.clientWidth - 8 })
   }
 
   function handleDrop(event: DragEvent) {
     event.preventDefault()
-    event.stopPropagation()
-    const moved = event.dataTransfer.getData(MOVE_TYPE)
     const dropped = readDraggedItem(event.dataTransfer)
-    if (moved) editor.moveItem(moved, dropAt ?? items.length)
-    else if (dropped) editor.insert([dropped], dropAt ?? items.length)
-    setDropAt(null)
+    if (dropped) editor.insert([dropped], incoming?.at ?? items.length)
+    setIncoming(null)
   }
 
   function handleKeyDown(event: KeyboardEvent, item: AgendaVerseItem, index: number) {
@@ -161,37 +170,30 @@ export function ServiceEditor({ editor, stages, busy, onSelect, onAddMedia, onSa
       </div>
 
       <ol
+        ref={listRef}
         className="rg-service-list vc-scroll"
+        data-receiving={incoming !== null || undefined}
         aria-label="Contenu du service"
-        onDragOver={(event) => handleDragOver(event, items.length)}
+        // La rangée sous le pointeur change quand la place s'ouvre : l'entrée doit être acceptée elle aussi.
+        onDragEnter={handleDragOver}
+        onDragOver={handleDragOver}
         onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null)
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIncoming(null)
         }}
         onDrop={handleDrop}
       >
         {items.map((item, index) => {
           const { at, sectionMinutes } = plan.rows[index]!
           const problem = problems[item.id!]
+          const reorder = itemProps(item.id!)
           return (
             <li
               key={item.id}
               className="rg-service-row"
               data-kind={serviceItemKind(item)}
               data-selected={selectedId === item.id || undefined}
-              data-dragging={dragging === item.id || undefined}
-              data-drop={dropAt === index ? 'before' : dropAt === items.length && index === items.length - 1 ? 'after' : undefined}
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = 'move'
-                event.dataTransfer.setData(MOVE_TYPE, item.id!)
-                setDragging(item.id!)
-              }}
-              onDragEnd={() => {
-                setDragging(null)
-                setDropAt(null)
-              }}
-              onDragOver={(event) => handleDragOver(event, index)}
-              onDrop={handleDrop}
+              {...reorder}
+              style={incoming && index >= incoming.at ? { translate: `0 ${ROOM_PX}px` } : reorder.style}
             >
               <button
                 id={`service-${item.id}`}
@@ -235,7 +237,8 @@ export function ServiceEditor({ editor, stages, busy, onSelect, onAddMedia, onSa
             </li>
           )
         })}
-        {items.length === 0 ? <li className="rg-empty">Ajoutez une partie, ou cherchez un premier chant ou verset.</li> : null}
+        <DropSlot box={incoming ? { x: 4, y: incoming.y, width: incoming.width, height: ROOM_PX - 4 } : slot} />
+        {items.length === 0 && !incoming ? <li className="rg-empty">Ajoutez une partie, ou cherchez un premier chant ou verset.</li> : null}
       </ol>
     </div>
   )

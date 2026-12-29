@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Timer, TimerReset } from 'lucide-react'
+import { Clock, Timer, TimerReset } from 'lucide-react'
 import { useSessionState } from '../../hooks/useSessionState'
 import { Tooltip } from '../Tooltip'
 
@@ -26,6 +26,7 @@ export function ServiceClock() {
 
   return (
     <div className="rg-clock">
+      <Clock className="rg-icon" aria-hidden="true" />
       <time>{CLOCK_FORMAT.format(now)}</time>
       <Tooltip label={label}>
         <button

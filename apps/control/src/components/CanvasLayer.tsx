@@ -41,7 +41,7 @@ const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' })
 const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 /** Heure et minuteur. Le public voit 00:00, jamais le dépassement. */
-function useLiveValues(design: CanvasDesign, clock: DisplayState['clock']) {
+export function useLiveValues(design: CanvasDesign, clock: DisplayState['clock']) {
   const ticking = canvasIsTicking(design)
   const [now, setNow] = useState(() => Date.now())
   const [offset, setOffset] = useState(() => (clock ? clock.serverNow - Date.now() : 0))
@@ -166,7 +166,7 @@ const isFillBlurred = (fill: CanvasFill) => fill.type === 'image' && hasImageBlu
 
 function fillStyle(fill: CanvasFill): CSSProperties {
   if (fill.type === 'none') return {}
-  if (fill.type === 'solid') return { backgroundColor: hexToRgba(fill.color, fill.opacity) }
+  if (fill.type === 'solid') return { backgroundColor: `var(--vc-motion-fill, ${hexToRgba(fill.color, fill.opacity)})` }
   if (fill.type === 'gradient') {
     return { backgroundImage: `linear-gradient(${fill.angle}deg, ${hexToRgba(fill.from, fill.opacity)}, ${hexToRgba(fill.to, fill.opacity)})` }
   }
@@ -196,10 +196,11 @@ function FillMedia({ fill }: { fill: CanvasFill }) {
   )
 }
 
-const radiusOf = (element: CanvasElement) => (element.shape === 'ellipse' ? '50%' : element.radius)
+/** Les variables `--vc-motion-…` n'existent que pendant une animation par images clés. */
+const radiusOf = (element: CanvasElement) => (element.shape === 'ellipse' ? '50%' : `var(--vc-motion-radius, ${element.radius}px)`)
 
 /** Découpe du remplissage : sa forme, puis ses bords fondus. */
-function outlineOf(element: CanvasElement): CSSProperties {
+export function outlineOf(element: CanvasElement): CSSProperties {
   const polygon = CANVAS_POLYGONS[element.shape]
   const mask = edgeFadeCss(element.edgeFade)
   return {
@@ -209,7 +210,7 @@ function outlineOf(element: CanvasElement): CSSProperties {
   }
 }
 
-function ShapeLayer({ element }: { element: CanvasElement }) {
+export function ShapeLayer({ element }: { element: CanvasElement }) {
   const { fill, stroke, shadow } = element
   const polygon = CANVAS_POLYGONS[element.shape]
   if (fill.type === 'none' && stroke.width === 0) return null
@@ -266,7 +267,7 @@ function FollowText({ follow, content }: { follow: CanvasFollow; content: string
 const AVERAGE_CHARACTER = 0.52
 const LINE_SIDE: Partial<Record<CanvasText['align'], string>> = { left: 'flex-start', right: 'flex-end' }
 
-function TextLayer({ text, content, following, zone }: { text: CanvasText; content: string; following?: string; zone?: { top: number; height: number } }) {
+export function TextLayer({ text, content, following, zone }: { text: CanvasText; content: string; following?: string; zone?: { top: number; height: number } }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const { fit, size } = text
 
@@ -330,7 +331,7 @@ function TextLayer({ text, content, following, zone }: { text: CanvasText; conte
           width: '100%',
           ...(text.lineLength ? { maxWidth: `${text.lineLength * AVERAGE_CHARACTER}em`, alignSelf: LINE_SIDE[text.align] ?? 'center', textWrap: 'balance' as const } : {}),
           margin: 0,
-          color: text.color,
+          color: `var(--vc-motion-text, ${text.color})`,
           fontFamily: text.fontFamily,
           fontSize: size,
           fontStyle: text.italic ? 'italic' : 'normal',

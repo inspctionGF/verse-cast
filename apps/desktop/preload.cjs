@@ -34,6 +34,12 @@ contextBridge.exposeInMainWorld('verseCastDesktop', {
   openDocs() {
     return ipcRenderer.invoke('desktop:open-docs')
   },
+  pickFolder(options) {
+    return ipcRenderer.invoke('desktop:pick-folder', options)
+  },
+  openFolder(path) {
+    return ipcRenderer.invoke('desktop:open-folder', path)
+  },
   getNdiInfo() {
     return ipcRenderer.invoke('desktop:ndi-get-info')
   },

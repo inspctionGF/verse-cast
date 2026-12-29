@@ -1,5 +1,5 @@
 import type { ThemeConfig, ThemeDraft, ThemePreset } from '@verse-cast/shared'
-import { BUILTIN_THEME_PRESETS, DEFAULT_THEME, getThemePreset } from '@verse-cast/shared'
+import { BUILTIN_THEME_PRESETS, DEFAULT_THEME, getThemePreset, rebaseMotion, splitLayouts } from '@verse-cast/shared'
 import { readSettingsFile, writeSettingsFile } from './file.js'
 
 function readSettings() {
@@ -125,6 +125,15 @@ export function saveCustomTheme(name: string, theme: ThemeConfig): ThemePreset {
   return preset
 }
 
+type Drawn = Pick<ThemeConfig, 'canvas'>
+
+/** Le profil d'animation qu'un brouillon n'a pas touché suit le thème enregistré. */
+function followSavedMotion(draft: ThemeConfig, before: ThemeConfig, saved: ThemeConfig): ThemeConfig {
+  const rebase = <Style extends Drawn>(own: Style, old: Drawn | null | undefined, next: Drawn | null | undefined): Style =>
+    own.canvas && old?.canvas && next?.canvas ? { ...own, canvas: rebaseMotion(splitLayouts(own.canvas), splitLayouts(old.canvas), splitLayouts(next.canvas)) } : own
+  return { ...rebase(draft, before, saved), ...(draft.song ? { song: rebase(draft.song, before.song, saved.song) } : {}) }
+}
+
 export function updateCustomTheme(
   id: string,
   name: string,
@@ -144,7 +153,9 @@ export function updateCustomTheme(
     theme: themeData,
   }
 
+  const before = settings.customThemes[index]!.theme
   settings.customThemes[index] = preset
+  settings.stageThemeDrafts = settings.stageThemeDrafts?.map((draft) => (draft.themeId === id ? { ...draft, theme: followSavedMotion(draft.theme, before, themeData) } : draft))
 
   settings.themeDraft = null
   writeSettings(settings)

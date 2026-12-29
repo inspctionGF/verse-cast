@@ -1,5 +1,7 @@
+import { withCameraSpace } from './canvas-camera.js'
 import type { SongbookEntry } from './song-types.js'
 import type { EdgeFade } from './edge-fade.js'
+import type { DesignMotion, ElementMotion, MotionProfileId } from './canvas-motion.js'
 import type { ImageAdjust } from './image-adjust.js'
 import type { ImageBlur } from './image-blur.js'
 import { getActiveBackgroundVariant } from './theme-background-variants.js'
@@ -120,14 +122,26 @@ export interface CanvasElement {
   /** Bords du remplissage qui s'effacent ; le texte et le contour restent entiers. */
   edgeFade?: EdgeFade | null
   text: CanvasText | null
+  /** Entrée et sortie, par profil. Absent : aucune animation. */
+  motion?: Partial<Record<MotionProfileId, ElementMotion>> | null
 }
 
 /** Dessin libre d'une diapositive. L'ordre de la liste est celui des calques, du fond vers l'avant. */
+/** Part de la page laissée à la caméra. */
+export interface CameraSpace {
+  side: 'left' | 'right'
+  share: 'third' | 'half' | 'twoThirds'
+}
+
 export interface CanvasDesign {
   background: CanvasFill
   /** Absent : `DEFAULT_LONG_FROM`. */
   longFrom?: number
   elements: CanvasElement[]
+  /** Absent : la transition du thème, comme avant. */
+  motion?: Partial<Record<MotionProfileId, DesignMotion>> | null
+  /** Absent : les objets ont toute la page. */
+  camera?: CameraSpace | null
 }
 
 // --- Variables --------------------------------------------------------------------------------
@@ -424,10 +438,29 @@ const label = (name: string, content: string, box: [x: number, y: number, width:
 const solid = (color: string, opacity = 1): CanvasFill => ({ type: 'solid', color, opacity })
 const gradient = (from: string, to: string, angle: number, opacity = 1): CanvasFill => ({ type: 'gradient', from, to, angle, opacity })
 
+/** Texte à côté de la caméra : dessiné pleine page, puis serré dans sa moitié. */
+const besideCamera = (side: CameraSpace['side']) => () =>
+  withCameraSpace(
+    {
+      background: gradient('#14213d', '#0b1220', 170),
+      elements: [
+        createCanvasElement({ name: 'Filet', x: 150, y: 150, width: 200, height: 8, radius: 4, fill: solid('#f2a93b') }),
+        label('Référence', '{{reference}}', [150, 180, 1620, 80], { size: 44, align: 'left', color: '#f2a93b' }),
+        label('Texte', '{{texte}}', [150, 290, 1620, 620], { size: 68, align: 'left' }, { when: 'single' }),
+        label('Texte, langue 1', '{{texte}}', [150, 290, 1620, 310], { size: 52, align: 'left' }, { when: 'dual' }),
+        label('Texte, langue 2', '{{texte2}}', [150, 630, 1620, 280], { size: 44, weight: 400, align: 'left', color: '#c9d4e6' }, { when: 'dual' }),
+        label('Traduction', '{{traduction}}  {{traduction2}}', [150, 950, 1620, 46], { size: 26, align: 'left', color: '#8fa3c4' }),
+      ],
+    },
+    { side, share: 'half' },
+  )
+
 export interface CanvasTemplate {
   id: string
   name: string
   create: () => CanvasDesign
+  /** Modèle qui n'a de sens que sur tous les onglets à la fois. */
+  wholePage?: boolean
 }
 
 /** Points de départ. Chacun sert aux versets comme aux chants, dans une ou deux langues. */
@@ -462,6 +495,8 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
       ],
     }),
   },
+  { id: 'camera-droite', name: 'Texte et caméra à droite', wholePage: true, create: besideCamera('right') },
+  { id: 'camera-gauche', name: 'Texte et caméra à gauche', wholePage: true, create: besideCamera('left') },
   {
     id: 'colonnes',
     name: 'Deux colonnes',

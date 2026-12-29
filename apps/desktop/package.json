@@ -158,15 +158,14 @@
     "koffi": "^2.16.2"
   },
   "devDependencies": {
-    "@electron/rebuild": "^3.7.2",
-    "@stagetimerio/grandiose": "^0.2.0",
+    "@electron/rebuild": "^4.2.1",
+    "@stagetimerio/grandiose": "~0.2.0",
     "@types/node": "^22.14.0",
     "@verse-cast/server": "*",
     "cross-env": "^7.0.3",
     "electron": "45.8.1",
-    "electron-builder": "^26.0.12",
-    "sharp": "^0.34.5",
-    "to-ico": "^1.1.5",
+    "electron-builder": "^26.18.1",
+    "sharp": "^0.35.6",
     "typescript": "^5.8.3",
     "wait-on": "^9.0.10"
   }

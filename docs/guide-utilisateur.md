@@ -294,6 +294,8 @@ Pour créer une source dans OBS :
 
 Pour un panneau de commande dans OBS, ouvrez **Dock de navigateur personnalisé** et collez l’adresse `/dock` fournie par **Préférences → Appareils** ou par le dialogue OBS. Le dock est réservé aux connexions locales.
 
+Pour montrer le texte **à côté** de la caméra plutôt que par-dessus, utilisez **Espace caméra** dans Design : voir le [guide OBS](OBS.fr.md#texte-et-camera-cote-a-cote).
+
 ### NDI
 
 L’envoi NDI nécessite l’application bureau et le module NDI. Dans **Préférences → NDI** :
@@ -366,6 +368,58 @@ Dans **Canevas**, les onglets en haut à droite sont des arrangements **indépen
 - Sur un écran public, un onglet **Vide** dessiné remplace l’écran d’accueil VerseCast, sauf au démarrage ou si vous l’avez réglé vous-même dans **Sorties**.
 
 Un thème plus ancien garde son aspect : ses objets sont présents dans chaque onglet où ils apparaissaient déjà. Supprimez-les là où vous n’en voulez pas.
+
+### Animer l’entrée et la sortie
+
+Chaque objet du canevas peut entrer et sortir à sa façon : fondu, glissement, échelle, volet ou flou.
+
+1. Sélectionnez un objet, puis ouvrez l’onglet **Animation**.
+2. Choisissez **Entrée** ou **Sortie**, le type, la direction, la durée et le délai.
+3. Ouvrez **Courbe** pour prendre une courbe prête ou déplacer les deux points. **Enregistrer** garde la vôtre pour les autres thèmes.
+4. Le bouton **Animations**, sous la page, montre le déroulé : glissez une barre pour le délai, son bord droit pour la durée. **Ensemble**, **À la suite** et **En cascade** règlent les départs d’un coup.
+5. **Aperçu**, au-dessus de la page, ou la touche **Espace** joue tout sur le canevas : entrée, verset suivant, sortie. Les poignées disparaissent pendant la lecture ; **Échap** ou un clic l’arrête.
+6. Sous la page, **Entrée**, **Verset suivant**, **Sortie** et **Tout jouer** montrent le résultat, tel que la sortie le jouera.
+
+| Moment | Ce qui se joue |
+| --- | --- |
+| Premier contenu après un écran vide | L’entrée, une seule fois |
+| Verset ou diapositive qui suit | Le texte change, l’entrée ne se rejoue pas |
+| Verset puis chant, avec des dessins séparés | La sortie de l’un et l’entrée de l’autre |
+| **Vider le programme** | La sortie |
+| **Écran noir**, envoi en **Coupe** | Rien : le changement est immédiat |
+
+**Écran** et **OBS** sont deux profils du même thème, réglés séparément. Une sortie transparente joue **OBS**, les autres **Écran** ; **Sorties → Animations** permet d’en décider autrement, par exemple pour une sortie Chromakey. **Copier vers le profil…** reprend tous les réglages dans l’autre. Les deux sorties doivent utiliser ce thème.
+
+#### Images clés
+
+Pour régler chaque propriété à son rythme :
+
+1. Sélectionnez un objet. Dans l’onglet **Animation**, choisissez le type **Images clés**.
+2. À la question **Que voulez-vous animer ?**, choisissez une propriété : position, taille, échelle, rotation, opacité, couleur, arrondi, volet ou flou. Sa première image clé s’ouvre.
+3. Réglez l’objet **directement sur la page** : déplacez-le, redimensionnez-le, tournez-le. Ou tapez les valeurs dans le panneau de l’image clé, à droite. L’image clé retient tout.
+4. Cliquez sur un autre losange du déroulé pour régler un autre instant. **Terminer** ou **Échap** revient à la page normale.
+
+**Auto-key** va plus vite : activez-le, glissez la tête de lecture sur la règle du temps, puis changez l’objet. Chaque réglage crée une image clé à cet instant.
+
+Dans le déroulé : double-clic sur une piste pour ajouter une image clé, glisser pour la déplacer, **Ctrl+D** pour la dupliquer, **Suppr** pour l’enlever, clic sur un trait pour sa courbe.
+
+#### Supprimer une animation
+
+- **Une image clé** : cliquez dessus, puis **Suppr**. La voisine, sur la même piste, est choisie à son tour. Pendant ce réglage, **Suppr** n’enlève jamais l’objet.
+- **Un instant entier** : la corbeille du panneau de l’image clé.
+- **Une piste** : la croix à côté de son nom.
+- **L’entrée, la sortie ou la réaction d’un objet** : la corbeille de sa ligne dans le déroulé, ou **Supprimer l’entrée** dans l’onglet **Animation**.
+- **Tout** : **Supprimer toutes ses animations** pour un objet ; sans sélection, **Supprimer toutes les animations** pour la page.
+
+**Ctrl+Z** rétablit chaque suppression.
+
+Régler la fin d’une entrée règle aussi ce qui reste à l’écran. Une valeur posée après la fin prolonge l’animation.
+
+Un losange creux porte la valeur de l’objet au repos : la fin d’une entrée, le début d’une sortie. Pour la changer, modifiez l’objet lui-même. Le texte garde sa taille finale pendant que son cadre s’ouvre ; pour l’agrandir, animez **Échelle**.
+
+**Verset suivant** anime un objet resté à l’écran, par exemple une légère impulsion, sans rejouer son entrée.
+
+Élastique et Rebond ne sont pas proposés pour un fondu ou un flou. Un thème en mode **Simple** garde sa transition habituelle.
 
 ### Limiter la longueur des lignes
 
@@ -481,6 +535,24 @@ Le menu du bureau propose **Afficher le moniteur pasteur** et **Masquer le monit
 - **Préférences → Commandes → OSC** : limite de messages, réception réservée à cet ordinateur et retour de l’état de l’antenne vers votre console.
 - **Préférences → À propos → Journal des actions** : envois et changements depuis l’ouverture de VerseCast. Il s’efface à la fermeture.
 
+## Sauvegarde et restauration
+
+**Préférences → Sauvegarde** (ou, dans l’application bureau, **Fichier → Sauvegarde…**) copie vos données sur une clé USB, un disque externe ou un dossier réseau.
+
+- Choisissez le **dossier de sauvegarde** : il sera créé s’il n’existe pas. Un dossier qui contient déjà des fichiers étrangers à VerseCast est refusé.
+- Cochez les catégories à copier : **chants et recueils**, **bibles importées**, **médias**, **services** et **réglages et thèmes**.
+- Pour chaque catégorie, **Conserver** laisse dans le dossier les fichiers qui n’existent plus sur cet ordinateur ; **Effacer avant** vide le dossier de la catégorie avant de copier.
+- **Sauvegarder maintenant** écrit les fichiers et le manifeste `sauvegarde.json`. Les catégories déjà sauvegardées dans le dossier et non refaites restent disponibles.
+
+La sauvegarde n’est jamais écrite dans le dossier des données de VerseCast. Elle peut être relancée sur le même dossier ; les catégories non cochées restent dans le manifeste tant que leurs fichiers sont présents.
+
+**Restaurer** une sauvegarde du dossier :
+
+1. Le dossier est lu et la date de la sauvegarde est affichée avec le contenu de chaque catégorie.
+2. Cochez les catégories à remettre, puis **Restaurer la sélection**.
+3. Avant de remplacer quoi que ce soit, VerseCast copie vos données actuelles dans `sauvegarde-avant-restauration-…` à l’intérieur du même dossier.
+4. Après la restauration, **Recharger la régie** affiche les données restaurées.
+
 ## Compagnon téléphone
 
 Le compagnon permet de piloter la régie depuis un téléphone sur le même réseau Wi-Fi.
@@ -522,6 +594,7 @@ Le MIDI est lu par le navigateur de la régie ; l’OSC est reçu par le serveur
 | **Général** | Traduction, deux langues, seconde traduction, recherche globale, thème projeté, interface claire/sombre, palette **Régie**, **Minéral**, **Solaris** ou **Lavande** |
 | **Appareils** | Liens moniteur, compagnon, sorties navigateur, panneau OBS, adresses réseau alternatives |
 | **Commandes** | Clicker, MIDI, OSC |
+| **Sauvegarde** | Dossier de destination, catégories à copier, manière de copier, restauration avec copie de sécurité |
 | **NDI** | Activation, démarrage automatique, sources, télémétrie, relance, réinitialisation |
 | **À propos** | Mises à jour, aide, diagnostic, crédits, licence |
 

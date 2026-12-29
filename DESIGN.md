@@ -243,7 +243,7 @@ Polices chargées depuis `fonts.bunny.net` (comme aujourd'hui), avec repli `syst
 | `--rg-text-sm` | 12 / 16 | Texte de base en mode Dense |
 | `--rg-text-md` | 13 / 18 | Texte de base en mode Confort, champs |
 | `--rg-text-lg` | 15 / 20 | Titres d'Inspecteur |
-| `--rg-text-xl` | 18 / 24, mono | Horloge du Transport |
+| `--rg-text-xl` | 18 / 24, mono | Titres en mono |
 | `--rg-text-ref` | 13 / 16, mono 600 | Références bibliques partout |
 
 Alignement : texte aligné à gauche partout, justifié dans les blocs de lecture (extraits de verset de l'Inspecteur). Seules les cartes (diapositives, tuiles Multiview, cartes du Déroulé) centrent leur contenu.
@@ -293,7 +293,7 @@ De gauche à droite :
 2. **Espaces** : onglets segmentés Direct, Préparation, Sorties, Design.
 3. **Recherche** : champ large, ouvre la palette de commandes (`Ctrl+K`).
 4. **Mode** : bascule Studio / Direct, rouge plein en mode Direct.
-5. **Horloge** : heure locale en mono 18 px, et chronomètre de culte (démarrer / arrêter, calculé côté client).
+5. **Horloge** : pastille avec icône, heure locale en mono 16 px, et chronomètre de culte (démarrer / arrêter, calculé côté client).
 6. **Écran noir** : bouton de 40 px de haut, contour rouge, libellé « ÉCRAN NOIR » et icône `Square`. Touche `B` ou `Échap`. Rempli en rouge quand il est actif.
 
 ### 6.2 Moniteur
@@ -333,6 +333,7 @@ Inspirée de ProPresenter : chaque verset est une carte au ratio 16:9.
   - en Aperçu : bordure verte 2 px et pastille « A » ;
   - au Programme : bordure rouge 2 px et pastille « P » ;
   - dans le Déroulé : pastille ambre avec le numéro d'ordre.
+- **Déjà projeté** (Déroulé) : la carte reste entière et cliquable, teintée de bleu, avec une coche à la place du numéro.
 - **Passage** : `Maj+clic` sélectionne une plage, projetée écran par écran (bordure claire). « Versets par écran » règle le découpage : 1 par défaut, jusqu'à 5, ou tout ensemble. Envoyer avance d'un écran ; ajouter au Déroulé crée une carte par écran.
 - Actions au survol : `ListPlus` (ajouter au Déroulé), `Send` (envoyer directement).
 - Taille réglable par un curseur dans l'en-tête de la Grille (de 4 à 10 colonnes), comme le zoom de ProPresenter.
@@ -379,6 +380,9 @@ Trois colonnes : galerie des thèmes, scène, réglages. Le sélecteur **Versets
 - La page montre le vrai rendu de la sortie. Les poignées, repères et règles sont dessinés par-dessus, en couleur de signal ; le magenta est réservé aux repères d'alignement.
 - Un thème classique s'ouvre traduit en objets, mais reste classique tant que rien n'est modifié.
 - **Simple** garde les réglages guidés.
+- **Glisser pour réordonner** : l'élément saisi se soulève, ses voisins s'écartent en 180 ms et un cadre en pointillés garde la place d'arrivée. `Échap` annule, sans infobulle pendant le geste. Même comportement partout.
+- **Aperçu** (`Espace`) joue la page à sa place, sans poignées ni repères. `Échap` ou un clic rend la main.
+- **Animations** : l'onglet du même nom règle l'objet choisi, le déroulé sous la page règle l'ordre. Une barre se glisse pour le délai, son bord pour la durée. Un objet choisi déplie ses pistes d'images clés : losange plein pour une valeur réglée, creux pour la valeur de l'objet au repos. La tête de lecture et Auto-key sont en couleur de signal, jamais en rouge. Une image clé choisie rend la page modifiable à son instant : un bandeau le dit, et « Terminer » ou `Échap` en sort. Rien ne bouge tant que l'opérateur ne lance pas une lecture ; les règles de mouvement de l'interface (5.6) ne limitent pas ce que l'église dessine pour ses sorties.
 
 ### 6.8 Palette de commandes (`Ctrl+K`)
 

@@ -1,5 +1,12 @@
 [
   {
+    "id": "sauvegarde-et-restauration",
+    "badge": "Nouveau",
+    "title": "Sauvegardez vos données, restaurez-les",
+    "description": "Chants, bibles, médias, services et réglages : copiez tout sur une clé USB ou un disque, puis remettez une sauvegarde en place avec une copie de sécurité.",
+    "action": { "label": "Ouvrir la sauvegarde", "command": "backup" }
+  },
+  {
     "id": "onglets-independants",
     "badge": "Nouveau",
     "title": "Un dessin pour chaque situation",

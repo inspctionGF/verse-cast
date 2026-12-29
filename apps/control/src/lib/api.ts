@@ -58,6 +58,13 @@ import type {
   VersePayload,
   VerseResult,
   BookTreeItem,
+  BackupCategory,
+  BackupRequest,
+  BackupResponse,
+  BackupStatusResponse,
+  RestoreResponse,
+  ProgressStreamEvent,
+  TaskProgress,
 } from '@verse-cast/shared'
 import { normalizeThemeConfig, verseCastWsUrl } from '@verse-cast/shared'
 
@@ -70,13 +77,68 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       error instanceof TypeError
         ? 'Connexion au serveur impossible. Vérifiez que VerseCast est lancé.'
         : 'Erreur réseau.'
-    throw new Error(hint)
+    throw new Error(hint, { cause: error })
   }
   if (!response.ok) {
     const error = await response.json().catch(() => ({ error: 'Erreur réseau.' }))
     throw new Error(error.error ?? `Erreur ${response.status}`)
   }
   return response.json() as Promise<T>
+}
+
+/** Lit une réponse en flux NDJSON : chaque ligne est un avancement, puis le résultat ou l'erreur. */
+async function requestProgress<T>(url: string, init: RequestInit, onProgress: (progress: TaskProgress) => void): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(url, init)
+  } catch (error) {
+    const hint =
+      error instanceof TypeError
+        ? 'Connexion au serveur impossible. Vérifiez que VerseCast est lancé.'
+        : 'Erreur réseau.'
+    throw new Error(hint, { cause: error })
+  }
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: `Erreur ${response.status}` }))
+    throw new Error(error.error ?? `Erreur ${response.status}`)
+  }
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('Réponse du serveur illisible.')
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let result: T | undefined
+  let hasResult = false
+  let failure: string | null = null
+  const handle = (line: string) => {
+    if (!line.trim()) return
+    let event: ProgressStreamEvent<T>
+    try {
+      event = JSON.parse(line) as ProgressStreamEvent<T>
+    } catch {
+      throw new Error('Réponse du serveur illisible.')
+    }
+    if (event.type === 'progress') onProgress(event.progress)
+    else if (event.type === 'result') {
+      result = event.result
+      hasResult = true
+    } else if (event.type === 'error') failure = event.error
+  }
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let newline = buffer.indexOf('\n')
+    while (newline >= 0) {
+      handle(buffer.slice(0, newline))
+      buffer = buffer.slice(newline + 1)
+      newline = buffer.indexOf('\n')
+    }
+  }
+  buffer += decoder.decode()
+  if (buffer.trim()) handle(buffer)
+  if (failure) throw new Error(failure)
+  if (!hasResult) throw new Error('Opération interrompue avant la fin.')
+  return result as T
 }
 
 export function fetchTranslations(): Promise<Translation[]> {
@@ -674,12 +736,17 @@ export function fetchCatalog(): Promise<CatalogResponse> {
   return requestJson('/api/catalog')
 }
 
-export function importCatalog(items: CatalogImportRequest): Promise<{ ok: boolean } & CatalogImportResponse> {
-  return requestJson('/api/catalog/import', {
+export function importCatalog(
+  items: CatalogImportRequest,
+  onProgress?: (progress: TaskProgress) => void,
+): Promise<{ ok: boolean } & CatalogImportResponse> {
+  const init: RequestInit = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(items),
-  })
+  }
+  if (!onProgress) return requestJson('/api/catalog/import', init)
+  return requestProgress('/api/catalog/import?progress=1', init, onProgress)
 }
 
 export function importSongbookFile(file: File): Promise<{ ok: boolean } & SongbookImportResponse> {
@@ -836,4 +903,37 @@ export function updateTimer(patch: Partial<TimerSettings>): Promise<{ timer: Tim
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(patch),
   })
+}
+
+export function fetchBackupStatus(folder?: string): Promise<BackupStatusResponse> {
+  const query = folder ? `?folder=${encodeURIComponent(folder)}` : ''
+  return requestJson(`/api/backup${query}`)
+}
+
+export function startBackup(
+  folder: string,
+  categories: BackupRequest['categories'],
+  onProgress?: (progress: TaskProgress) => void,
+): Promise<BackupResponse> {
+  const init: RequestInit = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folder, categories }),
+  }
+  if (!onProgress) return requestJson('/api/backup', init)
+  return requestProgress('/api/backup?progress=1', init, onProgress)
+}
+
+export function restoreBackup(
+  folder: string,
+  categories: BackupCategory[],
+  onProgress?: (progress: TaskProgress) => void,
+): Promise<RestoreResponse> {
+  const init: RequestInit = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folder, categories }),
+  }
+  if (!onProgress) return requestJson('/api/backup/restore', init)
+  return requestProgress('/api/backup/restore?progress=1', init, onProgress)
 }

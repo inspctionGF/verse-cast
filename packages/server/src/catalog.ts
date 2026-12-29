@@ -9,6 +9,7 @@ import type {
   CatalogSongbook,
   CatalogSongbookItem,
   SongbookImportResult,
+  TaskProgress,
 } from '@verse-cast/shared'
 import { listSongbooks, importSongbookFile } from './songs/songbooks.js'
 import { listExtraTranslations } from './bibles/extra.js'
@@ -165,7 +166,7 @@ export async function getCatalog(): Promise<CatalogResponse> {
   }
 }
 
-async function downloadFile(manifestUrl: URL, file: string): Promise<Buffer> {
+async function downloadFile(manifestUrl: URL, file: string, onBytes?: (bytes: number) => void): Promise<Buffer> {
   if (!safeRelativeFile(file)) throw new Error('Chemin de fichier invalide dans le catalogue.')
   const url = new URL(file, manifestUrl)
   if (url.origin !== manifestUrl.origin) throw new Error('Chemin de fichier invalide dans le catalogue.')
@@ -178,51 +179,112 @@ async function downloadFile(manifestUrl: URL, file: string): Promise<Buffer> {
   if (!response.ok) throw new Error(`Téléchargement impossible (HTTP ${response.status}).`)
   const length = Number(response.headers.get('content-length') ?? '0')
   if (length > MAX_FILE_BYTES) throw new Error('Fichier trop volumineux.')
-  const bytes = Buffer.from(await response.arrayBuffer())
-  if (bytes.length > MAX_FILE_BYTES) throw new Error('Fichier trop volumineux.')
-  return bytes
+  const reader = response.body?.getReader()
+  if (!reader) {
+    const bytes = Buffer.from(await response.arrayBuffer())
+    if (bytes.length > MAX_FILE_BYTES) throw new Error('Fichier trop volumineux.')
+    onBytes?.(bytes.length)
+    return bytes
+  }
+  const chunks: Buffer[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (!value || value.length === 0) continue
+      size += value.length
+      if (size > MAX_FILE_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error('Fichier trop volumineux.')
+      }
+      chunks.push(Buffer.from(value))
+      onBytes?.(value.length)
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Fichier trop volumineux.') throw error
+    throw new Error('Téléchargement interrompu. Vérifiez la connexion.', { cause: error })
+  }
+  return Buffer.concat(chunks, size)
 }
 
-export async function importCatalogItems(request: CatalogImportRequest): Promise<CatalogImportResponse> {
-  const { manifest, manifestUrl } = await fetchManifest(true)
+export async function importCatalogItems(
+  request: CatalogImportRequest,
+  onProgress?: (progress: TaskProgress) => void,
+): Promise<CatalogImportResponse> {
   const songbookIds = [...new Set(request.songbooks ?? [])]
   const bibleIds = [...new Set(request.bibles ?? [])]
   const songbooks: SongbookImportResult[] = []
   const bibles: BibleImportResult[] = []
+  onProgress?.({ task: 'catalog', label: 'Lecture du catalogue en ligne…', fraction: 0 })
+  const { manifest, manifestUrl } = await fetchManifest(true)
   const knownSongbooks = new Map(manifest.songbooks.map((item) => [item.id, item]))
   const knownBibles = new Map(manifest.bibles.map((item) => [item.id, item]))
 
-  for (const id of songbookIds) {
-    const item = knownSongbooks.get(id)
+  type Step =
+    | { kind: 'songbook'; id: string; item: CatalogSongbook | undefined }
+    | { kind: 'bible'; id: string; item: CatalogBible | undefined }
+  const steps: Step[] = [
+    ...songbookIds.map((id): Step => ({ kind: 'songbook', id, item: knownSongbooks.get(id) })),
+    ...bibleIds.map((id): Step => ({ kind: 'bible', id, item: knownBibles.get(id) })),
+  ]
+  const weights = steps.map((step) => Math.max(1, step.item?.size ?? 0))
+  const totalWeight = Math.max(1, weights.reduce((sum, weight) => sum + weight, 0))
+  const bytesTotal = steps.reduce((sum, step) => sum + (step.item?.size ?? 0), 0)
+  let baseWeight = 0
+  let baseBytes = 0
+  const report = (label: string, fraction: number, loaded?: number) => {
+    if (!onProgress) return
+    onProgress({
+      task: 'catalog',
+      label,
+      fraction: Math.min(1, Math.max(0, fraction)),
+      ...(bytesTotal > 0 && loaded !== undefined ? { loaded: Math.min(loaded, bytesTotal), total: bytesTotal } : {}),
+    })
+  }
+
+  for (let index = 0; index < steps.length; index += 1) {
+    const step = steps[index]!
+    const weight = weights[index]!
+    const item = step.item
     if (!item) {
-      songbooks.push({ filename: id, imported: 0, linked: 0, alreadyPresent: 0, error: 'Recueil introuvable dans le catalogue.' })
+      if (step.kind === 'songbook') {
+        songbooks.push({ filename: step.id, imported: 0, linked: 0, alreadyPresent: 0, error: 'Recueil introuvable dans le catalogue.' })
+      } else {
+        bibles.push({ filename: step.id, status: 'error', message: 'Traduction introuvable dans le catalogue.' })
+      }
+      baseWeight += weight
       continue
     }
+    const name = 'code' in item ? `${item.code} — ${item.name}` : item.name
+    const itemBytes = item.size > 0 ? item.size : 0
+    const downloadLabel = `Téléchargement — ${name}`
+    let downloaded = 0
+    report(downloadLabel, baseWeight / totalWeight, baseBytes)
     try {
-      songbooks.push(importSongbookFile(item.filename, await downloadFile(manifestUrl, item.file)))
-    } catch (error) {
-      songbooks.push({
-        filename: item.filename,
-        imported: 0,
-        linked: 0,
-        alreadyPresent: 0,
-        error: error instanceof Error ? error.message : 'Téléchargement impossible.',
+      const bytes = await downloadFile(manifestUrl, item.file, (delta) => {
+        downloaded += delta
+        report(
+          downloadLabel,
+          (baseWeight + Math.min(downloaded / weight, 1) * weight) / totalWeight,
+          baseBytes + (itemBytes > 0 ? Math.min(downloaded, itemBytes) : downloaded),
+        )
       })
-    }
-  }
-
-  for (const id of bibleIds) {
-    const item = knownBibles.get(id)
-    if (!item) {
-      bibles.push({ filename: id, status: 'error', message: 'Traduction introuvable dans le catalogue.' })
-      continue
-    }
-    try {
-      bibles.push(importBibleFile(item.filename, await downloadFile(manifestUrl, item.file)))
+      report(`Installation — ${name}`, (baseWeight + weight) / totalWeight, baseBytes + (itemBytes || downloaded))
+      if (step.kind === 'songbook') songbooks.push(importSongbookFile(item.filename, bytes))
+      else bibles.push(importBibleFile(item.filename, bytes))
     } catch (error) {
-      bibles.push({ filename: item.filename, status: 'error', message: error instanceof Error ? error.message : 'Téléchargement impossible.' })
+      const message = error instanceof Error ? error.message : 'Téléchargement impossible.'
+      if (step.kind === 'songbook') {
+        songbooks.push({ filename: item.filename, imported: 0, linked: 0, alreadyPresent: 0, error: message })
+      } else {
+        bibles.push({ filename: item.filename, status: 'error', message })
+      }
     }
+    baseWeight += weight
+    baseBytes += itemBytes || downloaded
   }
 
+  report('Import terminé', 1, bytesTotal)
   return { songbooks, bibles }
 }

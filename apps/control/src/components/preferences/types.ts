@@ -1,4 +1,4 @@
-export type PreferencesSection = 'general' | 'songs' | 'broadcast' | 'control' | 'ndi' | 'about'
+export type PreferencesSection = 'general' | 'songs' | 'broadcast' | 'control' | 'backup' | 'ndi' | 'about'
 
 export interface PreferencesNavItem {
   id: PreferencesSection
@@ -10,6 +10,7 @@ export const PREFERENCES_NAV: PreferencesNavItem[] = [
   { id: 'songs', label: 'Chants' },
   { id: 'broadcast', label: 'Appareils' },
   { id: 'control', label: 'Commandes' },
+  { id: 'backup', label: 'Sauvegarde' },
   { id: 'ndi', label: 'NDI' },
   { id: 'about', label: 'À propos' },
 ]

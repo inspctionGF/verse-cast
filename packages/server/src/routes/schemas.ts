@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_BLUR, MAX_BLUR_PINS, CANVAS_BLENDS, CANVAS_LAYOUTS, MAX_CANVAS_ELEMENTS, MAX_MOTION_BLUR, normalizeSlideCard } from '@verse-cast/shared'
+import { BEZIER_Y_RANGE, MAX_MOTION_BLUR_PX, MAX_MOTION_DELAY_MS, MAX_MOTION_DISTANCE, MAX_MOTION_MS, MOTION_SIDES, MAX_KEY_MS, MAX_KEYS_PER_TRACK, TRACK_PROPERTIES, MAX_BLUR, MAX_BLUR_PINS, CANVAS_BLENDS, CANVAS_LAYOUTS, MAX_CANVAS_ELEMENTS, MAX_MOTION_BLUR, normalizeSlideCard } from '@verse-cast/shared'
 
 const contentPaneLayoutSchema = z.object({
   top: z.number().min(0).max(100),
@@ -123,7 +123,42 @@ const canvasShadow = z
   .nullable()
 const position = z.number().min(-4000).max(6000)
 
+const curveY = z.number().min(BEZIER_Y_RANGE[0]).max(BEZIER_Y_RANGE[1])
+export const bezierSchema = z.object({ type: z.literal('bezier'), x1: unit, y1: curveY, x2: unit, y2: curveY })
+const easing = z.discriminatedUnion('type', [bezierSchema, z.object({ type: z.literal('elastic') }), z.object({ type: z.literal('bounce') })])
+const motionMs = z.number().min(0).max(MAX_MOTION_MS)
+const motionSide = z.enum(MOTION_SIDES)
+const track = (value: z.ZodType<number | string>) =>
+  z.array(z.object({ time: z.number().min(0).max(MAX_KEY_MS), value: value.nullable(), easing })).min(1).max(MAX_KEYS_PER_TRACK).optional()
+const trackMotion = z.object({
+  side: motionSide.optional(),
+  tracks: z.object({
+    ...Object.fromEntries(TRACK_PROPERTIES.map(({ id, min, max }) => [id, track(id === 'color' ? z.string().regex(/^#[\da-f]{6}$/i) : id === 'x' || id === 'y' ? z.number().min(-10000).max(10000) : z.number().min(min).max(max))])),
+  }),
+})
+const effectMotion = z
+  .object({
+    effect: z.discriminatedUnion('type', [
+      z.object({ type: z.literal('fade') }),
+      z.object({ type: z.literal('slide'), side: motionSide, distance: z.number().min(0).max(MAX_MOTION_DISTANCE) }),
+      z.object({ type: z.literal('scale'), from: z.number().min(0).max(3) }),
+      z.object({ type: z.literal('wipe'), side: motionSide }),
+      z.object({ type: z.literal('blur'), amount: z.number().min(0).max(MAX_MOTION_BLUR_PX) }),
+    ]),
+    duration: motionMs,
+    delay: z.number().min(0).max(MAX_MOTION_DELAY_MS),
+    easing,
+  })
+const objectMotion = z.union([effectMotion, trackMotion]).nullable()
+const elementMotion = z.object({ in: objectMotion, out: objectMotion, change: trackMotion.nullable().optional() })
+const designMotion = z.object({
+  enabled: z.boolean(),
+  change: z.object({ type: z.enum(['none', 'fade', 'slide']), duration: motionMs, easing: bezierSchema }).nullable(),
+})
+
 const canvasSchema = z.object({
+  motion: z.object({ screen: designMotion.optional(), obs: designMotion.optional() }).nullable().optional(),
+  camera: z.object({ side: z.enum(['left', 'right']), share: z.enum(['third', 'half', 'twoThirds']) }).nullable().optional(),
   background: canvasFill,
   longFrom: z.number().int().min(40).max(2000).optional(),
   elements: z
@@ -150,6 +185,7 @@ const canvasSchema = z.object({
         shadow: canvasShadow,
         blur: z.number().min(0).max(60),
         edgeFade: edgeFade.nullable().optional(),
+        motion: z.object({ screen: elementMotion.optional(), obs: elementMotion.optional() }).nullable().optional(),
         text: z
           .object({
             content: z.string().max(4000),

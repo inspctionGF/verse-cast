@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fetchStageTheme, fetchThemes, setStageTheme, toggleBlackMode } from '../lib/api'
-import type { ContentKind, ThemeConfig, ThemePreset } from '@verse-cast/shared'
+import { motionProfileOf, type ContentKind, type MotionProfileId, type ThemeConfig, type ThemePreset } from '@verse-cast/shared'
 import { DesignWorkspace } from '../components/design/DesignWorkspace'
 import { sampleState } from '../components/design/samples'
 import { DesktopTitleBar } from '../components/DesktopTitleBar'
@@ -32,6 +32,8 @@ export function DesignerPage() {
   const [presets, setPresets] = useState<ThemePreset[]>([])
   const [loaded, setLoaded] = useState<LoadedTheme | null>(null)
   const [kind, setKind] = useState<ContentKind>('verse')
+  /** Profil d'animation ouvert pour chaque sortie : enregistrer ne doit pas en changer. */
+  const [profiles, setProfiles] = useState<Record<string, MotionProfileId>>({})
   const [toast, setToast] = useState<ToastState | null>(null)
   const toastTimerRef = useRef<number>(undefined)
   const versionRef = useRef(0)
@@ -118,6 +120,9 @@ export function DesignerPage() {
           <DesignWorkspace
             key={loaded.key}
             stage={stage}
+            stages={stages}
+            profile={profiles[stage.id] ?? motionProfileOf(stage.output, stage.output.transparent || Boolean(loaded.theme.outputTransparent))}
+            onProfileChange={(profile) => setProfiles((current) => ({ ...current, [stage.id]: profile }))}
             presets={presets}
             initialTheme={loaded.theme}
             hasDraft={loaded.hasDraft}
@@ -125,6 +130,7 @@ export function DesignerPage() {
             kind={kind}
             onKindChange={setKind}
             onReload={reload}
+            onRefreshStages={refreshStages}
             notify={notify}
           />
         ) : (

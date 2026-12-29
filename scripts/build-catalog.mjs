@@ -1,5 +1,5 @@
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, extname, join, resolve } from 'node:path'
+import { extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { parseVpcSongbook } from '../packages/server/dist/vpc/songbook.js'
 import { parseVpcBible } from '../packages/server/dist/vpc/bible.js'

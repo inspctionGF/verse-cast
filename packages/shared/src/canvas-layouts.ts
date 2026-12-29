@@ -56,7 +56,7 @@ export const copyLayout = (design: CanvasDesign, from: CanvasLayout, to: CanvasL
 export const hasEmptyLayout = (design: CanvasDesign | null | undefined): boolean =>
   Boolean(design && layoutElements(design, 'empty').some((element) => element.visible && canFill(element, 'empty')))
 
-const contentOf = ({ id: _id, layout: _layout, when, ...element }: CanvasElement) => JSON.stringify({ ...element, when: when === 'first' || when === 'last' ? when : 'always' })
+const contentOf = ({ id: _id, layout: _layout, motion: _motion, when, ...element }: CanvasElement) => JSON.stringify({ ...element, when: when === 'first' || when === 'last' ? when : 'always' })
 
 /** Objets identiques dans deux arrangements : à l'écran, ils doivent rester fixes au lieu de se fondre l'un dans l'autre. */
 export function matchElements(leaving: CanvasElement[], arriving: CanvasElement[]): Map<string, CanvasElement> {

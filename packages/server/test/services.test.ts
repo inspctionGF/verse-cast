@@ -3,7 +3,7 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { ZipFile } from 'yazl'
-import { planService, serviceToTimerSteps } from '@verse-cast/shared'
+import { createCanvasElement, planService, serviceToTimerSteps } from '@verse-cast/shared'
 import { startTestServer } from './harness.js'
 
 const server = await startTestServer()
@@ -71,7 +71,9 @@ test('un verset se répète dans le déroulé seulement si on le demande', async
 test('un service .vsct emporte chants, thème et médias, et se rouvre complet ailleurs', async () => {
   const { url } = (await server.inject({ method: 'POST', url: '/api/assets/file?name=Croix.png', payload: PNG, headers: BINARY })).json()
   const { activeTheme } = (await server.call('GET', '/api/themes')).body
-  const theme = { ...activeTheme, backgroundImage: url, customCss: 'body{}' }
+  const motion = { obs: { in: { effect: { type: 'wipe', side: 'top' }, duration: 640, delay: 80, easing: { type: 'bounce' } }, out: null } }
+  const animated = { background: { type: 'none' }, elements: [{ ...createCanvasElement({ id: 'cadre' }), motion }], motion: { obs: { enabled: true, change: null } } }
+  const theme = { ...activeTheme, backgroundImage: url, customCss: 'body{}', canvas: animated }
   const saved = await server.call('POST', '/api/themes', { name: 'Pâques', theme })
   assert.equal(saved.status, 200)
   const [preset] = await customThemes()
@@ -108,6 +110,7 @@ test('un service .vsct emporte chants, thème et médias, et se rouvre complet a
   const [restored] = await customThemes()
   assert.notEqual(restored.theme.backgroundImage, url)
   assert.equal(restored.theme.customCss, undefined)
+  assert.deepEqual(restored.theme.canvas, animated)
   assert.ok((await server.inject({ method: 'GET', url: restored.theme.backgroundImage })).rawPayload.equals(PNG))
   assert.equal((await server.call('POST', `/api/services/open/${preview.token}`, { mode: 'copy' })).status, 400)
 

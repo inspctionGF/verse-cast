@@ -1,3 +1,5 @@
+import type { SavedCurve } from './canvas-motion.js'
+
 /** Mise en forme des paroles collées dans l'éditeur. */
 export interface PastePreferences {
   /** Reconnaît strophes, refrains, accords et crédits. */
@@ -28,6 +30,8 @@ export interface AppPreferences {
   ccliLicense: string
   autoplay: AutoplayPreferences
   paste: PastePreferences
+  /** Courbes d'animation enregistrées dans Design. */
+  motionCurves: SavedCurve[]
 }
 
 export const DEFAULT_SACRED_NAMES = [
@@ -42,6 +46,7 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   ccliLicense: '',
   autoplay: { seconds: 10, loop: false, fromStart: false },
   paste: { tidy: true, lines: 4, capitalizeLines: false, capitalizeNames: false, names: DEFAULT_SACRED_NAMES, plainCharacters: false },
+  motionCurves: [],
 }
 
 const PLAIN: Array<[RegExp, string]> = [

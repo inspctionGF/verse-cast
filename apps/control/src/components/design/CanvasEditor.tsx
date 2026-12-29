@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react'
-import { Braces, Grid3x3, ImagePlus, Magnet, Minus, Paintbrush, Plus, Ruler, Scan, Shapes, Type } from 'lucide-react'
+import { Braces, ChartNoAxesGantt, Grid3x3, ImagePlus, Magnet, Minus, Paintbrush, Play, Plus, Ruler, Scan, Shapes, Square, Type, Video } from 'lucide-react'
 import {
   boundsOf,
+  cameraArea,
   buildCanvasValues,
   CANVAS_HEIGHT,
   CANVAS_VARIABLES,
@@ -11,6 +12,25 @@ import {
   createCanvasText,
   elementBounds,
   isElementShown,
+  clearMotion,
+  createTrack,
+  removeKeys,
+  isMotionEnabled,
+  moveInstant,
+  poseElement,
+  scaleAt,
+  setTrack,
+  setValueAt,
+  trackPropertiesFor,
+  tracksOf,
+  addKey,
+  writePose,
+  motionEnd,
+  motionOf,
+  orderMotions,
+  textChangeOf,
+  withDesignMotion,
+  withMotion,
   isVideoUrl,
   layoutElements,
   MAX_CANVAS_ELEMENTS,
@@ -23,16 +43,22 @@ import {
   verseCastAssetUrl,
   withLayout,
   type CanvasDesign,
+  type CameraSpace,
   type CanvasElement,
   type CanvasGuide,
   type CanvasHandle,
   type CanvasShape,
   type ContentKind,
+  type MotionOrder,
+  type MotionState,
+  type TrackProperty,
   type ThemeConfig,
 } from '@verse-cast/shared'
+import { useSessionState } from '../../hooks/useSessionState'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { uploadMedia } from '../../lib/upload-image'
 import { PreviewStage } from '../PreviewStage'
+import { MotionScrubContext } from '../useCanvasMotion'
 import { CanvasInspector } from './CanvasInspector'
 import { CanvasLayers } from './CanvasLayers'
 import { CANVAS_SHAPES } from './canvas-shapes'
@@ -40,6 +66,10 @@ import { downloadBlob } from '../../lib/download'
 import { isPageSized, placeDecor, renderPreview, renderTemplate, templateFileName, templateFrames } from './decor'
 import { layoutLabel, layoutsFor, SAMPLE_LIVE, sampleState, type SampleLength } from './samples'
 import { SegmentField } from './fields'
+import { KeyframePanel } from './KeyframePanel'
+import { DIRECTION_OPTIONS } from './motion-options'
+import type { MotionSettings } from './MotionFields'
+import { MotionTimeline, type PlayStep } from './MotionTimeline'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
 const VARIABLE_GROUPS = [...new Set(CANVAS_VARIABLES.map((variable) => variable.group))]
@@ -52,6 +82,7 @@ interface CanvasEditorProps {
   style: ThemeConfig
   design: CanvasDesign
   transparent: boolean
+  onMakeTransparent: () => void
   header: ReactNode
   status: ReactNode
   /** Réglages de la page propres au thème, sous le fond. */
@@ -60,6 +91,7 @@ interface CanvasEditorProps {
   onChange: (design: CanvasDesign, burst?: string) => void
   onStyleChange: (patch: Partial<ThemeConfig>, burst?: string) => void
   onPlayTransition: () => void
+  motion: Pick<MotionSettings, 'profile' | 'onProfileChange' | 'profileNote'>
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void
 }
 
@@ -90,6 +122,8 @@ const SNAP_PX = 7
 const GAP_PX = 56
 const ZOOM_MIN = 0.1
 const ZOOM_MAX = 3
+/** Temps de voir le résultat entre deux passages. */
+const PLAY_PAUSE_MS = 500
 
 /** Copie conservée d'un thème à l'autre. */
 let clipboard: CanvasElement[] = []
@@ -106,7 +140,7 @@ const isField = (target: EventTarget | null) =>
 
 /** Réglage qui garde le focus après usage : il ne lui faut que les flèches et Entrée. */
 const usesArrows = (target: EventTarget | null) =>
-  target instanceof HTMLElement && target.closest('input, [aria-haspopup="listbox"]') !== null
+  target instanceof Element && target.closest('input, [role="slider"], [aria-haspopup="listbox"]') !== null
 
 export function CanvasEditor({
   name,
@@ -114,6 +148,7 @@ export function CanvasEditor({
   style,
   design: page,
   transparent,
+  onMakeTransparent,
   header,
   status,
   pageSettings,
@@ -121,6 +156,7 @@ export function CanvasEditor({
   onChange: onPageChange,
   onStyleChange,
   onPlayTransition,
+  motion,
   notify,
 }: CanvasEditorProps) {
   const [selection, setSelection] = useState<string[]>([])
@@ -132,7 +168,7 @@ export function CanvasEditor({
   const [length, setLength] = useState<SampleLength>('short')
   /** Seulement les objets de l'onglet ouvert : ce qu'on y change ne touche pas les autres. */
   const design = useMemo(() => ({ ...page, elements: layoutElements(page, length) }), [page, length])
-  const onChange = (next: CanvasDesign, burst?: string) => onPageChange(withLayout({ ...page, background: next.background, longFrom: next.longFrom }, length, next.elements), burst)
+  const onChange = (next: CanvasDesign, burst?: string) => onPageChange(withLayout({ ...page, background: next.background, longFrom: next.longFrom, motion: next.motion }, length, next.elements), burst)
   const [snapping, setSnapping] = useState(true)
   const [grid, setGrid] = useState(false)
   const [margins, setMargins] = useState(false)
@@ -157,11 +193,199 @@ export function CanvasEditor({
     return { next: 'Philippiens 4:13', ...sample, clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
   }, [style, shown, longFrom, kind, length, alternate])
   const values = useMemo(() => buildCanvasValues(state, SAMPLE_LIVE), [state])
-  const selected = shown.elements.filter((element) => selection.includes(element.id))
-  const single = selected.length === 1 ? selected[0]! : null
   const visibleIds = new Set(shown.elements.filter((element) => isElementShown(element, state, values, longFrom)).map((element) => element.id))
 
+  // --- Lecture des animations ----------------------------------------------------------------
+
+  const { profile } = motion
+  const [direction, setDirection] = useState<MotionState>('in')
+  /** Arrêt sur un instant de l'animation montrée par le déroulé. */
+  const [playhead, setPlayhead] = useState<number | null>(null)
+  /** Tout réglage crée une image clé à la tête de lecture. */
+  const [autoKey, setAutoKey] = useState(false)
+  /** Image clé choisie dans le déroulé : la page se règle à son instant. */
+  const [chosen, setChosen] = useState<{ id: string; property: TrackProperty; time: number } | null>(null)
+  const [timeline, setTimeline] = useSessionState('design:animations', false)
+  const [playing, setPlaying] = useState<{ id: number; away: boolean; cut: boolean; direction: MotionState | null } | null>(null)
+  const timersRef = useRef<number[]>([])
+  const stopPlaying = () => {
+    timersRef.current.forEach((timer) => window.clearTimeout(timer))
+    timersRef.current = []
+  }
+  useEffect(() => stopPlaying, [])
+
+  /** Hors lecture, tout changement est immédiat : ouvrir un autre onglet ne doit rien animer. */
+  const previewState = useMemo(() => {
+    const away = playing?.away ? sampleState(state.theme, kind, length === 'empty' ? 'short' : 'empty') : {}
+    return { ...state, ...away, motionProfile: profile, transition: playing && !playing.cut ? ('fade' as const) : ('cut' as const) }
+  }, [state, playing, kind, length, profile])
+
+  const leaveInstant = () => {
+    setPlayhead(null)
+    setAutoKey(false)
+    setChosen(null)
+  }
+  /** Pose la tête de lecture ; avec une image clé, la page se règle à cet instant. */
+  const seek = (time: number, key: typeof chosen = null) => {
+    stopPlaying()
+    setPlaying(null)
+    setPlayhead(time)
+    setChosen(key)
+  }
+
+  const play = (step: PlayStep) => {
+    leaveInstant()
+    stopPlaying()
+    let at = 0
+    const plan = (run: () => void) => timersRef.current.push(window.setTimeout(run, at))
+    const show = (away: boolean, cut: boolean, to: MotionState | null) => setPlaying((current) => ({ id: (current?.id ?? 0) + 1, away, cut, direction: to }))
+    const longest = (to: MotionState) => Math.max(0, ...shown.elements.filter((element) => visibleIds.has(element.id)).map((element) => motionEnd(motionOf(element, profile, to))))
+    const goes = (part: PlayStep) => step === part || step === 'all'
+    if (goes('in')) {
+      plan(() => show(true, true, null))
+      at += 120
+      plan(() => {
+        setDirection('in')
+        show(false, false, 'in')
+      })
+      at += longest('in') + PLAY_PAUSE_MS
+    }
+    if (goes('change')) {
+      plan(() => {
+        show(false, false, 'change')
+        onPlayTransition()
+      })
+      at += Math.max(textChangeOf(shown, style, profile).duration, longest('change')) + PLAY_PAUSE_MS
+    }
+    if (goes('out')) {
+      plan(() => {
+        setDirection('out')
+        show(true, false, 'out')
+      })
+      at += longest('out') + PLAY_PAUSE_MS
+      plan(() => show(false, true, null))
+      at += 60
+    }
+    plan(() => setPlaying(null))
+  }
+
+  const stop = () => {
+    stopPlaying()
+    setPlaying(null)
+    leaveInstant()
+  }
+  const scrub = useMemo(() => (playhead === null ? null : { state: direction, time: playhead }), [playhead, direction])
+  /** Instant que l'on règle : ce qui change sur la page va dans ses images clés. */
+  const frame = playing === null && (autoKey || chosen !== null) ? scrub : null
+  /** La page se regarde : ni poignées, ni repères, et un clic rend la main. */
+  const watching = playing !== null || (playhead !== null && frame === null)
+
+  /** L'objet tel qu'il se voit à cet instant, échelle comprise : les poignées doivent le toucher. */
+  const viewOf = (element: CanvasElement): CanvasElement => {
+    if (!frame) return element
+    const pose = poseElement(element, profile, frame)
+    const zoomed = scaleAt(element, profile, frame)
+    const [width, height] = [pose.width * zoomed, pose.height * zoomed]
+    return { ...pose, x: pose.x + (pose.width - width) / 2, y: pose.y + (pose.height - height) / 2, width, height }
+  }
+  /** Modifie l'objet, ou son image clé si l'on règle un instant. */
+  const editNow = (element: CanvasElement, change: (element: CanvasElement) => CanvasElement): CanvasElement =>
+    frame ? writePose(element, profile, frame, change(poseElement(element, profile, frame))) : change(element)
+  const editView = (element: CanvasElement, change: (element: CanvasElement) => CanvasElement): CanvasElement => {
+    if (!frame) return change(element)
+    const zoomed = Math.max(0.01, scaleAt(element, profile, frame))
+    const pose = poseElement(element, profile, frame)
+    const seen = change(viewOf(element))
+    const [width, height] = [seen.width / zoomed, seen.height / zoomed]
+    // Les gestes arrondissent au pixel : moins d'un pixel d'écart n'est pas un réglage, et ne crée pas d'image clé.
+    const settle = (value: number, before: number) => (Math.abs(value - before) < 1 ? before : Math.round(value))
+    return writePose(element, profile, frame, {
+      ...seen,
+      x: settle(seen.x + (seen.width - width) / 2, pose.x),
+      y: settle(seen.y + (seen.height - height) / 2, pose.y),
+      width: settle(width, pose.width),
+      height: settle(height, pose.height),
+    })
+  }
+  const chosenElements = shown.elements.filter((element) => selection.includes(element.id))
+  const selected = frame ? chosenElements.map((element) => poseElement(element, profile, frame)) : chosenElements
+  const single = chosenElements.length === 1 ? viewOf(chosenElements[0]!) : null
+  /** Sans animation dans ce profil, il reste la transition du texte à montrer. */
+  const togglePlay = () => (playing ? stop() : play(isMotionEnabled(shown, profile) ? 'all' : 'change'))
+
+  const animated = (elements: CanvasElement[]) => withDesignMotion({ ...design, elements }, profile, { enabled: true })
+  const orderObjects = (order: MotionOrder) => {
+    const several = selection.length > 1
+    const ordered = orderMotions(design.elements.filter((element) => visibleIds.has(element.id) && (!several || selection.includes(element.id))), profile, direction, order)
+    onChange(animated(design.elements.map((element) => ordered.find((item) => item.id === element.id) ?? element)))
+  }
+
+  /** Change un objet dans ses images clés, et active le profil. */
+  const changeMotion = (ids: string[], change: (element: CanvasElement) => CanvasElement, burst?: string) =>
+    onChange(animated(design.elements.map((element) => (ids.includes(element.id) ? change(element) : element))), burst && `${ids.join()}:${profile}:${direction}:${burst}`)
+
+  const animateProperties = (properties: TrackProperty[], animate: boolean) => {
+    const target = chosenElements[0]
+    if (!target) return
+    setTimeline(true)
+    const next = (element: CanvasElement) => {
+      let current = tracksOf(element, profile, direction)
+      for (const property of properties) {
+        if (!animate) current = setTrack(current, property, null)
+        else if (trackPropertiesFor(element).includes(property) && !current.tracks[property]) {
+          const keys = createTrack(element, direction, property, current.tracks)
+          // Une barre s'ouvre en largeur, un titre arrive de côté : la seconde dimension attend que l'on y touche.
+          current = setTrack(current, property, property === 'height' || property === 'y' ? keys.map((key) => ({ ...key, value: key.value === null ? null : property === 'y' ? 0 : element.height })) : keys)
+        }
+      }
+      return withMotion(element, profile, direction, current)
+    }
+    changeMotion(selection, next)
+    if (!animate) {
+      setChosen(null)
+      return
+    }
+    const property = properties[0]!
+    const keys = tracksOf(next(target), profile, direction).tracks[property]
+    const key = keys?.find((item) => item.value !== null) ?? keys?.[0]
+    if (key) seek(key.time, { id: target.id, property, time: key.time })
+  }
+
+  /** Après une suppression, la voisine de la même piste prend le relais. Sans voisine, rien n'est choisi : Suppr ne va jamais plus loin. */
+  const settleAfter = (element: CanvasElement, property: TrackProperty | undefined) => {
+    if (!frame) return
+    const keys = property && tracksOf(element, profile, frame.state).tracks[property]
+    const near = keys && [...keys].sort((a, b) => Math.abs(a.time - frame.time) - Math.abs(b.time - frame.time))[0]
+    if (near) seek(near.time, { id: element.id, property, time: near.time })
+    else {
+      setChosen(null)
+      setAutoKey(true)
+    }
+  }
+  const removeKeysNow = (element: CanvasElement, property?: TrackProperty) => {
+    if (!frame) return
+    const next = removeKeys(element, profile, frame, property)
+    changeMotion([element.id], () => next)
+    settleAfter(next, property)
+  }
+  const toggleKey = (element: CanvasElement, property: TrackProperty) => {
+    if (!frame) return
+    const motionNow = tracksOf(element, profile, frame.state)
+    const keys = motionNow.tracks[property]
+    const write = (next: typeof keys) => changeMotion([element.id], (item) => withMotion(item, profile, frame.state, setTrack(motionNow, property, next ?? null)))
+    if (keys?.some((key) => key.time === frame.time)) removeKeysNow(element, property)
+    else if (keys) write(addKey(element, frame.state, property, keys, frame.time))
+    else write(createTrack(element, frame.state, property, motionNow.tracks))
+  }
+
+  const removeMotion = (ids: string[], state?: MotionState) => {
+    if (frame) stop()
+    onChange({ ...design, elements: design.elements.map((element) => (ids.includes(element.id) ? clearMotion(element, profile, state) : element)) })
+    notify('Animation supprimée. Ctrl+Z la rétablit.', 'success')
+  }
+
   const openLayout = (next: SampleLength) => {
+    leaveInstant()
     setLength(next)
     setSelection([])
     setEditing(null)
@@ -218,11 +442,12 @@ export function CanvasEditor({
   // --- Modifications -------------------------------------------------------------------------
 
   const setElements = (elements: CanvasElement[], burst?: string) => onChange({ ...design, elements }, burst)
-  const updateElements = (ids: string[], change: (element: CanvasElement) => CanvasElement, burst?: string) =>
-    setElements(
-      design.elements.map((element) => (ids.includes(element.id) ? change(element) : element)),
-      burst && `${ids.join()}:${burst}`,
-    )
+  const updateElements = (ids: string[], change: (element: CanvasElement) => CanvasElement, burst?: string) => {
+    const elements = design.elements.map((element) => (ids.includes(element.id) ? editNow(element, change) : element))
+    const step = burst && `${ids.join()}:${burst}${frame ? `:${frame.state}:${frame.time}` : ''}`
+    if (frame) onChange(animated(elements), step)
+    else setElements(elements, step)
+  }
 
   const insert = (elements: CanvasElement[]) => {
     if (design.elements.length + elements.length > MAX_CANVAS_ELEMENTS) {
@@ -382,7 +607,7 @@ export function CanvasEditor({
       setMarquee({ from: current.from, to: at })
       const area = boundsOf([{ ...current.from, width: 0, height: 0 }, { ...at, width: 0, height: 0 }])!
       const touched = design.elements.filter((element) => {
-        const box = elementBounds(element)
+        const box = elementBounds(viewOf(element))
         const crosses = box.x < area.x + area.width && box.x + box.width > area.x && box.y < area.y + area.height && box.y + box.height > area.y
         return crosses && !element.locked && visibleIds.has(element.id)
       })
@@ -393,11 +618,11 @@ export function CanvasEditor({
     const { start } = gesture
     const ids = gesture.type === 'resize' || gesture.type === 'rotate' ? [gesture.element.id] : gesture.ids
     const targets = snapTargets(
-      start.elements.filter((element) => !ids.includes(element.id) && visibleIds.has(element.id)).map(elementBounds),
+      start.elements.filter((element) => !ids.includes(element.id) && visibleIds.has(element.id)).map(viewOf).map(elementBounds),
     )
     const reach = SNAP_PX / scale
     const replace = (change: (element: CanvasElement) => CanvasElement) =>
-      setDraft({ ...start, elements: start.elements.map((element) => (ids.includes(element.id) && !element.locked ? change(element) : element)) })
+      setDraft({ ...start, elements: start.elements.map((element) => (ids.includes(element.id) && !element.locked ? editView(element, change) : element)) })
 
     if (gesture.type === 'resize') {
       const { guides: found, ...box } = resizeElement(gesture.element, gesture.handle, delta, {
@@ -419,7 +644,7 @@ export function CanvasEditor({
       gesture.type = 'move'
       // Maj garde le déplacement droit.
       if (event.shiftKey) delta[Math.abs(delta.x) > Math.abs(delta.y) ? 'y' : 'x'] = 0
-      const box = boundsOf(start.elements.filter((element) => ids.includes(element.id)).map(elementBounds))
+      const box = boundsOf(start.elements.filter((element) => ids.includes(element.id)).map(viewOf).map(elementBounds))
       if (!box) return
       const snap = magnet ? snapMove({ ...box, x: box.x + delta.x, y: box.y + delta.y }, targets, reach) : { dx: 0, dy: 0, guides: [] }
       setGuides(snap.guides)
@@ -430,7 +655,7 @@ export function CanvasEditor({
   const endGesture = (commit: boolean) => {
     const current = gestureRef.current
     gestureRef.current = null
-    if (commit && draft) onChange(draft)
+    if (commit && draft) onChange(frame ? animated(draft.elements) : draft)
     if (commit && current?.gesture.type === 'marquee' && !current.moved) setSelection(current.gesture.keep)
     setDraft(null)
     setGuides([])
@@ -460,6 +685,21 @@ export function CanvasEditor({
     const movable = selected.filter((element) => !element.locked).map((element) => element.id)
     let run: (() => void) | undefined
 
+    // Une image clé a ses propres touches : Suppr ne doit pas emporter l'objet.
+    if (event.target instanceof Element && event.target.closest('.rg-motion-key, .rg-motion-clip')) return
+    // Pendant qu'on règle un instant, Suppr ne touche qu'aux images clés : l'objet n'est jamais emporté.
+    if (frame && (key === 'Delete' || key === 'Backspace')) {
+      event.preventDefault()
+      const element = chosen && design.elements.find((item) => item.id === chosen.id)
+      if (element) removeKeysNow(element, chosen.property)
+      else notify('Choisissez une image clé à supprimer. Pour supprimer l’objet, cliquez d’abord sur « Terminer ».', 'info')
+      return
+    }
+    if ((watching || frame) && key === 'Escape' && !gestureRef.current) {
+      event.preventDefault()
+      stop()
+      return
+    }
     if (gestureRef.current) {
       // Pendant un geste, le clavier ne sert qu'à l'abandonner : annuler en même temps mélangerait deux états.
       if (['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) return
@@ -502,6 +742,7 @@ export function CanvasEditor({
         run = () => updateElements(movable, (element) => ({ ...element, x: element.x + arrow[0]!, y: element.y + arrow[1]! }), 'fleches')
       } else if ((key === 'Delete' || key === 'Backspace') && ids.length > 0) run = () => remove(ids)
       else if (key === 'Enter' && single && event.target === document.body) run = () => editText(single.id)
+      else if (key === ' ' && event.target === document.body && !event.repeat) run = togglePlay
       else if (key === 'Escape') run = () => (menu ? setMenu(null) : setSelection([]))
     }
     if (!run) return
@@ -529,7 +770,7 @@ export function CanvasEditor({
     </button>
   )
   const edited = shown.elements.find((element) => element.id === editing && element.text)
-  const selectionBox = boundsOf(selected.map(elementBounds))
+  const selectionBox = boundsOf(chosenElements.map(viewOf).map(elementBounds))
 
   return (
     <>
@@ -616,9 +857,24 @@ export function CanvasEditor({
             ) : null}
           </div>
           <span className="rg-spacer" />
+          <button type="button" className="rg-btn" data-tour="canvas-play" data-tip={playing ? 'Échap' : 'Espace'} onClick={togglePlay}>
+            {playing ? <Square className="rg-icon-sm" aria-hidden="true" /> : <Play className="rg-icon-sm" aria-hidden="true" />}
+            {playing ? 'Arrêter' : 'Aperçu'}
+          </button>
           <SegmentField label="Arrangement à dessiner" value={length} options={layoutsFor(kind)} onChange={openLayout} />
         </div>
 
+        {frame ? (
+          <div className="rg-instant" role="status">
+            <b>
+              {DIRECTION_OPTIONS.find(({ value }) => value === frame.state)!.label} · {frame.time} ms
+            </b>
+            <span>{chosenElements.length > 0 ? 'Déplacez, redimensionnez ou réglez l’objet : l’image clé suit.' : 'Sélectionnez un objet pour le régler à cet instant.'}</span>
+            <button type="button" className="rg-btn" data-tip="Échap" onClick={stop}>
+              Terminer
+            </button>
+          </div>
+        ) : null}
         <div ref={viewportRef} className="rg-canvas-viewport vc-scroll">
           <div
             ref={surfaceRef}
@@ -626,6 +882,11 @@ export function CanvasEditor({
             style={{ width: CANVAS_WIDTH * scale + GAP_PX * 2, height: CANVAS_HEIGHT * scale + GAP_PX * 2 }}
             onPointerDown={(event) => {
               pressedRef.current = null
+              // Pendant l'aperçu, un clic rend la main : la page redevient modifiable.
+              if (watching) {
+                stop()
+                return
+              }
               const keep = event.shiftKey ? selection : []
               begin(event, { type: 'marquee', keep })
             }}
@@ -639,13 +900,15 @@ export function CanvasEditor({
           >
             <Rulers scale={scale} box={selectionBox} />
             <div ref={pageRef} className="rg-canvas-page" style={{ left: GAP_PX, top: GAP_PX, width: CANVAS_WIDTH * scale, height: CANVAS_HEIGHT * scale }}>
-              <PreviewStage state={state} forceTransparent={transparent} />
-              {grid ? <div className="rg-canvas-grid" style={{ backgroundSize: `${60 * scale}px ${60 * scale}px` }} /> : null}
-              {margins ? <div className="rg-canvas-margins" style={{ inset: `${SAFE_Y * scale}px ${SAFE_X * scale}px` }} /> : null}
+              <MotionScrubContext value={scrub}>
+                <PreviewStage state={previewState} forceTransparent={transparent} />
+              </MotionScrubContext>
+              {grid && !watching ? <div className="rg-canvas-grid" style={{ backgroundSize: `${60 * scale}px ${60 * scale}px` }} /> : null}
+              {margins && !watching ? <div className="rg-canvas-margins" style={{ inset: `${SAFE_Y * scale}px ${SAFE_X * scale}px` }} /> : null}
 
               {shown.elements.map((element) => {
                 const isSelected = selection.includes(element.id)
-                if ((!visibleIds.has(element.id) || element.locked) && !isSelected) return null
+                if (watching || ((!visibleIds.has(element.id) || element.locked) && !isSelected)) return null
                 return (
                   <div
                     key={element.id}
@@ -654,13 +917,13 @@ export function CanvasEditor({
                     data-hidden={!visibleIds.has(element.id) || undefined}
                     data-locked={element.locked || undefined}
                     data-element={element.name}
-                    style={placed(element)}
+                    style={placed(viewOf(element))}
                     onPointerDown={element.locked ? undefined : (event) => pressElement(event, element)}
                   />
                 )
               })}
 
-              {single && !single.locked && !edited ? (
+              {single && !single.locked && !edited && !watching ? (
                 <div className="rg-canvas-handles" style={placed(single)}>
                   {HANDLES.map((handle) => (
                     <span
@@ -704,6 +967,8 @@ export function CanvasEditor({
                 />
               ) : null}
 
+              {page.camera && !watching ? <CameraFrame camera={page.camera} scale={scale} /> : null}
+
               {guides.map((guide) => (
                 <span key={`${guide.axis}${guide.at}`} className="rg-canvas-guide" data-axis={guide.axis} style={{ [guide.axis === 'x' ? 'left' : 'top']: guide.at * scale }} />
               ))}
@@ -722,7 +987,49 @@ export function CanvasEditor({
           </div>
         </div>
 
+        {timeline ? (
+          <MotionTimeline
+            elements={shown.elements.filter((element) => visibleIds.has(element.id))}
+            selection={selection}
+            profile={profile}
+            direction={direction}
+            enabled={isMotionEnabled(shown, profile)}
+            playing={playing?.direction ? { id: playing.id, direction: playing.direction } : null}
+            playhead={playhead}
+            onPlayhead={(time) => (time === null ? stop() : seek(time))}
+            onRemoveKey={(id, property, time) => changeMotion([id], (element) => removeKeys(element, profile, { state: direction, time }, property))}
+            autoKey={autoKey}
+            onAutoKey={(on) => {
+              setAutoKey(on)
+              if (on && playhead === null) seek(0)
+              if (!on) setChosen(null)
+            }}
+            chosen={chosen}
+            onChoose={(id, property, time) => {
+              if (!selection.includes(id)) setSelection([id])
+              seek(time, { id, property, time })
+            }}
+            onProfileChange={motion.onProfileChange}
+            onDirectionChange={(next) => {
+              setChosen(null)
+              setDirection(next)
+            }}
+            onSelect={setSelection}
+            onMotion={(id, value, burst) =>
+              value === null
+                ? removeMotion([id], direction)
+                : changeMotion([id], (element) => withMotion(element, profile, direction, value), burst)
+            }
+            onOrder={orderObjects}
+            onPlay={play}
+          />
+        ) : null}
+
         <footer className="rg-design-foot">
+          <button type="button" className="rg-btn" data-tour="canvas-motion" aria-pressed={timeline} onClick={() => setTimeline(!timeline)}>
+            <ChartNoAxesGantt className="rg-icon-sm" aria-hidden="true" />
+            Animations
+          </button>
           {toggle('Magnétisme (Alt pour l’ignorer)', Magnet, snapping, () => setSnapping(!snapping))}
           {toggle('Grille', Grid3x3, grid, () => setGrid(!grid))}
           {toggle('Marges de sécurité', Ruler, margins, () => setMargins(!margins))}
@@ -755,6 +1062,8 @@ export function CanvasEditor({
         style={style}
         kind={kind}
         pageSettings={pageSettings}
+        transparent={transparent}
+        onMakeTransparent={onMakeTransparent}
         onUpdate={updateElements}
         onSetElements={setElements}
         onDuplicate={() => insert(copyOf(selected, 30))}
@@ -765,7 +1074,47 @@ export function CanvasEditor({
           onPageChange(next, burst)
         }}
         onStyleChange={onStyleChange}
-        onPlayTransition={onPlayTransition}
+        onPlayTransition={() => play('change')}
+        motion={{ ...motion, direction, onDirectionChange: setDirection, onOpenTimeline: () => setTimeline(true), onAnimate: animateProperties, onRemove: (state) => removeMotion(selection, state) }}
+        keyframe={
+          frame && chosenElements.length === 1 ? (
+            <KeyframePanel
+              key={chosenElements[0]!.id}
+              element={chosenElements[0]!}
+              profile={profile}
+              instant={frame}
+              property={chosen?.id === chosenElements[0]!.id ? chosen.property : null}
+              onSeek={(time) => {
+                setAutoKey(true)
+                seek(time)
+              }}
+              onTime={(time) => {
+                const { id } = chosenElements[0]!
+                changeMotion([id], (element) => {
+                  const current = tracksOf(element, profile, frame.state)
+                  return withMotion(element, profile, frame.state, moveInstant(element, frame.state, current, frame.time, time))
+                })
+                seek(time, chosen && { ...chosen, time })
+              }}
+              onValue={(property, value, burst) => changeMotion([chosenElements[0]!.id], (element) => setValueAt(element, profile, frame, property, value), burst && `${burst}:${frame.time}`)}
+              onRemove={() => removeKeysNow(chosenElements[0]!)}
+              onToggle={(property) => toggleKey(chosenElements[0]!, property)}
+              onEasing={(properties, easing, burst) =>
+                changeMotion(
+                  [chosenElements[0]!.id],
+                  (element) => {
+                    let current = tracksOf(element, profile, frame.state)
+                    for (const property of properties) {
+                      current = setTrack(current, property, current.tracks[property]?.map((key) => (key.time === frame.time ? { ...key, easing } : key)) ?? null)
+                    }
+                    return withMotion(element, profile, frame.state, current)
+                  },
+                  burst && `${burst}:${frame.time}`,
+                )
+              }
+            />
+          ) : null
+        }
       />
     </>
   )
@@ -816,5 +1165,16 @@ function Rulers({ scale, box }: { scale: number; box: { x: number; y: number; wi
         ))}
       </div>
     </>
+  )
+}
+
+/** Repère de l'éditeur : la sortie, elle, ne dessine rien ici. */
+function CameraFrame({ camera, scale }: { camera: CameraSpace; scale: number }) {
+  const { x, y, width, height } = cameraArea(camera)
+  return (
+    <div className="rg-canvas-camera" style={{ left: x * scale, top: y * scale, width: width * scale, height: height * scale }}>
+      <Video className="rg-icon" aria-hidden="true" />
+      <span>Caméra</span>
+    </div>
   )
 }

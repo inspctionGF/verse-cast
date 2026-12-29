@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { AutoplayPreferences, MediaSourceId, ObsConnection, OscSettings, PastePreferences, ThemeDraft, ThemePreset } from '@verse-cast/shared'
+import type { AutoplayPreferences, MediaSourceId, ObsConnection, OscSettings, PastePreferences, SavedCurve, ThemeDraft, ThemePreset } from '@verse-cast/shared'
 import {
   DEFAULT_APP_PREFERENCES,
   createDefaultStageRegistry,
@@ -30,6 +30,7 @@ export interface SettingsFile {
   ccliLicense?: string
   autoplay?: AutoplayPreferences
   paste?: PastePreferences
+  motionCurves?: SavedCurve[]
   obs?: ObsConnection
 }
 
@@ -86,6 +87,7 @@ export function readSettingsFile(): SettingsFile {
       ccliLicense: parsed.ccliLicense,
       autoplay: parsed.autoplay,
       paste: parsed.paste,
+      motionCurves: parsed.motionCurves,
       obs: parsed.obs,
     }
   } catch {

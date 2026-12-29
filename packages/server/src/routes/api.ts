@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { isVerseInQueue, MAX_ITEM_MINUTES, MAX_QUEUE_ITEMS, mergeLiveOrder, normalizeThemeConfig } from '@verse-cast/shared'
+import { isVerseInQueue, MAX_ITEM_MINUTES, MAX_QUEUE_ITEMS, MAX_SAVED_CURVES, mergeLiveOrder, normalizeThemeConfig } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import { broadcastSession, pushDisplay, releaseTimer, playNextInQueue } from '../display/push.js'
 import { missingTargetMessage, resolveSongVerses, resolveTarget, songForStage } from '../display/resolve.js'
@@ -57,7 +57,8 @@ import { registerSongRoutes } from './songs.js'
 import { registerSongbookRoutes } from './songbooks.js'
 import { registerBibleRoutes } from './bibles.js'
 import { registerCatalogRoutes } from './catalog.js'
-import { songCueSchema, stageIdsBody, themeConfigSchema, transitionSchema, slideCardSchema } from './schemas.js'
+import { registerBackupRoutes } from './backup.js'
+import { bezierSchema, songCueSchema, stageIdsBody, themeConfigSchema, transitionSchema, slideCardSchema } from './schemas.js'
 
 const translationQuery = z.object({
   translation: z.string().default('LSG'),
@@ -178,6 +179,7 @@ const preferencesBody = z.object({
       plainCharacters: z.boolean(),
     })
     .optional(),
+  motionCurves: z.array(z.object({ name: z.string().trim().min(1).max(40), easing: bezierSchema })).max(MAX_SAVED_CURVES).optional(),
 })
 
 const saveThemeBody = z.object({
@@ -258,6 +260,7 @@ export async function registerApiRoutes(
   registerCatalogRoutes(app)
   initNdiFromPreferences()
   const context = { programManager, stageManager, sessionManager, wsHub }
+  registerBackupRoutes(app, context)
 
   app.get('/api/health', async () => ({ ok: true }))
 

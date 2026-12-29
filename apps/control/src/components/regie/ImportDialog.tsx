@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { BookPlus, Check, CircleAlert, Download, Trash2, Upload, X } from 'lucide-react'
-import type { BibleImportResult, CatalogImportResponse, CatalogResponse, SongbookImportResult, Translation } from '@verse-cast/shared'
+import type { BibleImportResult, CatalogImportResponse, CatalogResponse, SongbookImportResult, TaskProgress, Translation } from '@verse-cast/shared'
 import { deleteImportedBible, fetchCatalog, importBibleFile, importCatalog, importSongbookFile } from '../../lib/api'
 import { formatBytes } from '../../lib/format-bytes'
 import { useDialogs } from '../dialogs/DialogsProvider'
+import { TaskProgressBar } from '../TaskProgressBar'
 import { SongPrepare } from './SongPrepare'
 
 export type ImportTab = 'songbooks' | 'prepare' | 'bibles'
@@ -49,6 +50,7 @@ export function ImportDialog({
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState(false)
+  const [progress, setProgress] = useState<TaskProgress | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedSongbooks, setSelectedSongbooks] = useState<Set<string>>(new Set())
   const [selectedBibles, setSelectedBibles] = useState<Set<string>>(new Set())
@@ -93,9 +95,12 @@ export function ImportDialog({
     const bibles = [...selectedBibles]
     if (songbooks.length + bibles.length === 0 || importing) return
     setImporting(true)
+    setProgress({ task: 'catalog', label: 'Préparation du téléchargement…', fraction: 0 })
     setError(null)
     try {
-      const response = await importCatalog({ songbooks, bibles })
+      const response = await importCatalog({ songbooks, bibles }, (next) => {
+        if (aliveRef.current) setProgress(next)
+      })
       if (aliveRef.current) {
         setSongbookResults((current) => [...response.songbooks, ...current])
         setBibleResults((current) => [...response.bibles, ...current])
@@ -107,7 +112,10 @@ export function ImportDialog({
     } catch (reason) {
       if (aliveRef.current) setError(reason instanceof Error ? reason.message : 'Import impossible.')
     } finally {
-      if (aliveRef.current) setImporting(false)
+      if (aliveRef.current) {
+        setImporting(false)
+        setProgress(null)
+      }
     }
   }
 
@@ -273,6 +281,7 @@ export function ImportDialog({
                 {importing ? 'Téléchargement…' : 'Télécharger la sélection'}
               </button>
             </div>
+            {progress ? <TaskProgressBar progress={progress} /> : null}
 
             {tab === 'songbooks' ? (
               songbooks.length === 0 ? (

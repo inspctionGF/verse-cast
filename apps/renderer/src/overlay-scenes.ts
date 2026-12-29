@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { contentKindOf, findTextFit, resolveContentTheme, type SceneKind, type DisplayState } from '@verse-cast/shared'
+import { contentKindOf, findTextFit, joinsMotion, resolveContentTheme, WELCOME_FADE_MS, type SceneKind, type DisplayState } from '@verse-cast/shared'
 
 interface Scene {
   id: number
   kind: SceneKind
   /** Scène quittée, figée le temps du fondu. */
   outgoing: { kind: SceneKind; state: DisplayState } | null
+  /** Scène ouverte après un écran vide : ses objets animés doivent entrer. */
+  entrance: { delayMs: number } | null
 }
 
 /**
@@ -13,22 +15,29 @@ interface Scene {
  * Versets et chants ont chacun leur scène : passer de l'un à l'autre fond deux images complètes,
  * fond compris, au lieu de changer brusquement le style du texte encore visible.
  */
-export function useContentScenes(state: DisplayState): Scene & { durationMs: number } {
+export function useContentScenes(state: DisplayState): Scene & { durationMs: number; keyOf: (kind: SceneKind) => SceneKind } {
   const hidden = state.mode !== 'verse'
   const kind = hidden ? null : contentKindOf(state.verses)
-  const [stored, setStored] = useState<Scene>(() => ({ id: 0, kind: kind ?? 'verse', outgoing: null }))
+  const joined = joinsMotion(state.theme, state.motionProfile)
+  // Animés objet par objet, versets et chants partagent la scène : aucun fondu de l'image entière.
+  const keyOf = (item: SceneKind) => (joined && item === 'song' ? 'verse' : item)
+  const [stored, setStored] = useState<Scene>(() => ({ id: 0, kind: kind ?? 'verse', outgoing: null, entrance: null }))
   const previousRef = useRef(state)
 
   let scene = stored
   const durationMs = Math.max(0, resolveContentTheme(state.theme, kind ?? stored.kind).transitionMs ?? 0)
-  if (kind && kind !== stored.kind) {
+  if (kind && keyOf(kind) !== keyOf(stored.kind)) {
     const previous = previousRef.current
     const fades = state.transition !== 'cut' && durationMs > 0 && previous.mode === 'verse' && previous.verses.length > 0
     scene = {
       id: stored.id + 1,
       kind,
       outgoing: fades ? { kind: stored.kind, state: { ...previous, timer: undefined } } : null,
+      entrance: previous.mode === 'empty' && previous.motionProfile && state.transition !== 'cut' ? { delayMs: previous.welcome ? WELCOME_FADE_MS : 0 } : null,
     }
+    setStored(scene)
+  } else if (kind && kind !== stored.kind) {
+    scene = { ...stored, kind }
     setStored(scene)
   } else if (hidden && stored.outgoing) {
     // L'écran noir n'attend jamais la fin d'un fondu.
@@ -47,7 +56,7 @@ export function useContentScenes(state: DisplayState): Scene & { durationMs: num
     return () => window.clearTimeout(timer)
   }, [scene.id, fading, durationMs])
 
-  return { ...scene, durationMs }
+  return { ...scene, durationMs, keyOf }
 }
 
 /**

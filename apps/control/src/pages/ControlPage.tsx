@@ -151,6 +151,8 @@ interface Selection {
   /** Traductions propres à l'élément (déroulé, historique) ; sinon réglages de l'opérateur. */
   options: VerseSelectionOptions | null
   queueId: string | null
+  /** Carte déjà projetée d'où vient ce contenu. */
+  playedId?: string
   /** Sorties prévues pour cet élément ; sinon celles choisies par l'opérateur. */
   stageIds?: string[]
   origin: 'chapter' | 'results' | 'song' | 'rundown' | 'history'
@@ -1271,6 +1273,7 @@ function ControlDeck() {
     ...(desktop ? [{ id: 'project', label: 'Projeter sur un écran', run: () => setProjectionStageId(previewStageId) }] : []),
     { id: 'theme', label: appTheme === 'dark' ? 'Interface claire' : 'Interface sombre', run: toggleTheme },
     { id: 'prefs', label: 'Préférences', shortcut: 'Ctrl+,', run: () => openPreferences('general') },
+    { id: 'backup', label: 'Sauvegarde et restauration', run: () => openPreferences('backup') },
     { id: 'docs', label: 'Documentation', shortcut: 'F1', run: openDocs },
     { id: 'tour', label: resumeAt ? `Reprendre la visite guidée (${resumeAt})` : 'Revoir la visite guidée', run: () => startTour() },
     { id: 'news', label: 'Voir les nouveautés', run: onboarding.openNews },
@@ -1774,11 +1777,11 @@ function ControlDeck() {
               serviceName={service?.name ?? null}
               onReport={() => void reportLive()}
               agendas={agendas.agendas}
-              selectedId={selection?.queueId ?? null}
+              selectedId={selection?.queueId ?? selection?.playedId ?? null}
               stages={stages}
               busy={busy}
               onSelect={(item) => choose(fromQueue(item))}
-              onSelectPlayed={(item) => choose({ ...fromQueue(item), queueId: null })}
+              onSelectPlayed={(item) => choose({ ...fromQueue(item), queueId: null, playedId: item.id })}
               onRemove={handleRemoveFromQueue}
               onClear={() => void run(async () => setQueue((await clearQueue()).queue))}
               onReorder={(ids) => void run(async () => setQueue((await reorderQueue(ids)).queue))}

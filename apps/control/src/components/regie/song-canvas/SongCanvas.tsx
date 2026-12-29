@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { ArrowDown, ArrowUp, Captions, GripVertical, Languages, Plus, Repeat, Scissors, StickyNote, Trash2, type LucideIcon } from 'lucide-react'
+import { useStableCallback } from '../../../hooks/useStableCallback'
 import {
   freeSectionName,
   isBlankRow,
@@ -215,7 +216,23 @@ interface Gap {
   y: number
   section: number
   at: number
+  /** Rangée devant laquelle le bloc se pose. */
+  row: number
 }
+
+/** Bloc saisi, mesuré avant que la page ne bouge. */
+interface Lift {
+  from: number
+  to: number
+  top: number
+  height: number
+  /** Hauteur que le bloc libère en partant. */
+  room: number
+  gaps: Gap[]
+  grabbedAt: number
+}
+
+const SETTLE_MS = 180
 
 const sameUnit = (a: Unit | null, b: Unit | null) =>
   a === b || (a !== null && b !== null && a.kind === b.kind && a.section === b.section && (a.kind === 'section' || a.at === (b as Extract<Unit, { kind: 'slide' }>).at))
@@ -227,7 +244,9 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
   const [open, setOpen] = useState(false)
   const [top, setTop] = useState(0)
   const [gap, setGap] = useState<Gap | null>(null)
-  const pressRef = useRef<{ y: number; dragging: boolean } | null>(null)
+  const pressRef = useRef<{ y: number; dragging: boolean; lift?: Lift } | null>(null)
+  const [motion, setMotion] = useState<{ lift: Lift; shift: number; settling?: boolean } | null>(null)
+  const settleRef = useRef(0)
   const rootRef = useRef<HTMLDivElement>(null)
   const exists = (unit: Unit | null) => unit !== null && sections[unit.section] !== undefined && (unit.kind === 'section' ? sections[unit.section]!.name !== null : sections[unit.section]!.slides[unit.at] !== undefined)
   const unit = exists(hovered) ? hovered : unitAt(sections, caretRow(editor.state).index)
@@ -273,6 +292,14 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
     return () => document.removeEventListener('pointerdown', close)
   }, [open])
 
+  const endDrag = useStableCallback(() => {
+    window.clearTimeout(settleRef.current)
+    delete document.documentElement.dataset.dragging
+    setGap(null)
+    setMotion(null)
+  })
+  useEffect(() => endDrag, [endDrag])
+
   // Échap annule le glisser sans fermer la fenêtre.
   const dragging = gap !== null
   useEffect(() => {
@@ -282,11 +309,11 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
       event.preventDefault()
       event.stopPropagation()
       pressRef.current = null
-      setGap(null)
+      endDrag()
     }
     window.addEventListener('keydown', cancel, true)
     return () => window.removeEventListener('keydown', cancel, true)
-  }, [dragging])
+  }, [dragging, endDrag])
 
   if (!unit) return null
 
@@ -294,24 +321,46 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
     const edge = (row: number, side: 'top' | 'bottom') => yOf(rowElement(row)!.getBoundingClientRect()[side])
     if (unit.kind === 'section') {
       const last = rows.length - 1
-      return [...sections.map(({ from }, section) => ({ y: edge(from, 'top'), section, at: 0 })), { y: edge(last, 'bottom'), section: sections.length, at: 0 }]
+      return [...sections.map(({ from }, section) => ({ y: edge(from, 'top'), section, at: 0, row: from })), { y: edge(last, 'bottom'), section: sections.length, at: 0, row: rows.length }]
     }
     return sections.flatMap(({ slides }, section) => [
-      ...slides.map(({ from }, at) => ({ y: edge(from, 'top'), section, at })),
-      ...(slides.length > 0 ? [{ y: edge(slides[slides.length - 1]!.to - 1, 'bottom'), section, at: slides.length }] : []),
+      ...slides.map(({ from }, at) => ({ y: edge(from, 'top'), section, at, row: from })),
+      ...(slides.length > 0 ? [{ y: edge(slides[slides.length - 1]!.to - 1, 'bottom'), section, at: slides.length, row: slides[slides.length - 1]!.to }] : []),
     ])
   }
 
   function handleMove(event: PointerEvent) {
     const press = pressRef.current
     if (!press || (!press.dragging && Math.abs(event.clientY - press.y) < DRAG_START_PX)) return
+    if (!press.dragging) {
+      // Mesuré une fois, avant que les blocs ne s'écartent.
+      const { from, to } = blockOf()
+      const top = yOf(rowElement(from)!.getBoundingClientRect().top)
+      const bottom = yOf(rowElement(to - 1)!.getBoundingClientRect().bottom)
+      const following = rowElement(to)
+      press.lift = { from, to, top, height: bottom - top, room: (following ? yOf(following.getBoundingClientRect().top) : bottom) - top, gaps: gaps(), grabbedAt: yOf(press.y) }
+      document.documentElement.dataset.dragging = ''
+    }
     press.dragging = true
     const scroller = pageRef.current!.parentElement!
     const { top: from, bottom: to } = scroller.getBoundingClientRect()
     if (event.clientY < from + SCROLL_EDGE_PX) scroller.scrollBy(0, -12)
     else if (event.clientY > to - SCROLL_EDGE_PX) scroller.scrollBy(0, 12)
     const y = yOf(event.clientY)
-    setGap(gaps().reduce((best, item) => (Math.abs(item.y - y) < Math.abs(best.y - y) ? item : best)))
+    const lift = press.lift!
+    const shift = y - lift.grabbedAt
+    // Le bord qui avance décide : le bloc prend la place qu'il touche, quelle que soit sa hauteur.
+    const edge = shift > 0 ? lift.top + lift.height + shift : lift.top + shift
+    const nearest = lift.gaps.reduce((best, item) => (Math.abs(item.y - edge) < Math.abs(best.y - edge) ? item : best))
+    setGap(nearest)
+    setMotion({ lift, shift })
+  }
+
+  /** Rangées du bloc saisi. */
+  function blockOf(): { from: number; to: number } {
+    const section = sections[unit!.section]!
+    if (unit!.kind === 'slide') return section.slides[unit!.at]!
+    return { from: section.from, to: sections[unit!.section + 1]?.from ?? rows.length }
   }
 
   function handleUp() {
@@ -319,10 +368,30 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
     pressRef.current = null
     if (!press) return
     if (!press.dragging) return
-    const target = gap
-    setGap(null)
-    const next = target && (unit!.kind === 'section' ? moveSection(rows, unit!.section, target.section) : moveSlide(rows, unit!, target))
-    if (next) commit(next)
+    const { lift } = press
+    if (!gap || !lift) return
+    const next = unit!.kind === 'section' ? moveSection(rows, unit!.section, gap.section) : moveSlide(rows, unit!, gap)
+    // Le bloc rejoint sa place, puis le texte change : rien ne saute.
+    const { doc } = editor.state
+    delete document.documentElement.dataset.dragging
+    setMotion({ lift, shift: next ? slotTop(lift, gap) - lift.top : 0, settling: true })
+    settleRef.current = window.setTimeout(() => {
+      endDrag()
+      if (next && editor.state.doc === doc) commit(next)
+    }, SETTLE_MS)
+  }
+
+  function slotTop(lift: Lift, { row, y }: Gap): number {
+    return row >= lift.to ? y - lift.room : row <= lift.from ? y : lift.top
+  }
+
+  /** Le texte appartient à l'éditeur : ses rangées se déplacent par une feuille de style, sans toucher à son contenu. */
+  function motionCss({ lift, shift, settling }: NonNullable<typeof motion>, { row }: Gap): string {
+    const range = (from: number, to: number) => `.rg-song-page > :nth-child(n+${from + 1}):nth-child(-n+${to})`
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const ease = still ? '' : `transition: translate ${SETTLE_MS}ms cubic-bezier(0.2, 0, 0, 1);`
+    const passed = row > lift.to ? `${range(lift.to, row)} { translate: 0 ${-lift.room}px; }` : row < lift.from ? `${range(row, lift.from)} { translate: 0 ${lift.room}px; }` : ''
+    return `.rg-song-page > * { ${ease} } ${passed} ${range(lift.from, lift.to)} { z-index: 2; background: var(--rg-raised); translate: 0 ${shift}px; ${settling ? '' : 'transition: none;'} }`
   }
 
   function commit(next: DraftChange) {
@@ -372,7 +441,7 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
           aria-expanded={open}
           data-tip={dragging || open ? undefined : 'Glisser pour déplacer, cliquer pour le menu'}
           onPointerDown={(event) => {
-            if (event.button !== 0) return
+            if (event.button !== 0 || motion) return
             pressRef.current = { y: event.clientY, dragging: false }
             event.currentTarget.setPointerCapture(event.pointerId)
           }}
@@ -384,7 +453,7 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
           }}
           onPointerCancel={() => {
             pressRef.current = null
-            setGap(null)
+            endDrag()
           }}
           onClick={() => setOpen(!open)}
         >
@@ -402,7 +471,12 @@ function BlockHandle({ editor, pageRef }: { editor: Editor; pageRef: RefObject<H
           </div>
         ) : null}
       </div>
-      {gap ? <span className="rg-song-drop" style={{ top: gap.y }} aria-hidden="true" /> : null}
+      {gap && motion ? (
+        <>
+          <style>{motionCss(motion, gap)}</style>
+          <span className="rg-song-drop" style={{ height: motion.lift.height, translate: `0 ${slotTop(motion.lift, gap)}px` }} aria-hidden="true" />
+        </>
+      ) : null}
     </>
   )
 }

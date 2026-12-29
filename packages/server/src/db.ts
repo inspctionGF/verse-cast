@@ -312,7 +312,6 @@ export function searchVersesAll(query: string, limit = 30): SearchResult[] {
 }
 
 export function toVersePayload(verse: VerseResult) {
-  const book = CANONICAL_BOOKS.find((item) => item.nameFr === verse.bookName)
   return {
     reference: verse.reference,
     text: normalizeVerseText(verse.text),

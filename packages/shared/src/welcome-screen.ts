@@ -8,6 +8,8 @@ export interface WelcomeScreen {
   clock?: boolean
 }
 
+export const WELCOME_FADE_MS = 400
+
 /** `always` : dès que la sortie est vide ; `start` : seulement avant le premier contenu. */
 export type WelcomeMode = 'start' | 'always' | 'never'
 

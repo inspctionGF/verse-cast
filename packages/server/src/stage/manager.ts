@@ -1,5 +1,5 @@
 import type { DisplayTransition, MediaLayer, ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState, WelcomeScreen } from '@verse-cast/shared'
-import { acceptsMedia, activeOverlay, applyScreenBackground, backdropLooksOf, hasEmptyLayout, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, resolveBackdrop, stageRole, themeShowsTimer, themeUsesVariable, welcomeMode } from '@verse-cast/shared'
+import { acceptsMedia, activeOverlay, applyScreenBackground, backdropLooksOf, hasEmptyLayout, createDefaultProgramState, motionProfileOf, resolveSongContent, resolveStageContentOverride, selectSongVerses, resolveBackdrop, stageRole, themeShowsTimer, themeUsesVariable, welcomeMode } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
@@ -136,6 +136,7 @@ export class StageManager {
     const welcome = quiet && stage ? this.welcomeFor(stage, state, Boolean(overlay)) : undefined
     return {
       ...state,
+      ...(stage ? { motionProfile: motionProfileOf(stage.output, Boolean(state.theme.outputTransparent)) } : {}),
       ...(welcome ? { welcome } : {}),
       ...(layer?.media ? { media: layer.media } : {}),
       ...(layer?.transition ? { mediaTransition: layer.transition } : {}),

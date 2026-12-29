@@ -11,6 +11,7 @@ export function getAppPreferences(): AppPreferences {
     ccliLicense: settings.ccliLicense ?? DEFAULT_APP_PREFERENCES.ccliLicense,
     autoplay: { ...DEFAULT_APP_PREFERENCES.autoplay, ...settings.autoplay },
     paste: { ...DEFAULT_APP_PREFERENCES.paste, ...settings.paste },
+    motionCurves: settings.motionCurves ?? DEFAULT_APP_PREFERENCES.motionCurves,
   }
 }
 

@@ -26,7 +26,7 @@ type Request = <T = Record<string, unknown>>(type: string, data?: object) => Pro
 /** Ouvre une session obs-websocket 5, exécute `work`, puis referme. */
 async function withObs<T>({ host, port, password }: ObsConnection, work: (request: Request) => Promise<T>): Promise<T> {
   const socket = new WebSocket(`ws://${host}:${port}`)
-  const pending = new Map<string, { resolve: (data: any) => void; reject: (error: Error) => void }>()
+  const pending = new Map<string, { resolve: (data: unknown) => void; reject: (error: Error) => void }>()
   let nextId = 0
   let fail: (error: Error) => void = () => undefined
   const broken = new Promise<never>((_, reject) => {
@@ -58,7 +58,7 @@ async function withObs<T>({ host, port, password }: ObsConnection, work: (reques
   const request: Request = (requestType, requestData = {}) =>
     new Promise((resolve, reject) => {
       const requestId = String((nextId += 1))
-      pending.set(requestId, { resolve, reject })
+      pending.set(requestId, { resolve: resolve as (data: unknown) => void, reject })
       socket.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }))
     })
 

@@ -37,7 +37,7 @@ const HOSTS: Record<MediaSourceId, RegExp> = {
   pixabay: /(^|\.)pixabay\.com$/,
 }
 
-async function getJson(url: string, headers: Record<string, string> = {}): Promise<any> {
+async function getJson<Answer>(url: string, headers: Record<string, string> = {}): Promise<Answer> {
   let response: Response
   try {
     response = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...headers }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) })
@@ -49,7 +49,7 @@ async function getJson(url: string, headers: Record<string, string> = {}): Promi
   if ([400, 401, 403].includes(response.status) && url.includes('pixabay')) throw new LibraryError('Clé Pixabay refusée.', 400)
   if ([401, 403].includes(response.status)) throw new LibraryError('Clé refusée par ce site.', 400)
   if (!response.ok) throw new LibraryError(`Ce site ne répond pas correctement (${response.status}).`)
-  return response.json()
+  return response.json() as Promise<Answer>
 }
 
 const plain = (html: string | undefined) =>
@@ -66,10 +66,36 @@ const FREE_ON_COMMONS = 'haswbstatement:P275=Q6938433|P6216=Q19652'
 
 const RETRY_DELAYS_MS = [700, 2000]
 
+interface CommonsInfo {
+  url: string
+  thumburl?: string
+  descriptionurl: string
+  mime: string
+  size: number
+  width: number
+  height: number
+  duration: number
+  derivatives?: Array<{ src: string; type?: string; height: number }>
+  extmetadata?: { Artist?: { value?: string } }
+}
+
+interface CommonsPage {
+  index: number
+  pageid: number
+  title: string
+  imageinfo?: CommonsInfo[]
+  videoinfo?: CommonsInfo[]
+}
+
+interface CommonsAnswer {
+  query?: { pages?: CommonsPage[] }
+  error?: { code: string }
+}
+
 /** Wikimedia signale ses erreurs dans une réponse 200 : sans ce contrôle, elles passeraient pour « aucun résultat ». */
-async function queryCommons(params: URLSearchParams): Promise<any> {
+async function queryCommons(params: URLSearchParams): Promise<CommonsAnswer['query']> {
   for (let attempt = 0; ; attempt += 1) {
-    const { query, error } = await getJson(`https://commons.wikimedia.org/w/api.php?${params}`)
+    const { query, error } = await getJson<CommonsAnswer>(`https://commons.wikimedia.org/w/api.php?${params}`)
     if (!error) return query
     if (!/busy|ratelimited|maxlag/.test(error.code)) throw new LibraryError('Wikimedia a refusé cette recherche.')
     const delay = RETRY_DELAYS_MS[attempt]
@@ -95,7 +121,7 @@ const searchCommons: Search = async (query, kind, page) => {
     [video ? 'viextmetadatafilter' : 'iiextmetadatafilter']: 'Artist',
   })
   const result = await queryCommons(params)
-  const pages: any[] = (result?.pages ?? []).sort((a: any, b: any) => a.index - b.index)
+  const pages = (result?.pages ?? []).sort((a, b) => a.index - b.index)
   return pages.flatMap((item): Found[] => {
     const info = (item.videoinfo ?? item.imageinfo)?.[0]
     if (!info?.thumburl || info.width <= info.height || (video && info.duration > MAX_VIDEO_SECONDS)) return []
@@ -107,7 +133,7 @@ const searchCommons: Search = async (query, kind, page) => {
     const playable = [...(info.derivatives ?? []), ...original]
       .filter((file) => /^video\/(webm|mp4)/.test(file.type ?? '') && file.height <= 1100 && file.height >= 470)
       .sort((a, b) => b.height - a.height)
-      .map((file) => file.src as string)
+      .map((file) => file.src)
     const downloads = video ? [...new Set(playable)] : [full, info.url]
     if (downloads.length === 0) return []
     return [
@@ -129,19 +155,40 @@ const searchCommons: Search = async (query, kind, page) => {
   })
 }
 
+interface PexelsPhoto {
+  id: number
+  alt?: string
+  width: number
+  height: number
+  photographer: string
+  url: string
+  src: { original: string; large2x: string; medium: string }
+}
+
+interface PexelsVideo {
+  id: number
+  width: number
+  height: number
+  duration: number
+  image: string
+  url: string
+  user?: { name?: string }
+  video_files: Array<{ link: string; file_type: string; width: number }>
+}
+
 const searchPexels: Search = async (query, kind, page, key) => {
   const params = new URLSearchParams({ query, locale: 'fr-FR', orientation: 'landscape', per_page: String(PER_PAGE), page: String(page) })
   const headers = { Authorization: key }
   if (kind === 'image') {
-    const { photos = [] } = await getJson(`https://api.pexels.com/v1/search?${params}`, headers)
-    return photos.map((photo: any): Found => ({
+    const { photos = [] } = await getJson<{ photos?: PexelsPhoto[] }>(`https://api.pexels.com/v1/search?${params}`, headers)
+    return photos.map((photo): Found => ({
       downloads: [`${photo.src.original}?auto=compress&cs=tinysrgb&w=1920`, photo.src.large2x],
       media: { id: `pexels:photo-${photo.id}`, kind, title: photo.alt || 'Photo', thumb: photo.src.medium, width: photo.width, height: photo.height, author: photo.photographer, pageUrl: photo.url },
     }))
   }
-  const { videos = [] } = await getJson(`https://api.pexels.com/v1/videos/search?${params}`, headers)
-  return videos.flatMap((video: any): Found[] => {
-    const files = (video.video_files as any[]).filter((file) => file.file_type === 'video/mp4' && file.width <= 1920).sort((a, b) => b.width - a.width)
+  const { videos = [] } = await getJson<{ videos?: PexelsVideo[] }>(`https://api.pexels.com/v1/videos/search?${params}`, headers)
+  return videos.flatMap((video): Found[] => {
+    const files = video.video_files.filter((file) => file.file_type === 'video/mp4' && file.width <= 1920).sort((a, b) => b.width - a.width)
     if (files.length === 0 || video.duration > MAX_VIDEO_SECONDS) return []
     return [
       {
@@ -152,27 +199,47 @@ const searchPexels: Search = async (query, kind, page, key) => {
   })
 }
 
+interface PixabayHit {
+  id: number
+  tags?: string
+  user: string
+  pageURL: string
+}
+
+interface PixabayImage extends PixabayHit {
+  fullHDURL?: string
+  largeImageURL?: string
+  webformatURL: string
+  imageWidth: number
+  imageHeight: number
+}
+
+interface PixabayVideo extends PixabayHit {
+  duration: number
+  videos: Record<string, { url: string; width: number; height: number; thumbnail?: string }>
+}
+
 const searchPixabay: Search = async (query, kind, page, key) => {
   const params = new URLSearchParams({ key, q: query.slice(0, 100), lang: 'fr', safesearch: 'true', per_page: String(PER_PAGE), page: String(page) })
-  const title = (hit: any) => String(hit.tags ?? '').split(',').slice(0, 3).join(',') || 'Pixabay'
+  const title = (hit: PixabayHit) => String(hit.tags ?? '').split(',').slice(0, 3).join(',') || 'Pixabay'
   if (kind === 'image') {
     params.set('orientation', 'horizontal')
-    const { hits = [] } = await getJson(`https://pixabay.com/api/?${params}`)
-    return hits.map((hit: any): Found => ({
-      downloads: [hit.fullHDURL, hit.largeImageURL].filter(Boolean),
+    const { hits = [] } = await getJson<{ hits?: PixabayImage[] }>(`https://pixabay.com/api/?${params}`)
+    return hits.map((hit): Found => ({
+      downloads: [hit.fullHDURL, hit.largeImageURL].filter((url): url is string => Boolean(url)),
       media: { id: `pixabay:image-${hit.id}`, kind, title: title(hit), thumb: hit.webformatURL, width: hit.imageWidth, height: hit.imageHeight, author: hit.user, pageUrl: hit.pageURL },
     }))
   }
-  const { hits = [] } = await getJson(`https://pixabay.com/api/videos/?${params}`)
-  return hits.flatMap((hit: any): Found[] => {
-    const files = Object.values(hit.videos as Record<string, any>)
+  const { hits = [] } = await getJson<{ hits?: PixabayVideo[] }>(`https://pixabay.com/api/videos/?${params}`)
+  return hits.flatMap((hit): Found[] => {
+    const files = Object.values(hit.videos)
       .filter((file) => file.url && file.width <= 1920 && file.width > file.height)
       .sort((a, b) => b.width - a.width)
     if (files.length === 0 || hit.duration > MAX_VIDEO_SECONDS) return []
     return [
       {
         downloads: files.slice(0, 2).map((file) => file.url),
-        media: { id: `pixabay:video-${hit.id}`, kind, title: title(hit), thumb: files[0].thumbnail ?? '', width: files[0].width, height: files[0].height, seconds: hit.duration, author: hit.user, pageUrl: hit.pageURL },
+        media: { id: `pixabay:video-${hit.id}`, kind, title: title(hit), thumb: files[0]!.thumbnail ?? '', width: files[0]!.width, height: files[0]!.height, seconds: hit.duration, author: hit.user, pageUrl: hit.pageURL },
       },
     ]
   })

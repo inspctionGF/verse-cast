@@ -5,6 +5,7 @@ import type { WelcomeScreen } from './welcome-screen.js'
 import type { TimerOverlayState, TimerRun } from './timer.js'
 import type { TimerLook } from './timer-look.js'
 import type { CanvasDesign } from './canvas.js'
+import type { MotionProfileId } from './canvas-motion.js'
 import type { BackdropLook, ScreenOverlay } from './stage-screen.js'
 import type { MediaLayer } from './media-layer.js'
 import type { SlideCard } from './slide-card.js'
@@ -231,6 +232,8 @@ export interface DisplayState {
   off?: boolean
   /** Écran d'accueil VerseCast : rien n'a encore été projeté. */
   welcome?: WelcomeScreen
+  /** Animations de cette sortie. Absent : état composé par la page elle-même, sans animation. */
+  motionProfile?: MotionProfileId
   /** Minuteur en cours, pour un canevas qui l'affiche lui-même. */
   clock?: { run: TimerRun; serverNow: number; look?: TimerLook }
 }

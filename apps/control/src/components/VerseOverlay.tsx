@@ -37,6 +37,8 @@ import {
   isVerseContainerEnabled,
   buildCanvasValues,
   isElementShown,
+  isMotionEnabled,
+  joinsMotion,
   variablesIn,
   withoutBackground,
   type CanvasDesign,
@@ -48,6 +50,8 @@ import {
 import { useContentScenes, useSceneFade, useTextFit } from '../hooks/overlay-scenes'
 import { BackdropLayer } from './BackdropLayer'
 import { CanvasLayer, OverlayImage } from './CanvasLayer'
+import { MotionCanvas } from './MotionCanvas'
+import { useWelcomeDelay, type MotionEntrance } from './useCanvasMotion'
 import { TimerOverlay } from './TimerOverlay'
 import { WelcomeScreen } from './WelcomeScreen'
 import { useVerseCrossfade, type VerseSnapshot } from '../hooks/useVerseCrossfade'
@@ -639,7 +643,8 @@ export function VerseOverlay(received: VerseOverlayProps) {
     [received, raw, media],
   )
   const { state, compact = false } = props
-  const { kind, outgoing, durationMs } = useContentScenes(state)
+  const { kind, outgoing, entrance, durationMs, keyOf } = useContentScenes(state)
+  const welcomeDelayMs = useWelcomeDelay(state)
   const transparent = forceTransparent || ownTransparent
   const backdrop = resolveBackdrop({ ...raw, media }, isFullScreenMedia(kind) ? 'verse' : kind, transparent)
   const fadeMs = Math.max(0, resolveContentTheme(raw.theme ?? {}, kind).transitionMs ?? 0)
@@ -654,14 +659,14 @@ export function VerseOverlay(received: VerseOverlayProps) {
       />
       {outgoing ? (
         // Un média opaque recouvre l'ancienne scène : elle reste entière dessous, sans laisser voir le fond.
-        <SceneLayer key={outgoing.kind} fade={isFullScreenMedia(kind) && !transparent ? 'none' : 'out'} durationMs={durationMs}>
+        <SceneLayer key={keyOf(outgoing.kind)} fade={isFullScreenMedia(kind) && !transparent ? 'none' : 'out'} durationMs={durationMs}>
           <OverlayScene {...props} state={outgoing.state} kind={outgoing.kind} />
         </SceneLayer>
       ) : null}
-      <SceneLayer key={kind} fade={outgoing ? 'in' : 'none'} durationMs={durationMs}>
-        <OverlayScene {...props} kind={kind} />
+      <SceneLayer key={keyOf(kind)} fade={outgoing ? 'in' : 'none'} durationMs={durationMs}>
+        <OverlayScene {...props} kind={kind} entrance={entrance} />
       </SceneLayer>
-      <WelcomeScreen welcome={raw.welcome} instant={raw.mode === 'black' || raw.transition === 'cut'} />
+      <WelcomeScreen welcome={raw.welcome} instant={raw.mode === 'black' || raw.transition === 'cut'} delayMs={welcomeDelayMs} />
     </div>
   )
 }
@@ -683,6 +688,7 @@ function SceneLayer({ fade, durationMs, children }: SceneLayerProps) {
 
 interface OverlaySceneProps extends VerseOverlayProps {
   kind: SceneKind
+  entrance?: MotionEntrance | null
 }
 
 function TimerLayer(props: ComponentProps<typeof TimerOverlay>) {
@@ -697,8 +703,32 @@ function OverlayScene(props: OverlaySceneProps) {
 }
 
 function ContentScene(props: OverlaySceneProps) {
-  const theme = resolveSceneTheme(props.state, props.kind)
+  const { state, kind, entrance = null } = props
+  const theme = resolveSceneTheme(state, kind)
+  const profile = state.motionProfile
+  if (theme.canvas && profile && !isFullScreenMedia(kind) && (isMotionEnabled(theme.canvas, profile) || joinsMotion(state.theme, profile))) {
+    return <MotionScene state={state} kind={kind} theme={theme} design={theme.canvas} profile={profile} entrance={entrance} transparent={Boolean(props.forceTransparent || theme.outputTransparent)} />
+  }
   return theme.canvas ? <CanvasScene {...props} theme={theme} design={theme.canvas} /> : <ClassicScene {...props} />
+}
+
+interface MotionSceneProps extends ComponentProps<typeof MotionCanvas> {
+  transparent: boolean
+}
+
+/** Chaque objet entre et sort de lui-même ; un verset suivant ne change que le texte. */
+function MotionScene({ transparent, ...props }: MotionSceneProps) {
+  const { state, theme, design } = props
+  useCanvasWebFonts(design)
+  const values = buildCanvasValues(state, { minuteur: '00:00' })
+  const ownTimer = !state.off && design.elements.some((element) => element.text && variablesIn(element.text.content).includes('minuteur') && isElementShown(element, state, values, design.longFrom))
+  return (
+    <div className="verse-overlay-root" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      {state.mode === 'black' && !transparent ? <div style={{ position: 'absolute', inset: 0, background: '#000' }} /> : null}
+      <MotionCanvas {...props} />
+      {state.timer && state.mode !== 'black' && !ownTimer ? <TimerLayer timer={state.timer} theme={theme} /> : null}
+    </div>
+  )
 }
 
 function CanvasScene({ state, kind, theme, design, forceTransparent = false }: OverlaySceneProps & { theme: ThemeConfig; design: CanvasDesign }) {
@@ -737,7 +767,7 @@ function CanvasScene({ state, kind, theme, design, forceTransparent = false }: O
   )
 }
 
-function ClassicScene({ state, kind, compact = false, forceTransparent = false }: OverlaySceneProps) {
+function ClassicScene({ state, kind, compact = false }: OverlaySceneProps) {
   const normalized = normalizeThemeConfig(resolveContentTheme(state.theme ?? {}, kind))
   const baseTheme: ThemeConfig = resolveThemeForRender(normalized)
   const theme = applyReferenceBoxFromContentPanes(baseTheme)

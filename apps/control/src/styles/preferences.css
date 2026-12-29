@@ -536,3 +536,237 @@
 .pf-journal td {
   font-variant-numeric: tabular-nums;
 }
+
+/* Sauvegarde : le dossier, les catégories et leur manière, puis la restauration. */
+.bk-folder {
+  display: grid;
+  gap: 0.375rem;
+  border-bottom: 1px solid var(--rg-line);
+  padding: 0.75rem 0;
+}
+
+.bk-folder > label {
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+  font-weight: 500;
+}
+
+.bk-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.bk-folder-input {
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 1.875rem;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: var(--rg-radius-control);
+  background: var(--rg-field);
+  padding: 0 0.625rem;
+  color: var(--rg-ink);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-sm);
+}
+
+.bk-folder-input:focus {
+  border-color: var(--rg-select-line);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--rg-select-wash);
+}
+
+.bk-folder-note {
+  margin: 0;
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-sm);
+}
+
+.bk-folder-note[data-problem] {
+  color: var(--rg-danger);
+}
+
+.bk-cats {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0.375rem 0;
+  list-style: none;
+}
+
+.bk-cat {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--rg-line);
+  padding: 0.25rem 0;
+}
+
+.bk-cat:last-child {
+  border-bottom: 0;
+}
+
+.bk-cat[data-off] .bk-cat-text {
+  color: var(--rg-ink-3);
+}
+
+.bk-cat-check {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.bk-cat-check > svg {
+  flex-shrink: 0;
+  color: var(--rg-ink-2);
+}
+
+.bk-cat-text {
+  display: grid;
+  min-width: 0;
+  gap: 0.0625rem;
+}
+
+.bk-cat-text > span {
+  font-size: var(--rg-text-md);
+  font-weight: 500;
+}
+
+.bk-cat-text > small {
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-cat > .vc-combobox {
+  width: 10rem;
+  flex-shrink: 0;
+}
+
+.bk-legend {
+  margin: 0;
+  border-bottom: 1px solid var(--rg-line);
+  padding: 0.5rem 0 0.75rem;
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-sm);
+  line-height: 1.45;
+}
+
+.bk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0 0;
+}
+
+.bk-total {
+  color: var(--rg-ink-3);
+  font-size: var(--rg-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-progress {
+  padding-top: 0.75rem;
+}
+
+.bk-manifest {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--rg-line-strong);
+  padding: 0.75rem 0 0.5rem;
+}
+
+.bk-manifest strong {
+  font-size: var(--rg-text-md);
+  font-weight: 600;
+}
+
+.bk-manifest small {
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-cats-restore .bk-cat {
+  min-height: 2.5rem;
+}
+
+.bk-empty {
+  padding: 0.75rem 0;
+}
+
+.bk-result {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  border: 1px solid var(--rg-line-strong);
+  border-radius: var(--rg-radius-item);
+  background: var(--rg-fill);
+  padding: 0.625rem 0.75rem;
+}
+
+.bk-result[data-tone='ok'] {
+  border-color: color-mix(in srgb, var(--rg-signal) 45%, transparent);
+}
+
+.bk-result[data-tone='error'] {
+  border-color: color-mix(in srgb, var(--rg-danger) 55%, transparent);
+}
+
+.bk-result-head {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.bk-result-head > svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--rg-signal);
+}
+
+.bk-result[data-tone='error'] .bk-result-head > svg {
+  color: var(--rg-danger);
+}
+
+.bk-result-head > p {
+  margin: 0;
+  font-size: var(--rg-text-md);
+}
+
+.bk-result-path {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  color: var(--rg-ink-2);
+  font-size: var(--rg-text-sm);
+}
+
+.bk-result-path > code {
+  color: var(--rg-ink-2);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.bk-result > .rg-btn {
+  justify-self: start;
+}
+
+@media (max-width: 44rem) {
+  .bk-cat {
+    flex-wrap: wrap;
+  }
+
+  .bk-cat > .vc-combobox {
+    width: 100%;
+  }
+}

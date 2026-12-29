@@ -1,3 +1,4 @@
+import type { MotionProfileId } from './canvas-motion.js'
 import type { SongProgram } from './song-types.js'
 import type { StageScreen } from './stage-screen.js'
 import type { DisplayState, DisplayTransition, ThemeConfig, VersePayload } from './types.js'
@@ -35,9 +36,14 @@ export const stageRole = (stage: Pick<StageConfig, 'role'> | null | undefined) =
 
 export interface StageOutputConfig {
   transparent: boolean
+  /** Animations jouées ; `null` ou absent : « OBS » si la sortie est transparente, sinon « Écran ». */
+  motion?: MotionProfileId | null
   width: number
   height: number
 }
+
+export const motionProfileOf = (output: Pick<StageOutputConfig, 'motion' | 'transparent'>, transparent = output.transparent): MotionProfileId =>
+  output.motion ?? (transparent ? 'obs' : 'screen')
 
 export interface StageNdiConfig {
   enabled: boolean

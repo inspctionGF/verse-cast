@@ -202,6 +202,12 @@
           "description": "Exportez le gabarit pour Photoshop ou un autre logiciel, puis importez votre image : elle se place derrière les textes."
         },
         {
+          "target": "[data-tour='canvas-motion']",
+          "placement": "top",
+          "title": "Animez l’entrée et la sortie",
+          "description": "Chaque objet entre et sort à sa façon, avec des réglages séparés pour l’écran et pour OBS. Les versets suivants ne changent que le texte."
+        },
+        {
           "target": ".rg-design-style",
           "placement": "left",
           "title": "Affinez les détails",
@@ -280,7 +286,7 @@
           "target": "[data-tour='preferences']",
           "placement": "bottom",
           "title": "Adaptez VerseCast",
-          "description": "Traductions, appareils, télécommande, MIDI, OSC, NDI et mises à jour se règlent dans les préférences."
+          "description": "Traductions, appareils, télécommande, MIDI, OSC, sauvegarde, NDI et mises à jour se règlent dans les préférences."
         },
         {
           "target": "[data-tour='help']",

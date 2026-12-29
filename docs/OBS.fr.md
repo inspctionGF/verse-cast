@@ -57,6 +57,26 @@ Chaque sortie NDI a son propre processus et peut être relancée indépendamment
 
 Utilisez le bouton **Écran noir** ou la touche **B** / **Échap** pour masquer instantanément le contenu du public.
 
+## Texte et caméra côte à côte
+
+VerseCast peut n’occuper qu’un côté de l’image et laisser l’autre transparent pour la caméra.
+
+1. Dans **Design**, choisissez la sortie envoyée à votre logiciel vidéo, puis le modèle **Texte et caméra à droite** (ou **à gauche**). Pour garder votre propre thème, réglez plutôt **Espace caméra** dans le panneau **Page**.
+2. Choisissez la largeur de la caméra : un tiers, la moitié ou deux tiers.
+3. Si un avertissement le propose, cliquez sur **Rendre la sortie transparente**. Enregistrez le thème.
+4. Dans OBS ou vMix, placez VerseCast **au-dessus** de la caméra, en plein écran (1920 × 1080).
+5. Placez la caméra à l’endroit indiqué dans **Espace caméra**, et recadrez-la pour qu’elle le remplisse sans se déformer. Dans OBS : clic droit sur la caméra → **Transformer** → **Modifier la transformation**.
+
+| Largeur | Caméra à gauche | Caméra à droite | Taille |
+|---------|-----------------|-----------------|--------|
+| Un tiers | X 0 | X 1280 | 640 × 1080 |
+| Moitié | X 0 | X 960 | 960 × 1080 |
+| Deux tiers | X 0 | X 640 | 1280 × 1080 |
+
+Le panneau reste affiché entre deux versets, pour que l’image ne change pas de composition. Pour l’enlever à vide, supprimez l’objet **Panneau** de l’onglet **Vide**.
+
+Dans vMix, utilisez la sortie NDI de VerseCast ou une entrée **Web Browser** avec le lien transparent.
+
 ## Flouter la caméra derrière le texte
 
 Le réglage **Flou derrière** de Design floute le fond et les objets dessinés dans VerseCast. Pour flouter l’image de fond elle-même, utilisez plutôt **Flou de l’image**. Aucun des deux ne peut flouter la caméra : VerseCast envoie seulement le texte et son cadre, sur fond transparent, et c’est OBS qui les pose sur l’image. Cela vaut pour le NDI comme pour la source Navigateur.
@@ -78,6 +98,13 @@ Sans extension, augmentez l’opacité du cadre dans Design : le texte reste lis
 Un **mode de fusion** choisi dans Design mélange les objets de VerseCast entre eux, jamais avec la caméra. OBS sait le faire pour une source entière : clic droit sur la source VerseCast → **Mode de fusion** → **Produit**, **Superposition**, etc.
 
 Ce choix s’applique aussi au texte. Pour garder un texte net, créez deux sorties dans VerseCast, l’une avec le décor seul, l’autre avec le texte seul, et réglez la fusion d’OBS sur la première.
+
+## Animer les textes dans OBS seulement
+
+Une sortie transparente joue le profil d’animation **OBS** du thème, sans rien changer sur le grand écran. Dans **Design**, choisissez le profil **OBS**, réglez les entrées et les sorties, puis enregistrez.
+
+- Une sortie **Chromakey** est opaque : choisissez **OBS** dans **Sorties → Animations**.
+- Le volet et surtout le flou demandent plus de calcul. Si l’image saccade en NDI, préférez un fondu ou un glissement.
 
 ## Moniteur de confiance
 

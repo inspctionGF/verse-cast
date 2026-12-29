@@ -23,10 +23,6 @@ import { broadcastLiveStages, broadcastStageRegistry, getRuntimeStageResponse } 
 import { getNdiStateForStage } from '../ndi/state.js'
 import { themeConfigSchema } from './schemas.js'
 
-const stageIdsBody = z.object({
-  stageIds: z.array(z.string().min(1)).optional(),
-})
-
 const stageRoleSchema = z.enum(['public', 'scene', 'horloge'])
 
 const createStageBody = z.object({
@@ -76,6 +72,7 @@ const updateStageBody = z.object({
   output: z
     .object({
       transparent: z.boolean().optional(),
+      motion: z.enum(['screen', 'obs']).nullable().optional(),
       width: z.number().int().min(320).max(7680).optional(),
       height: z.number().int().min(240).max(4320).optional(),
     })

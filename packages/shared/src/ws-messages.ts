@@ -1,6 +1,5 @@
 import type { DisplayState } from './types.js'
 import type { SessionState } from './session-types.js'
-import type { AppPreferences } from './preferences.js'
 import type { StageDisplayState, StageRegistry } from './stage-types.js'
 import type { AutoplayState, SongProposal } from './control.js'
 import type { SongCue } from './song-types.js'
