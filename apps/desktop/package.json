@@ -12,7 +12,7 @@
     "prepare-pack": "node ../../scripts/generate-app-icons.mjs && node ../../scripts/prepare-desktop-pack.mjs",
     "rebuild:ndi": "node ../../node_modules/@electron/rebuild/lib/cli.js -f -w @stagetimerio/grandiose",
     "pack": "npm run build && npm run prepare-pack && electron-builder --dir",
-    "dist": "npm run build && npm run prepare-pack && electron-builder",
+    "dist": "npm run build && npm run prepare-pack && electron-builder --publish never",
     "dist:publish": "npm run build && npm run prepare-pack && electron-builder --publish always"
   },
   "author": "Jean Kemy Morose",
