@@ -4602,6 +4602,12 @@ input.rg-agenda-note {
   grid-template-columns: 21rem minmax(0, 1fr);
 }
 
+.rg-output-settings .rg-hint a {
+  color: var(--rg-signal);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .rg-output-settings .rg-hint {
   white-space: normal;
 }

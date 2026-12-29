@@ -2,7 +2,7 @@
 
 > Document de référence pour la conception et la rédaction du site web vitrine de **VerseCast NDI**.
 > Source : PRD (`VerseCast_NDI_PRD.md`), fiche fonctionnelle (`docs/LANDING-PAGE.fr.md`), `README.md`, `RELEASE_NOTES.md`.
-> **Éditeur :** IGF Digital · **Version produit :** 1.0.x · **Langue du site :** français (variantes créole / anglais en option).
+> **Éditeur :** Jean Kemy Morose · **Version produit :** 1.0.x · **Langue du site :** français (variantes créole / anglais en option).
 
 ---
 
@@ -76,7 +76,7 @@ Reprendre les jetons de design réels de l'application (`apps/control/src/index.
 | **Téléchargement** (`/telechargement`) | Installateur Windows + prérequis | P0 |
 | **Documentation** (`/docs`) | Liens vers guides (installation, OBS, checklist) | P1 |
 | **Démo / Pilote** (`/pilote`) | Formulaire de contact pour églises pilotes | P2 |
-| **À propos** (`/a-propos`) | IGF Digital, mission, licence open source | P2 |
+| **À propos** (`/a-propos`) | Jean Kemy Morose, mission, licence open source | P2 |
 
 > Une **landing page unique** (one-page) avec ancres peut suffire pour la v1 du site, avec les pages Téléchargement et Docs séparées.
 
@@ -127,7 +127,7 @@ Reprendre le tableau de valeur de `docs/LANDING-PAGE.fr.md` :
 | **Professionnel** | Overlay 1920×1080, thèmes personnalisables, transitions fluides |
 | **Connecté au réseau** | Panneau opérateur LAN, moniteur pasteur, compagnon téléphone, NDI |
 | **Hors ligne** | Base biblique SQLite locale — aucune connexion requise en culte |
-| **Gratuit & open source** | Double licence MIT / Apache 2.0, installateur Windows inclus |
+| **Gratuit & open source** | Licence GNU GPL version 3, installateur Windows inclus |
 
 ### 4.5 Fonctionnalités clés (grille de cartes)
 
@@ -188,9 +188,9 @@ Bouton doré : **« Télécharger pour Windows »** + lien secondaire « Lire le
 ### 4.11 Pied de page
 
 - Logo + courte description.
-- Colonnes : Produit (Fonctionnalités, Téléchargement) · Ressources (Documentation, GitHub, Issues) · Légal (Licence MIT / Apache 2.0).
-- Crédits : « Développé par IGF Digital · Textes bibliques LSG, KJV, KWK soumis aux droits de leurs éditeurs ».
-- Mention : © 2026 IGF Digital.
+- Colonnes : Produit (Fonctionnalités, Téléchargement) · Ressources (Documentation, GitHub, Issues) · Légal (Licence GNU GPL version 3). Mention obligatoire en pied de page : « NDI® is a registered trademark of Vizrt NDI AB », avec un lien vers ndi.video.
+- Crédits : « Développé par Jean Kemy Morose · Textes bibliques LSG, KJV, KWK soumis aux droits de leurs éditeurs ».
+- Mention : © 2026 Jean Kemy Morose.
 
 ---
 
@@ -294,4 +294,4 @@ Pour cadrer les attentes sur le site :
 
 ---
 
-*Document de cadrage du site web · VerseCast NDI · IGF Digital · 2026*
+*Document de cadrage du site web · VerseCast NDI · Jean Kemy Morose · 2026*

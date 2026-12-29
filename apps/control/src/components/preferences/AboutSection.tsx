@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BookOpen } from 'lucide-react'
-import { VERSECAST_COPYRIGHT, VERSECAST_CREDITS, VERSECAST_LICENSE_LABEL, VERSECAST_SUPPORT, type NetworkInfo } from '@verse-cast/shared'
+import { VERSECAST_COPYRIGHT, VERSECAST_CREDITS, NDI_TRADEMARK, NDI_URL, VERSECAST_LICENSE_LABEL, VERSECAST_LICENSE_URL, VERSECAST_REPO_URL, VERSECAST_SUPPORT, type NetworkInfo } from '@verse-cast/shared'
 import { useVerseCastDesktop } from '../../hooks/useVerseCastDesktop'
 import { fetchNetworkInfo } from '../../lib/api'
 import { CopyButton, SettingGroup, SettingRow } from './layout'
@@ -76,6 +76,21 @@ export function AboutSection({ appVersion, isDesktop }: { appVersion?: string | 
             <span>{credit.name}</span>
           </SettingRow>
         ))}
+        <SettingRow label="Texte de la licence">
+          <a className="pf-link" href={VERSECAST_LICENSE_URL} target="_blank" rel="noopener noreferrer">
+            {VERSECAST_LICENSE_LABEL}
+          </a>
+        </SettingRow>
+        <SettingRow label="Code source">
+          <a className="pf-link" href={VERSECAST_REPO_URL} target="_blank" rel="noopener noreferrer">
+            GitHub
+          </a>
+        </SettingRow>
+        <SettingRow label="Technologie NDI®" hint={`${NDI_TRADEMARK}.`}>
+          <a className="pf-link" href={NDI_URL} target="_blank" rel="noopener noreferrer">
+            ndi.video
+          </a>
+        </SettingRow>
       </SettingGroup>
       <p className="pf-hint">
         {VERSECAST_COPYRIGHT}, licence {VERSECAST_LICENSE_LABEL}.

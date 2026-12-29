@@ -37,7 +37,7 @@ Langue : créole haïtien (Kreyòl). Public : opérateur projection + directeur 
 ## Konklizyon (30 s)
 
 - VerseCast travay san entènèt apre enstalasyon.
-- Kontakte IGF Digital pou sipò.
+- Kontakte Jean Kemy Morose pou sipò.
 - Bondye beni sèvis la.
 
 ---

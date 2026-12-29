@@ -48,4 +48,4 @@ Lòt òdinatè sou menm rezo a ka ouvri panèl la :
 
 ## Sipò
 
-Kontakte ekip IGF Digital pou asistans.
+Kontakte Jean Kemy Morose pou asistans.

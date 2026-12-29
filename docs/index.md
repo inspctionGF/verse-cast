@@ -63,4 +63,4 @@ Les documents créoles existants sont conservés dans leur langue et à leur emp
 
 ## Licence et support
 
-VerseCast NDI est distribué sous double licence MIT ou Apache 2.0, au choix. Voir `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE` et `NOTICE` à la racine du dépôt. Le dépôt public est [inspctionGF/verse-cast](https://github.com/inspctionGF/verse-cast).
+VerseCast NDI est distribué sous GNU GPL version 3, avec une exception pour la bibliothèque NDI. Voir `LICENSE`, `LICENSE-NDI-EXCEPTION` et `NOTICE` à la racine du dépôt. Le dépôt public est [inspctionGF/verse-cast](https://github.com/inspctionGF/verse-cast).

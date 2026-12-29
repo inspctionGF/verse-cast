@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Clapperboard as ClapperboardIcon, Copy, ExternalLink, ImagePlus, MonitorPlay, Palette, Power, RefreshCw, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
-import {
+import { NDI_URL,
   DEFAULT_STAGE_SCREEN,
   OVERLAY_POSITIONS,
   STAGE_ROLES,
@@ -299,6 +299,13 @@ export function OutputPanel({
             </button>
           </div>
           <SwitchField label="Source NDI" checked={stage.ndi.enabled} onChange={(enabled) => onUpdateStage(stage.id, { ndi: { ...stage.ndi, enabled } })} />
+          <p className="rg-hint">
+            NDI® est une technologie de{' '}
+            <a href={NDI_URL} target="_blank" rel="noopener noreferrer">
+              ndi.video
+            </a>
+            .
+          </p>
           {stage.ndi.enabled ? (
             <div className="rg-form-row" data-tip={ndiStatusTitle(ndi)}>
               <span>{ndiStatusLabel(ndi)}</span>

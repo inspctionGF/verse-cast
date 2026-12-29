@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, RotateCcw } from 'lucide-react'
-import type { NdiRuntimeState } from '@verse-cast/shared'
+import { NDI_TRADEMARK, NDI_URL, type NdiRuntimeState } from '@verse-cast/shared'
 import { fetchNdiState, setNdiEnabled, updatePreferences } from '../../lib/api'
 import { useNdiState } from '../../hooks/useNdiState'
 import { useVerseCastDesktop } from '../../hooks/useVerseCastDesktop'
@@ -101,6 +101,11 @@ export function NdiSection() {
       <SettingGroup title="Diffusion NDI" hint={desktop ? undefined : 'Le NDI demande l’application de bureau. Dans un navigateur, passez par une source Navigateur (onglet Appareils).'}>
         <SettingRow label="Envoyer les sorties en NDI" hint="OBS, vMix et les mélangeurs du réseau les voient comme des caméras">
           <Switch checked={ndiState?.enabled ?? false} disabled={busy} label="Envoyer les sorties en NDI" onChange={(value) => void toggle(value)} />
+        </SettingRow>
+        <SettingRow label="Technologie NDI®" hint={`${NDI_TRADEMARK}.`}>
+          <a className="pf-link" href={NDI_URL} target="_blank" rel="noopener noreferrer">
+            ndi.video
+          </a>
         </SettingRow>
         <SettingRow label="Démarrer avec VerseCast">
           <Switch

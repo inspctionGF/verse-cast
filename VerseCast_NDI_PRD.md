@@ -9,7 +9,7 @@
 | **Document type** | Product Requirements Document (PRD) |
 | **Version** | 1.0 — Initial Release |
 | **Status** | Draft — In Review |
-| **Author** | IGF Digital |
+| **Author** | Jean Kemy Morose |
 | **Date** | June 2026 |
 | **Classification** | Confidential — Internal Use Only |
 
@@ -258,4 +258,4 @@ The following KPIs will be tracked from the first 60 days after v1.0 release:
 
 ---
 
-*VerseCast NDI v1.0 PRD · IGF Digital · Confidential · June 2026*
+*VerseCast NDI v1.0 PRD · Jean Kemy Morose · Confidential · June 2026*

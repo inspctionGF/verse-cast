@@ -82,7 +82,13 @@ Un minuteur sans fin est oublié après 6 heures ; un minuteur en cours est cons
 
 ## Quelle est la licence ?
 
-VerseCast NDI est distribué sous **double licence MIT ou Apache 2.0**, au choix. Voir `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE` et `NOTICE`. Le code de LyricDisplay (GPL-3.0) ne doit pas être copié ni fusionné ; voir [Contribuer](https://github.com/inspctionGF/verse-cast/blob/main/CONTRIBUTING.md).
+VerseCast NDI est un logiciel libre, distribué sous **GNU GPL version 3**, avec une exception qui permet de le livrer avec la bibliothèque NDI. Voir `LICENSE`, `LICENSE-NDI-EXCEPTION` et `NOTICE`.
+
+- Vous pouvez l’utiliser, le copier et le partager librement, y compris dans plusieurs églises.
+- Vous pouvez le modifier. Si vous distribuez votre version, vous devez publier son code sous la même licence.
+- Il est fourni sans garantie.
+
+Les versions jusqu’à la 1.3.1 restent sous MIT ou Apache 2.0. Vos chants, thèmes et services vous appartiennent : la licence ne les concerne pas. Pour proposer du code, voir [Contribuer](https://github.com/inspctionGF/verse-cast/blob/main/CONTRIBUTING.md).
 
 ## Comment ouvrir la documentation depuis l’application ?
 

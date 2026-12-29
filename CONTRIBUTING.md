@@ -47,8 +47,8 @@ Consultez [docs/installation.md](docs/installation.md) pour les prérequis, les 
 - Versets, chants et cartes partagent les mêmes modules (déroulé, services, historique, sorties, moniteur, télécommande). Une nouvelle fonction doit traiter les trois.
 - Pour effacer un champ dans un brouillon de thème, envoyer `null` ou `[]` ; `undefined` disparaît du JSON et l’ancienne valeur revient.
 - Un nouveau champ d’objet du canevas doit être déclaré dans `canvasSchema` (`packages/server/src/routes/schemas.ts`).
-- Ne pas copier de code de LyricDisplay (GPL-3.0) et ne jamais fusionner la branche `gpl/lyricdisplay-editor`. La GPL est incompatible avec la bibliothèque NDI embarquée.
-- Respecter la double licence MIT/Apache-2.0 du projet. Voir `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE` et `NOTICE`.
+- Ne pas copier de code de LyricDisplay (GPL-3.0) et ne jamais fusionner la branche `gpl/lyricdisplay-editor`. Son code n’a pas l’exception qui permet de livrer la bibliothèque NDI, et seul son auteur peut l’accorder. La même règle vaut pour tout code GPL d’un tiers.
+- Toute contribution est publiée sous la licence du projet : GNU GPL version 3 **avec l’exception NDI**. Voir `LICENSE`, `LICENSE-NDI-EXCEPTION` et `NOTICE`.
 
 ## Base de données et données locales
 

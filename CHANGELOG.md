@@ -4,6 +4,11 @@ Toutes les versions publiées de l’application bureau sont accessibles dans le
 
 ## Non publié
 
+### Licence
+
+- VerseCast passe sous **GNU GPL version 3**, avec une exception pour la bibliothèque NDI. L’utilisation reste libre et gratuite ; une version modifiée et distribuée doit publier son code. Les versions jusqu’à la 1.3.1 restent sous MIT ou Apache 2.0.
+- Mention de la marque NDI® et lien vers ndi.video dans **À propos**, **Préférences → NDI** et **Sorties**.
+
 ### Éditeur de chants
 
 - **Une seule page** : tout le chant s’écrit d’une traite ; sélection, copie et correction traversent les sections.

@@ -4,9 +4,16 @@ export const VERSECAST_APP_NAME = 'VerseCast NDI'
 
 export const VERSECAST_COPYRIGHT = '© 2026 Jean Kemy Morose'
 
-export const VERSECAST_LICENSE_LABEL = 'MIT ou Apache 2.0'
+export const VERSECAST_LICENSE_LABEL = 'GNU GPL version 3'
 
 export const VERSECAST_REPO_URL = 'https://github.com/inspctionGF/verse-cast'
+
+export const VERSECAST_LICENSE_URL = `${VERSECAST_REPO_URL}/blob/main/LICENSE`
+
+export const NDI_URL = 'https://ndi.video/'
+
+/** Mention exigée par la licence du SDK NDI, à garder mot pour mot. */
+export const NDI_TRADEMARK = 'NDI® is a registered trademark of Vizrt NDI AB'
 
 export const VERSECAST_RELEASES_URL = `${VERSECAST_REPO_URL}/releases`
 
@@ -42,7 +49,7 @@ export const VERSECAST_CREDITS = [
   {
     role: 'Licence logicielle',
     name: VERSECAST_LICENSE_LABEL,
-    detail: 'Double licence au choix — MIT ou Apache 2.0.',
+    detail: 'Logiciel libre, fourni sans garantie. Vous pouvez le partager et le modifier selon cette licence. Une exception permet de le livrer avec la bibliothèque NDI.',
   },
 ] as const
 

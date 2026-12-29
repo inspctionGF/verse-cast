@@ -1,7 +1,7 @@
 # VerseCast NDI — Fonctionnalités complètes
 
 > Document source pour la landing page, la fiche produit et la communication commerciale.  
-> **Version produit :** 1.0.0 · **Éditeur :** IGF Digital · **Licence :** MIT ou Apache 2.0 (au choix)
+> **Version produit :** 1.0.0 · **Éditeur :** Jean Kemy Morose · **Licence :** GNU GPL version 3
 
 ---
 
@@ -20,7 +20,7 @@
 | **Professionnel** | Overlay 1920×1080, thèmes personnalisables, transitions fluides |
 | **Connecté au réseau** | Panneau opérateur LAN, moniteur pasteur, compagnon téléphone, NDI |
 | **Hors ligne** | Base biblique SQLite locale — aucune connexion requise en culte |
-| **Gratuit & open source** | Double licence MIT / Apache 2.0, installateur Windows inclus |
+| **Gratuit & open source** | Licence GNU GPL version 3, installateur Windows inclus |
 
 ---
 
@@ -396,7 +396,7 @@ Pour fixer les attentes :
 - **Créole haïtien** : `docs/INSTALLATION.ht.md`, `docs/OBS.ht.md`
 - **Dépôt GitHub** : [github.com/inspctionGF/verse-cast](https://github.com/inspctionGF/verse-cast)
 - **Issues** : signalement de bugs et demandes de fonctionnalités
-- **Développement & maintenance** : IGF Digital
+- **Développement & maintenance** : Jean Kemy Morose
 - **Textes bibliques** : LSG, KJV, KWK — droits respectifs des éditeurs
 
 ---
@@ -407,4 +407,4 @@ Pour fixer les attentes :
 
 ---
 
-*Document généré pour la landing page VerseCast NDI · IGF Digital · 2026*
+*Document généré pour la landing page VerseCast NDI · Jean Kemy Morose · 2026*

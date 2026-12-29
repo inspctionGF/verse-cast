@@ -2,6 +2,8 @@
 
 Ce guide décrit comment afficher une sortie VerseCast dans OBS Studio pour une diffusion locale ou en ligne. Pour les parcours généraux, voir le [guide utilisateur](guide-utilisateur.md).
 
+NDI® is a registered trademark of Vizrt NDI AB. Plus d’informations sur [ndi.video](https://ndi.video/).
+
 ## Méthode 1 — Source Navigateur transparente (recommandée)
 
 1. Lancez VerseCast : application bureau, ou `npm run dev` en développement.

@@ -4,9 +4,9 @@ Plateforme locale de régie et de projection pour les cultes et services d’ég
 
 **Version publiée de l’application bureau :** voir `apps/desktop/package.json` et [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-**Éditeur :** IGF Digital — conception, développement et maintenance.
+**Éditeur :** Jean Kemy Morose — conception, développement et maintenance.
 
-**Licence :** double licence MIT ou Apache 2.0, au choix (voir [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT) et [LICENSE-APACHE](LICENSE-APACHE)).
+**Licence :** [GNU GPL version 3](LICENSE), avec une [exception pour la bibliothèque NDI](LICENSE-NDI-EXCEPTION).
 
 ## Ce que fait VerseCast NDI
 
@@ -153,6 +153,10 @@ Le détail des conventions et des vérifications se trouve dans [CONTRIBUTING.md
 - Dépôt : [github.com/inspctionGF/verse-cast](https://github.com/inspctionGF/verse-cast)
 - Problèmes : [Issues GitHub](https://github.com/inspctionGF/verse-cast/issues)
 - Sécurité : voir [SECURITY.md](SECURITY.md)
-- Licence : MIT ou Apache 2.0, au choix. Voir [LICENSE](LICENSE) et [NOTICE](NOTICE).
+- Licence : GNU GPL version 3, avec une exception pour la bibliothèque NDI. Voir [LICENSE](LICENSE), [LICENSE-NDI-EXCEPTION](LICENSE-NDI-EXCEPTION) et [NOTICE](NOTICE).
+- Vous pouvez utiliser, partager et modifier VerseCast. Si vous distribuez une version modifiée, publiez son code sous la même licence.
+- Les versions jusqu’à la 1.3.1 ont été publiées sous MIT ou Apache 2.0 et le restent.
 
-Copyright © 2026 IGF Digital.
+NDI® is a registered trademark of Vizrt NDI AB. Plus d’informations sur [ndi.video](https://ndi.video/).
+
+Copyright © 2026 Jean Kemy Morose.

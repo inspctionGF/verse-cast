@@ -119,7 +119,7 @@ export default withMermaid({
     darkModeSwitchTitle: 'Passer en thème sombre',
     footer: {
       message: 'Documentation VerseCast NDI — générée à partir des fichiers Markdown de docs/.',
-      copyright: '© 2026 IGF Digital',
+      copyright: '© 2026 Jean Kemy Morose. <a href="https://ndi.video/">NDI®</a> is a registered trademark of Vizrt NDI AB.',
     },
   },
   mermaid: {
