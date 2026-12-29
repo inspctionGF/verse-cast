@@ -1,5 +1,12 @@
 [
   {
+    "id": "onglets-independants",
+    "badge": "Nouveau",
+    "title": "Un dessin pour chaque situation",
+    "description": "Dans le Canevas, Court, Long, Deux langues et Vide ont chacun leur disposition. Changer l’un ne touche plus les autres.",
+    "action": { "label": "Ouvrir Design", "command": "space-design" }
+  },
+  {
     "id": "preparer-chants",
     "badge": "Nouveau",
     "title": "Importez tout un recueil avec une IA",

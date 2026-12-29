@@ -2,7 +2,9 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Non publié
+## 1.4.0
+
+Éditeur de chants sur une page, dessins indépendants par situation, lignes en cours dans les moniteurs et licence GPL.
 
 ### Licence
 

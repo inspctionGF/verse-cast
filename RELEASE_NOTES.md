@@ -1,61 +1,64 @@
-## VerseCast NDI 1.3.1
+## VerseCast NDI 1.4.0
 
-L’équipe sur scène voit la suite sous le texte en cours, les chants
-s’importent par recueil entier et la vérification avant le culte en dit plus.
+Un chant s’écrit sur une seule page, chaque écran garde sa propre mise en
+page, et les moniteurs montrent les lignes en cours.
 
-### Retour scène
+### À lire avant le premier culte
 
-- **La suite sous le texte** : la diapositive ou le verset suivant s’affiche
-  en gris, avec un chevron, juste sous le texte en cours.
-- **Versets compris** : VerseCast annonce la suite du chapitre. Si le déroulé
-  contient un élément, c’est lui qui apparaît, avec son titre et son texte.
+- **OBS** : au démarrage, l’écran d’accueil VerseCast couvre la caméra
+  jusqu’au premier envoi. Cliquez sur **Vider le programme** pour l’enlever, ou
+  choisissez **Sorties → OBS / Stream → Écran d’accueil VerseCast → Jamais**.
+- **Vos thèmes gardent leur disposition.** Si l’image de fond d’un thème a un
+  flou, des réglages ou une opacité réduite, ces effets s’appliquent
+  maintenant aux médias que vous envoyez.
 
 ### Chants
 
-- **Préparer des chants** : dans la fenêtre d’import, téléchargez un modèle à
-  remplir, ou copiez un prompt pour votre assistant IA et collez sa réponse.
-  Relisez les paroles avant de les projeter.
-- **Paroles collées** : choisissez les lignes par diapositive, les majuscules
-  et les noms sacrés (Jésus, Bondye…) dans **Préférences → Chants**.
-- **Licence CCLI de l’église** : saisie une fois, elle complète les crédits.
+- **Éditeur sur une seule page** : écrivez tout le chant d’une traite, avec
+  la traduction sous chaque ligne. Tapez `[Refrain]` ou `[2]` pour ouvrir une
+  section, `/` pour le menu.
+- **Découpage visible** : des pointillés montrent où chaque sortie change
+  d’écran.
+- Vos chants ne sont pas convertis.
 
-### Avant et pendant le culte
+### Design
 
-- **Vérification avant le culte** : elle contrôle aussi le serveur, la
-  projection, les images NDI et la version.
-- **Mode protégé** : un téléphone peut seulement passer au suivant ou au
-  précédent (**Préférences → Appareils**).
-- **Journal des actions** : ce qui a été envoyé, quand et depuis quel
-  appareil (**Préférences → À propos**).
+- **Quatre dessins indépendants** : **Court**, **Long**, **Deux langues** et
+  **Vide** ont chacun leurs objets et leur disposition, dans le Canevas.
+  L’écran **Vide** se dessine avec les versets.
+- **Nouvelles variables** : recueil et numéro du chant, droits d’auteur, nom
+  complet des traductions, service en cours, nom de la sortie, jour et date.
+- **Fond du thème** : choisir un thème montre son fond, même si une couleur
+  était réglée pour la sortie. Un média choisi reste en place.
 
-### OBS et OSC
+### Régie et sorties
 
-- **Ajouter à OBS** : nom, taille, images par seconde, verrouillage et adresse
-  de la source se règlent avant sa création.
-- **OSC** : limite de messages, réception réservée à cet ordinateur et retour
-  de l’état de l’antenne vers votre console.
-
-### Design et interface
-
-- **Longueur des lignes** : dans le Canevas, limitez les caractères par ligne ;
-  VerseCast équilibre les lignes.
-- **Général** : thème clair ou sombre de l’ordinateur, infobulles
-  désactivables, affichage sans la carte graphique en cas de scintillement.
+- **Lignes en cours** : si le grand écran montre 4 lignes et OBS 2, les
+  moniteurs colorent celles de l’étape. Rien n’apparaît sur les sorties.
+- **Lignes par écran** : un avertissement signale deux sorties qui changent
+  d’écran à contretemps.
+- **Déroulé** : cartes plus basses, sur plusieurs colonnes ; l’élément suivant
+  reste en haut de la liste.
+- **Écran d’accueil** : une sortie vide montre le logo et son nom, pratique
+  pour reconnaître les écrans pendant l’installation.
 
 ### Correction
 
-- **Réglages** : si un antivirus ou une synchronisation bloque le fichier un
-  instant, VerseCast réessaie au lieu de repartir des réglages par défaut.
+- **Fond transparent** : l’interrupteur agit enfin sur la sortie OBS / Stream
+  d’origine.
 
-### Après la mise à jour
+### Licence
 
-- Le thème **Retour scène** fourni change de disposition : l’heure passe en
-  bas à gauche. **Un thème que vous avez modifié ou copié reste comme avant** ;
-  activez-y **Texte → Suite sous le texte** dans Design.
+VerseCast passe sous **GNU GPL version 3**, avec une exception pour la
+bibliothèque NDI. L’utilisation reste libre et gratuite. Les versions jusqu’à
+la 1.3.1 restent sous MIT ou Apache 2.0.
+
+NDI® is a registered trademark of Vizrt NDI AB. Plus d’informations sur
+[ndi.video](https://ndi.video/).
 
 ### Installation
 
-Téléchargez `VerseCast-NDI-1.3.1-Setup.exe` ci-dessous, puis suivez
+Téléchargez `VerseCast-NDI-1.4.0-Setup.exe` ci-dessous, puis suivez
 l’assistant d’installation. Vos réglages, vos chants, vos recueils et vos
 traductions importées sont conservés lors de la mise à jour depuis une
 version précédente.
