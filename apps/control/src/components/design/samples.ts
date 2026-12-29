@@ -1,6 +1,6 @@
-import type { CanvasLiveValues, ContentKind, DisplayState, ThemeConfig, VersePayload } from '@verse-cast/shared'
+import type { CanvasLayout, CanvasLiveValues, ContentKind, DisplayState, ThemeConfig, VersePayload } from '@verse-cast/shared'
 
-export type SampleLength = 'short' | 'long' | 'dual' | 'empty'
+export type SampleLength = CanvasLayout
 
 export const SAMPLE_LENGTHS: ReadonlyArray<{ value: SampleLength; label: string }> = [
   { value: 'short', label: 'Court' },
@@ -12,6 +12,10 @@ export const SAMPLE_LENGTHS: ReadonlyArray<{ value: SampleLength; label: string 
 export const SAMPLE_LIVE: CanvasLiveValues = { heure: '10:30', date: 'dimanche 27 décembre', jour: 'dimanche', date_courte: '27/12/2026', minuteur: '04:59', minuteur_nom: 'Louange' }
 
 const TRANSLATION_NAMES: Record<string, string> = { LSG: 'Louis Segond 1910', KJV: 'King James Version' }
+
+/** Rien à l'antenne, il n'y a ni verset ni chant : l'écran vide se dessine une seule fois, avec les versets. */
+export const layoutsFor = (kind: ContentKind) => (kind === 'song' ? SAMPLE_LENGTHS.filter(({ value }) => value !== 'empty') : SAMPLE_LENGTHS)
+export const layoutLabel = (layout: SampleLength) => SAMPLE_LENGTHS.find(({ value }) => value === layout)!.label
 
 const verse = (reference: string, text: string, translationCode = 'LSG'): VersePayload => ({
   reference,

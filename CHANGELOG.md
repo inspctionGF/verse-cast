@@ -20,6 +20,7 @@ Toutes les versions publiées de l’application bureau sont accessibles dans le
 
 ### Design
 
+- **Onglets indépendants** : **Court**, **Long**, **Deux langues** et **Vide** ont chacun leurs objets et leur disposition, pour les versets et pour les chants. La longueur qui sépare Court et Long se règle. Un thème existant garde son aspect.
 - **Effets du fond** : le flou, les réglages d’image et l’opacité posés sur l’image de fond d’un thème s’appliquent à tout média choisi à sa place, dans la régie ou dans **Sorties**, image ou vidéo.
 - **Fond du thème** : choisir un thème montre son fond, même si une couleur était réglée pour la sortie. Un média choisi reste en place.
 - **Nouvelles variables** : recueil, abréviation et numéro du chant, tous ses recueils, droits d’auteur, nom complet des traductions, deuxième référence, service en cours, nom de la sortie, jour et date courte. Le menu **Variable** est rangé par famille.

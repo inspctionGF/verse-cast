@@ -11,6 +11,7 @@ import {
   hexToRgba,
   imageAdjustCss,
   isElementShown,
+  matchElements,
   isVideoUrl,
   readTimer,
   renderCanvasText,
@@ -399,11 +400,34 @@ export function CanvasLayer({ design, active, incoming, incomingOpacity, transit
   const live = useLiveValues(design, clock)
   const before = useMemo(() => buildCanvasValues(active, live), [active, live])
   const after = useMemo(() => (incoming ? buildCanvasValues(incoming, live) : null), [incoming, live])
-  const zones = useMemo(() => resolveCanvasTextZones(design.elements, active, before), [design.elements, active, before])
+  const zones = useMemo(() => resolveCanvasTextZones(design.elements, active, before, design.longFrom), [design, active, before])
   const incomingZones = useMemo(
-    () => (incoming && after ? resolveCanvasTextZones(design.elements, incoming, after) : null),
-    [design.elements, incoming, after],
+    () => (incoming && after ? resolveCanvasTextZones(design.elements, incoming, after, design.longFrom) : null),
+    [design, incoming, after],
   )
+
+  const steps = design.elements.flatMap((element) => {
+    const wasShown = isElementShown(element, active, before, design.longFrom)
+    const willShow = incoming && after ? isElementShown(element, incoming, after, design.longFrom) : wasShown
+    return wasShown || willShow ? [{ element, wasShown, willShow }] : []
+  })
+  // D'un arrangement à l'autre, un objet identique reste fixe, et garde sa vidéo ou son flou sans les relancer.
+  const twins = matchElements(
+    steps.filter((step) => !step.willShow).map((step) => step.element),
+    steps.filter((step) => !step.wasShown).map((step) => step.element),
+  )
+  const merged = new Set([...twins.values()].map((element) => element.id))
+  const [keys] = useState(() => new Map<string, string>())
+  const used = new Set<string>()
+  const keyOf = (element: CanvasElement) => {
+    let key = keys.get(element.id) ?? element.id
+    if (used.has(key)) key = `${element.id}#`
+    used.add(key)
+    keys.set(element.id, key)
+    const twin = twins.get(element.id)
+    if (twin) keys.set(twin.id, key)
+    return key
+  }
 
   return (
     <div data-canvas-layer="" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
@@ -415,18 +439,17 @@ export function CanvasLayer({ design, active, incoming, incomingOpacity, transit
         </div>
       )}
       {overlay ? <OverlayImage overlay={overlay} /> : null}
-      {design.elements.map((element) => {
-        const wasShown = isElementShown(element, active, before)
-        const willShow = incoming && after ? isElementShown(element, incoming, after) : wasShown
-        if (!wasShown && !willShow) return null
+      {steps.map(({ element, wasShown, willShow }) => {
+        if (merged.has(element.id)) return null
+        const twin = twins.get(element.id)
         return (
           <ElementLayer
-            key={element.id}
+            key={keyOf(element)}
             element={element}
             zone={zones[element.id]}
-            incomingZone={incomingZones?.[element.id]}
+            incomingZone={incomingZones?.[twin?.id ?? element.id]}
             before={wasShown ? before : null}
-            after={incoming ? (willShow ? after : null) : undefined}
+            after={incoming ? (willShow || twin ? after : null) : undefined}
             progress={incomingOpacity}
             transition={transition}
           />

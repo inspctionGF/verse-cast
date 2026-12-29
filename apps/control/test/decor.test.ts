@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { canvasFromTheme, createCanvasElement, createTemplateCanvas, DEFAULT_THEME } from '@verse-cast/shared'
+import { canvasFromTheme, createCanvasElement, createTemplateCanvas, DEFAULT_THEME, type CanvasLayout } from '@verse-cast/shared'
 import { isPageSized, placeDecor, templateFileName, templateFrames } from '../src/components/design/decor.ts'
 
 const design = createTemplateCanvas('classique')
@@ -29,21 +29,20 @@ test('sur une sortie transparente, le décor attend un texte', () => {
   assert.equal(placeDecor([], '/uploads/a.png', true)[0]!.when, 'content')
 })
 
-test('le gabarit distingue une et deux langues sans répéter les cadres communs', () => {
-  const frames = templateFrames(design, DEFAULT_THEME, 'verse')
-  const names = (language: string) => frames.filter((frame) => frame.language === language).map((frame) => frame.element.name)
-  assert.deepEqual(names('single'), ['Texte'])
-  assert.deepEqual(names('dual'), ['Texte, langue 1', 'Texte, langue 2'])
-  assert.ok(names('both').includes('Référence'))
+test('le gabarit montre les cadres de l’onglet ouvert', () => {
+  const names = (layout: CanvasLayout) => templateFrames(design, DEFAULT_THEME, 'verse', layout).map((frame) => frame.element.name)
+  assert.ok(names('long').includes('Texte') && names('long').includes('Référence'))
+  assert.ok(!names('long').some((name) => name.startsWith('Texte, langue')))
+  assert.ok(names('dual').includes('Texte, langue 1') && names('dual').includes('Texte, langue 2') && !names('dual').includes('Texte'))
 })
 
 test('le gabarit ignore les objets masqués et les formes', () => {
   const elements = [createCanvasElement({ name: 'Forme' }), ...design.elements.map((element) => ({ ...element, visible: element.name === 'Texte' }))]
-  assert.deepEqual(templateFrames({ ...design, elements }, DEFAULT_THEME, 'verse').map((frame) => frame.element.name), ['Texte'])
+  assert.deepEqual(templateFrames({ ...design, elements }, DEFAULT_THEME, 'verse', 'short').map((frame) => frame.element.name), ['Texte'])
 })
 
 test('formats et noms de fichier', () => {
   const sized = (width: number, height: number) => isPageSized({ width, height })
   assert.deepEqual([sized(1920, 1080), sized(3840, 2160), sized(1280, 720), sized(1920, 1081)], [true, true, false, false])
-  assert.equal(templateFileName('zones', 'Lumière d’été', 'song'), 'gabarit-zones-lumiere-d-ete-chants.png')
+  assert.equal(templateFileName('zones', 'Lumière d’été', 'song', 'dual'), 'gabarit-zones-lumiere-d-ete-chants-deux-langues.png')
 })

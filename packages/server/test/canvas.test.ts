@@ -4,7 +4,10 @@ import {
   alignElements,
   buildCanvasValues,
   CANVAS_TEMPLATES,
+  CANVAS_LAYOUTS,
   CANVAS_VARIABLES,
+  type CanvasElement,
+  type CanvasLayout,
   canvasFromTheme,
   createCanvasElement,
   createCanvasText,
@@ -207,6 +210,24 @@ test('un verset fournit le nom de ses traductions et sa deuxième référence', 
   await server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: first!.code })
   const single = buildCanvasValues(await live())
   assert.deepEqual([single.traduction_nom, single.traduction2_nom, single.reference2], [first!.name, '', ''])
+})
+
+test('chaque arrangement garde ses objets, et la sortie montre le bon', async () => {
+  const element = (layout: CanvasLayout) => createCanvasElement({ name: layout, layout, text: createCanvasText({ content: 'Fixe' }) })
+  const canvas = { background: CANVAS_TEMPLATES[0]!.create().background, longFrom: 150, elements: CANVAS_LAYOUTS.map(element) }
+  await push({ ...DEFAULT_THEME, canvas, song: { ...DEFAULT_THEME, canvas } })
+  const names = async () => {
+    const state = await live()
+    const { elements, longFrom } = state.theme.canvas
+    return elements.filter((item: CanvasElement) => isElementShown(item, state, buildCanvasValues(state), longFrom)).map((item: CanvasElement) => item.name)
+  }
+  const { song } = (await server.call('POST', '/api/songs', { title: 'Long', lyrics: '[Couplet]\nA\nB\n\n[Refrain]\n1\n2\n3\n4\n5\n6\n7\n8' })).body
+  await server.call('POST', '/api/display', { song: { id: song.id, slide: 0 } })
+  assert.deepEqual(await names(), ['short'])
+  await server.call('POST', '/api/display', { song: { id: song.id, slide: 1 } })
+  assert.deepEqual(await names(), ['long'])
+  await server.call('POST', '/api/reset', {})
+  assert.deepEqual(await names(), ['empty'])
 })
 
 test('le nom de la sortie et du service ne sont envoyés que si le canevas les affiche', async () => {

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_BLUR, MAX_BLUR_PINS, CANVAS_BLENDS, MAX_CANVAS_ELEMENTS, MAX_MOTION_BLUR, normalizeSlideCard } from '@verse-cast/shared'
+import { MAX_BLUR, MAX_BLUR_PINS, CANVAS_BLENDS, CANVAS_LAYOUTS, MAX_CANVAS_ELEMENTS, MAX_MOTION_BLUR, normalizeSlideCard } from '@verse-cast/shared'
 
 const contentPaneLayoutSchema = z.object({
   top: z.number().min(0).max(100),
@@ -125,6 +125,7 @@ const position = z.number().min(-4000).max(6000)
 
 const canvasSchema = z.object({
   background: canvasFill,
+  longFrom: z.number().int().min(40).max(2000).optional(),
   elements: z
     .array(
       z.object({
@@ -140,6 +141,7 @@ const canvasSchema = z.object({
         blend: z.enum(CANVAS_BLENDS).optional(),
         visible: z.boolean(),
         locked: z.boolean(),
+        layout: z.enum(CANVAS_LAYOUTS).optional(),
         when: z.enum(['content', 'always', 'empty', 'single', 'dual', 'first', 'last']),
         hideWhenEmpty: z.boolean(),
         fill: canvasFill,
@@ -174,7 +176,7 @@ const canvasSchema = z.object({
           .nullable(),
       }),
     )
-    .max(MAX_CANVAS_ELEMENTS),
+    .max(MAX_CANVAS_ELEMENTS * CANVAS_LAYOUTS.length),
 })
 
 const themeStyleSchema = z.object({

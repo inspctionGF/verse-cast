@@ -348,6 +348,25 @@ Les thèmes intégrés incluent notamment **Classique**, **Minuit**, **Royal**, 
 
 Un thème peut avoir un style de chant distinct (`theme.song`) ou laisser les chants suivre le style des versets.
 
+### Dessiner chaque situation à part
+
+Dans **Canevas**, les onglets en haut à droite sont des arrangements **indépendants**. Un objet ajouté, déplacé ou supprimé dans l’un ne change pas les autres. Versets et chants ont chacun les leurs.
+
+| Onglet | Quand il s’affiche |
+|---|---|
+| **Court** | Un texte dans une seule langue, sous la longueur choisie |
+| **Long** | Un texte dans une seule langue, à partir de cette longueur |
+| **Deux langues** | Dès qu’une deuxième langue est affichée, courte ou longue |
+| **Vide** | Rien à l’antenne ; il se dessine avec les versets |
+
+- **Texte long à partir de** règle le passage de **Court** à **Long** : `220` caractères par défaut. Dans un chant, une ligne compte pour au moins 40 caractères.
+- **Reprendre les objets de** copie un autre onglet dans celui-ci. Pour un seul objet : `Ctrl+C`, l’autre onglet, puis `Ctrl+V`.
+- Un **modèle** remplace l’onglet ouvert, ou tous les onglets avec le fond.
+- Le **fond de la page** et la transition restent communs aux onglets.
+- Sur un écran public, un onglet **Vide** dessiné remplace l’écran d’accueil VerseCast, sauf au démarrage ou si vous l’avez réglé vous-même dans **Sorties**.
+
+Un thème plus ancien garde son aspect : ses objets sont présents dans chaque onglet où ils apparaissaient déjà. Supprimez-les là où vous n’en voulez pas.
+
 ### Limiter la longueur des lignes
 
 Dans **Canevas**, sélectionnez un texte, puis **Texte → Dans le cadre → Limiter la longueur des lignes**. Choisissez le nombre de caractères par ligne, environ ; VerseCast équilibre alors les lignes.
@@ -365,10 +384,10 @@ C’est ce que la commande **Suivant** du clicker enverra. La suite est limitée
 
 Photoshop, Photopea, GIMP ou Affinity servent au décor ; VerseCast garde le texte, qui change à chaque verset ou chant.
 
-1. Dans **Canevas**, ouvrez **Décor → Exporter le gabarit**. Deux PNG de 1920 × 1080 sont enregistrés : les **zones** de texte, sur fond transparent, et l’**aperçu** du thème avec l’exemple affiché.
-2. Ouvrez les zones dans votre logiciel et dessinez sur un calque en dessous. Chaque cadre montre la place maximale du texte : en bleu avec une seule langue, en jaune avec deux.
+1. Dans **Canevas**, ouvrez **Décor → Exporter le gabarit**. Deux PNG de 1920 × 1080 sont enregistrés : les **zones** de texte, sur fond transparent, et l’**aperçu**. Ils concernent l’onglet ouvert (**Court**, **Long**, **Deux langues** ou **Vide**).
+2. Ouvrez les zones dans votre logiciel et dessinez sur un calque en dessous. Chaque cadre bleu montre la place maximale du texte.
 3. Masquez le gabarit et l’aperçu, puis exportez en PNG, sans changer la taille.
-4. Choisissez **Décor → Importer un décor**. L’image remplit la page, derrière les textes, et reste verrouillée. Vous pouvez aussi la glisser sur le canevas.
+4. Choisissez **Décor → Importer un décor**. L’image remplit l’onglet ouvert, derrière les textes, et reste verrouillée. Vous pouvez aussi la glisser sur le canevas.
 
 Pour corriger le décor, réimportez-le : il remplace le précédent. Sur une sortie transparente, il n’apparaît qu’avec un texte ; changez ce choix dans les réglages de l’objet **Décor**. Un mode de fusion de Photoshop n’agit pas sur la caméra : seule la transparence est conservée.
 

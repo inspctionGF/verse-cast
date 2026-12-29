@@ -12,6 +12,7 @@ import {
   elementBounds,
   isElementShown,
   isVideoUrl,
+  layoutElements,
   MAX_CANVAS_ELEMENTS,
   reorderElements,
   resizeElement,
@@ -20,6 +21,7 @@ import {
   snapMove,
   snapTargets,
   verseCastAssetUrl,
+  withLayout,
   type CanvasDesign,
   type CanvasElement,
   type CanvasGuide,
@@ -36,7 +38,7 @@ import { CanvasLayers } from './CanvasLayers'
 import { CANVAS_SHAPES } from './canvas-shapes'
 import { downloadBlob } from '../../lib/download'
 import { isPageSized, placeDecor, renderPreview, renderTemplate, templateFileName, templateFrames } from './decor'
-import { SAMPLE_LENGTHS, SAMPLE_LIVE, sampleState, type SampleLength } from './samples'
+import { layoutLabel, layoutsFor, SAMPLE_LIVE, sampleState, type SampleLength } from './samples'
 import { SegmentField } from './fields'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
@@ -110,13 +112,13 @@ export function CanvasEditor({
   name,
   kind,
   style,
-  design,
+  design: page,
   transparent,
   header,
   status,
   pageSettings,
   alternate,
-  onChange,
+  onChange: onPageChange,
   onStyleChange,
   onPlayTransition,
   notify,
@@ -128,6 +130,9 @@ export function CanvasEditor({
   const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [length, setLength] = useState<SampleLength>('short')
+  /** Seulement les objets de l'onglet ouvert : ce qu'on y change ne touche pas les autres. */
+  const design = useMemo(() => ({ ...page, elements: layoutElements(page, length) }), [page, length])
+  const onChange = (next: CanvasDesign, burst?: string) => onPageChange(withLayout({ ...page, background: next.background, longFrom: next.longFrom }, length, next.elements), burst)
   const [snapping, setSnapping] = useState(true)
   const [grid, setGrid] = useState(false)
   const [margins, setMargins] = useState(false)
@@ -144,15 +149,23 @@ export function CanvasEditor({
   const pressedRef = useRef<string | null>(null)
 
   const shown = draft ?? design
+  // L'exemple suit l'onglet choisi, quel que soit le seuil réglé pour les textes longs.
+  const longFrom = length === 'long' ? 0 : Infinity
   const state = useMemo(() => {
-    const sample = sampleState({ ...style, canvas: shown }, kind, length, alternate)
+    const sample = sampleState({ ...style, canvas: { ...shown, longFrom } }, kind, length, alternate)
     const serverNow = Date.now()
     return { next: 'Philippiens 4:13', ...sample, clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
-  }, [style, shown, kind, length, alternate])
+  }, [style, shown, longFrom, kind, length, alternate])
   const values = useMemo(() => buildCanvasValues(state, SAMPLE_LIVE), [state])
   const selected = shown.elements.filter((element) => selection.includes(element.id))
   const single = selected.length === 1 ? selected[0]! : null
-  const visibleIds = new Set(shown.elements.filter((element) => isElementShown(element, state, values)).map((element) => element.id))
+  const visibleIds = new Set(shown.elements.filter((element) => isElementShown(element, state, values, longFrom)).map((element) => element.id))
+
+  const openLayout = (next: SampleLength) => {
+    setLength(next)
+    setSelection([])
+    setEditing(null)
+  }
 
   const fitted = Math.max(ZOOM_MIN, Math.min((room.width - GAP_PX * 2) / CANVAS_WIDTH, (room.height - GAP_PX * 2) / CANVAS_HEIGHT))
   const scale = zoom ?? fitted
@@ -213,7 +226,7 @@ export function CanvasEditor({
 
   const insert = (elements: CanvasElement[]) => {
     if (design.elements.length + elements.length > MAX_CANVAS_ELEMENTS) {
-      notify(`Un dessin contient au plus ${MAX_CANVAS_ELEMENTS} objets.`, 'error')
+      notify(`Un onglet contient au plus ${MAX_CANVAS_ELEMENTS} objets.`, 'error')
       return
     }
     setElements([...design.elements, ...elements])
@@ -271,7 +284,7 @@ export function CanvasEditor({
   const applyDecor = useStableCallback((url: string, size: { width: number; height: number }) => {
     const elements = placeDecor(design.elements, url, transparent)
     if (elements.length > MAX_CANVAS_ELEMENTS) {
-      notify(`Un dessin contient au plus ${MAX_CANVAS_ELEMENTS} objets.`, 'error')
+      notify(`Un onglet contient au plus ${MAX_CANVAS_ELEMENTS} objets.`, 'error')
       return
     }
     setElements(elements)
@@ -296,13 +309,13 @@ export function CanvasEditor({
   const exportTemplate = async () => {
     setMenu(null)
     try {
-      downloadBlob(await renderTemplate(templateFrames(design, style, kind)), templateFileName('zones', name, kind))
+      downloadBlob(await renderTemplate(templateFrames(design, style, kind, length), layoutLabel(length)), templateFileName('zones', name, kind, length))
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Export du gabarit impossible.', 'error')
       return
     }
     try {
-      downloadBlob(await renderPreview(pageRef.current!), templateFileName('apercu', name, kind))
+      downloadBlob(await renderPreview(pageRef.current!), templateFileName('apercu', name, kind, length))
       notify('Gabarit exporté : les zones de texte et l’aperçu.', 'success')
     } catch {
       notify('Les zones de texte sont exportées, mais l’aperçu n’a pas pu être créé.', 'error')
@@ -467,8 +480,10 @@ export function CanvasEditor({
         },
         v: () => {
           if (clipboard.length === 0) return
-          insert(copyOf(clipboard, 30))
-          clipboard = clipboard.map((element) => ({ ...element, x: element.x + 30, y: element.y + 30 }))
+          // À la même place dans un autre onglet ; décalé seulement s'il recouvrirait l'original.
+          let offset = 0
+          while (design.elements.some((element) => clipboard.some((copied) => copied.x + offset === element.x && copied.y + offset === element.y))) offset += 30
+          insert(copyOf(clipboard, offset))
         },
         d: () => {
           if (selected.length > 0) insert(copyOf(selected, 30))
@@ -601,7 +616,7 @@ export function CanvasEditor({
             ) : null}
           </div>
           <span className="rg-spacer" />
-          <SegmentField label="Contenu de l'exemple" value={length} options={SAMPLE_LENGTHS} onChange={setLength} />
+          <SegmentField label="Arrangement à dessiner" value={length} options={layoutsFor(kind)} onChange={openLayout} />
         </div>
 
         <div ref={viewportRef} className="rg-canvas-viewport vc-scroll">
@@ -734,6 +749,8 @@ export function CanvasEditor({
 
       <CanvasInspector
         design={shown}
+        page={page}
+        layout={length}
         selected={selected}
         style={style}
         kind={kind}
@@ -743,9 +760,9 @@ export function CanvasEditor({
         onDuplicate={() => insert(copyOf(selected, 30))}
         onRemove={() => remove(selected.map((element) => element.id))}
         onDesignChange={onChange}
-        onTemplate={(next) => {
+        onPageChange={(next, burst) => {
           setSelection([])
-          onChange(next)
+          onPageChange(next, burst)
         }}
         onStyleChange={onStyleChange}
         onPlayTransition={onPlayTransition}

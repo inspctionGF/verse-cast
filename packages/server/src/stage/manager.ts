@@ -1,5 +1,5 @@
 import type { DisplayTransition, MediaLayer, ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState, WelcomeScreen } from '@verse-cast/shared'
-import { acceptsMedia, activeOverlay, applyScreenBackground, backdropLooksOf, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, resolveBackdrop, stageRole, themeShowsTimer, themeUsesVariable, welcomeMode } from '@verse-cast/shared'
+import { acceptsMedia, activeOverlay, applyScreenBackground, backdropLooksOf, hasEmptyLayout, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, resolveBackdrop, stageRole, themeShowsTimer, themeUsesVariable, welcomeMode } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
@@ -169,8 +169,9 @@ export class StageManager {
     const mode = welcomeMode(stage, Boolean(state.theme.outputTransparent))
     if (mode === 'never') return undefined
     if (this.started) {
-      // Un fond ou une image choisis par l'église occupent déjà l'écran, sauf demande contraire.
-      const dressed = overlay || (stage.screen && stage.screen.background.mode !== 'theme') || resolveBackdrop(state, 'verse', false).media
+      // Un écran vide dessiné, un fond ou une image choisis par l'église occupent déjà l'écran, sauf demande contraire.
+      const designed = stageRole(stage).id === 'public' && hasEmptyLayout(state.theme.canvas)
+      const dressed = designed || overlay || (stage.screen && stage.screen.background.mode !== 'theme') || resolveBackdrop(state, 'verse', false).media
       if (mode === 'start' || (dressed && !stage.screen?.welcome)) return undefined
     }
     return { name: stage.name, ...(stageRole(stage).id === 'public' ? {} : { clock: true }) }

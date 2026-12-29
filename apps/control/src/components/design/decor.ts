@@ -3,6 +3,7 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   createCanvasElement,
+  layoutElements,
   resolveCanvasTextZones,
   SAFE_X,
   SAFE_Y,
@@ -10,6 +11,7 @@ import {
   type Box,
   type CanvasDesign,
   type CanvasElement,
+  type CanvasLayout,
   type CanvasVariable,
   type ContentKind,
   type ThemeConfig,
@@ -54,53 +56,36 @@ export function placeDecor(elements: CanvasElement[], url: string, transparent: 
 
 // --- Gabarit ----------------------------------------------------------------------------------
 
-export type FrameLanguage = 'both' | 'single' | 'dual'
-
 export interface TemplateFrame {
   element: CanvasElement
   /** Place réelle du texte, titre posé dans le cadre déduit. */
   box: Box
-  language: FrameLanguage
 }
 
-/** Cadres de texte à respecter, avec une langue puis avec deux. */
-export function templateFrames(design: CanvasDesign, style: ThemeConfig, kind: ContentKind): TemplateFrame[] {
-  const framesFor = (language: 'single' | 'dual') => {
-    const state = sampleState({ ...style, canvas: design }, kind, language === 'dual' ? 'dual' : 'long')
-    const values = buildCanvasValues({ ...state, next: 'Suite' }, SAMPLE_LIVE)
-    const zones = resolveCanvasTextZones(design.elements, state, values)
-    return design.elements.flatMap((element): TemplateFrame[] => {
-      const { text, when } = element
-      if (!element.visible || !text || when === (language === 'dual' ? 'single' : 'dual')) return []
-      const names = variablesIn(text.content)
-      if (element.hideWhenEmpty && names.length > 0 && !names.some((name) => values[name as CanvasVariable])) return []
-      const { x, y, width, height } = element
-      const zone = zones[element.id]
-      return [{ element, box: { x, y: zone?.top ?? y, width, height: zone?.height ?? height }, language }]
-    })
-  }
-
-  const dual = framesFor('dual')
-  const same = (a: TemplateFrame, b: TemplateFrame) => a.element.id === b.element.id && a.box.y === b.box.y && a.box.height === b.box.height
-  const single = framesFor('single').map((frame): TemplateFrame => (dual.some((other) => same(frame, other)) ? { ...frame, language: 'both' } : frame))
-  return [...single, ...dual.filter((frame) => !single.some((other) => same(frame, other)))]
+/** Cadres de texte à respecter dans un onglet. */
+export function templateFrames(design: CanvasDesign, style: ThemeConfig, kind: ContentKind, layout: CanvasLayout): TemplateFrame[] {
+  const elements = layoutElements(design, layout)
+  const longFrom = layout === 'long' ? 0 : Infinity
+  const state = sampleState({ ...style, canvas: design }, kind, layout)
+  const values = buildCanvasValues({ ...state, next: 'Suite' }, SAMPLE_LIVE)
+  const zones = resolveCanvasTextZones(elements, state, values, longFrom)
+  return elements.flatMap((element): TemplateFrame[] => {
+    const { text, x, y, width, height } = element
+    if (!element.visible || !text) return []
+    const names = variablesIn(text.content)
+    if (element.hideWhenEmpty && names.length > 0 && !names.some((name) => values[name as CanvasVariable])) return []
+    const zone = zones[element.id]
+    return [{ element, box: { x, y: zone?.top ?? y, width, height: zone?.height ?? height } }]
+  })
 }
 
-const FRAME_STYLE: Record<FrameLanguage, { color: string; legend: string }> = {
-  both: { color: '#ffffff', legend: 'Toujours à cette place' },
-  single: { color: '#22d3ee', legend: 'Une seule langue' },
-  dual: { color: '#fbbf24', legend: 'Deux langues' },
-}
+const FRAME_COLOR = '#22d3ee'
 const INK = '#0b1220'
 const FONT = "'Instrument Sans Variable', system-ui, sans-serif"
 
-/**
- * Trait doublé de sombre : il reste lisible sur un décor clair comme sur un décor foncé.
- * `shift` décale les tirets : deux cadres au même bord y alternent leurs couleurs.
- */
-function strokeTwice(context: CanvasRenderingContext2D, color: string, width: number, dash: number[], shift = 0): void {
-  context.setLineDash(shift ? dash : [])
-  context.lineDashOffset = shift
+/** Trait doublé de sombre : il reste lisible sur un décor clair comme sur un décor foncé. */
+function strokeTwice(context: CanvasRenderingContext2D, color: string, width: number, dash: number[]): void {
+  context.setLineDash([])
   context.strokeStyle = 'rgb(11 18 32 / 0.7)'
   context.lineWidth = width + 2
   context.stroke()
@@ -124,7 +109,7 @@ const toPng = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Création de l’image impossible.'))), 'image/png'))
 
 /** Image transparente à la taille de la page : marges, centre et cadres de texte. */
-export function renderTemplate(frames: TemplateFrame[]): Promise<Blob> {
+export function renderTemplate(frames: TemplateFrame[], layout: string): Promise<Blob> {
   const canvas = Object.assign(document.createElement('canvas'), { width: CANVAS_WIDTH, height: CANVAS_HEIGHT })
   const context = canvas.getContext('2d')!
   context.font = `600 18px ${FONT}`
@@ -140,8 +125,7 @@ export function renderTemplate(frames: TemplateFrame[]): Promise<Blob> {
   context.lineTo(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 30)
   strokeTwice(context, '#94a3b8', 2, [])
 
-  for (const { element, box, language } of frames) {
-    const { color } = FRAME_STYLE[language]
+  for (const { element, box } of frames) {
     const centerX = element.x + element.width / 2
     const centerY = element.y + element.height / 2
     context.save()
@@ -150,21 +134,14 @@ export function renderTemplate(frames: TemplateFrame[]): Promise<Blob> {
     context.translate(-centerX, -centerY)
     context.beginPath()
     context.rect(box.x, box.y, box.width, box.height)
-    strokeTwice(context, color, 3, [14, 14], language === 'dual' ? 14 : 0)
+    strokeTwice(context, FRAME_COLOR, 3, [14, 14])
     const names = [...new Set(variablesIn(element.text!.content))].map((name) => `{{${name}}}`).join(' ')
-    // Les cadres d'une et de deux langues partagent souvent leur coin haut gauche.
-    const side = language === 'dual' ? 'right' : 'left'
-    drawTag(context, names ? `${element.name}  ${names}` : element.name, color, side === 'right' ? box.x + box.width : box.x, box.y, side, box.width)
+    drawTag(context, names ? `${element.name}  ${names}` : element.name, FRAME_COLOR, box.x, box.y, 'left', box.width)
     context.restore()
   }
 
-  let x = SAFE_X
   const y = 12
-  for (const language of ['both', 'single', 'dual'] as const) {
-    if (!frames.some((frame) => frame.language === language)) continue
-    const { color, legend } = FRAME_STYLE[language]
-    x += drawTag(context, legend, color, x, y, 'left', 600) + 8
-  }
+  drawTag(context, `Onglet « ${layout} »`, FRAME_COLOR, SAFE_X, y, 'left', 600)
   drawTag(context, 'Masquez ce calque avant d’exporter votre décor en PNG', '#ffffff', CANVAS_WIDTH - SAFE_X, y, 'right', 800)
   return toPng(canvas)
 }
@@ -269,7 +246,9 @@ export async function renderPreview(page: HTMLElement): Promise<Blob> {
 
 // --- Fichiers ---------------------------------------------------------------------------------
 
-export const templateFileName = (part: 'zones' | 'apercu', theme: string, kind: ContentKind) => {
+const FILE_LAYOUT: Record<CanvasLayout, string> = { short: 'court', long: 'long', dual: 'deux-langues', empty: 'vide' }
+
+export const templateFileName = (part: 'zones' | 'apercu', theme: string, kind: ContentKind, layout: CanvasLayout) => {
   const slug = theme.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  return `gabarit-${part}-${slug || 'theme'}-${kind === 'song' ? 'chants' : 'versets'}.png`
+  return `gabarit-${part}-${slug || 'theme'}-${kind === 'song' ? 'chants' : 'versets'}-${FILE_LAYOUT[layout]}.png`
 }

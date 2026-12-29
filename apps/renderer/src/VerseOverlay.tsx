@@ -713,7 +713,7 @@ function CanvasScene({ state, kind, theme, design, forceTransparent = false }: O
   // Un canevas qui montre déjà le minuteur n'a pas besoin de celui de la sortie.
   const values = buildCanvasValues(current, { minuteur: '00:00' })
   const ownTimer = drawn.elements.some(
-    (element) => element.text && variablesIn(element.text.content).includes('minuteur') && isElementShown(element, current, values),
+    (element) => element.text && variablesIn(element.text.content).includes('minuteur') && isElementShown(element, current, values, design.longFrom),
   )
 
   return (

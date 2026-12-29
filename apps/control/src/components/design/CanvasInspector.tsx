@@ -31,19 +31,24 @@ import {
   alignElements,
   CANVAS_TEMPLATES,
   CANVAS_VARIABLES,
+  copyLayout,
   createCanvasText,
   DEFAULT_CANVAS_FOLLOW,
   DEFAULT_CANVAS_SHADOW,
+  DEFAULT_LONG_FROM,
   DEFAULT_THEME,
   distributeElements,
   FONT_PRESET_OPTIONS,
+  layoutElements,
   reorderElements,
   unknownVariables,
+  withLayout,
   type CanvasAlignment,
   type CanvasBlend,
   type CanvasDesign,
   type CanvasElement,
   type CanvasFill,
+  type CanvasLayout,
   type CanvasShadow,
   type CanvasText,
   type CanvasWhen,
@@ -59,11 +64,15 @@ import { EdgeFadeFields } from './EdgeFadeFields'
 import { FontField } from './FontField'
 import { ImageAdjustFields } from './ImageAdjustFields'
 import { ImageBlurFields } from './ImageBlurFields'
-import { sampleState } from './samples'
+import { layoutLabel, layoutsFor, sampleState } from './samples'
 import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface CanvasInspectorProps {
+  /** La page, avec les seuls objets de l'onglet ouvert. */
   design: CanvasDesign
+  /** Tous les onglets. */
+  page: CanvasDesign
+  layout: CanvasLayout
   selected: CanvasElement[]
   style: ThemeConfig
   kind: ContentKind
@@ -73,7 +82,7 @@ interface CanvasInspectorProps {
   onDuplicate: () => void
   onRemove: () => void
   onDesignChange: (design: CanvasDesign, burst?: string) => void
-  onTemplate: (design: CanvasDesign) => void
+  onPageChange: (page: CanvasDesign, burst?: string) => void
   onStyleChange: (patch: Partial<ThemeConfig>, burst?: string) => void
   onPlayTransition: () => void
 }
@@ -99,13 +108,9 @@ const ALIGN: Array<{ to: CanvasAlignment; label: string; Icon: LucideIcon }> = [
 ]
 
 const WHEN: Array<{ value: CanvasWhen; label: string; description: string }> = [
-  { value: 'content', label: 'Avec un texte à l’écran', description: 'Verset ou chant' },
-  { value: 'single', label: 'Une seule langue', description: 'Masqué en double langue' },
-  { value: 'dual', label: 'Deux langues', description: 'Masqué avec une seule langue' },
+  { value: 'content', label: 'Sur chaque diapositive', description: 'Dans cet onglet seulement' },
   { value: 'first', label: 'Première diapositive', description: 'Début du chant' },
   { value: 'last', label: 'Dernière diapositive', description: 'Fin du chant' },
-  { value: 'empty', label: 'Écran vide', description: 'Accueil, attente' },
-  { value: 'always', label: 'Toujours', description: 'Sauf écran noir' },
 ]
 
 /** Noms de Photoshop en français. */
@@ -150,7 +155,10 @@ export function CanvasInspector(props: CanvasInspectorProps) {
 
 // --- Page -----------------------------------------------------------------------------------
 
-function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTemplate, onStyleChange, onPlayTransition }: CanvasInspectorProps) {
+function PagePanel({ design, page, layout, style, kind, pageSettings, onDesignChange, onPageChange, onStyleChange, onPlayTransition }: CanvasInspectorProps) {
+  const [scope, setScope] = useState<'layout' | 'page'>('layout')
+  const label = layoutLabel(layout)
+  const applyTemplate = (template: CanvasDesign) => onPageChange(scope === 'page' ? template : withLayout(page, layout, layoutElements(template, layout)))
   return (
     <>
       <header className="rg-panel-head">
@@ -158,18 +166,55 @@ function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTempla
       </header>
       <div className="rg-inspector-body vc-scroll">
         {pageSettings}
+        <Section title={`Onglet « ${label} »`} open>
+          <p className="rg-hint">Ses objets et leur place n’appartiennent qu’à lui. Le fond de la page est commun à tous les onglets.</p>
+          {layout === 'short' || layout === 'long' ? (
+            <>
+              <SliderField
+                label="Texte long à partir de"
+                value={page.longFrom ?? DEFAULT_LONG_FROM}
+                min={60}
+                max={800}
+                step={10}
+                unit=" car."
+                onChange={(longFrom) => onDesignChange({ ...design, longFrom }, 'page:longFrom')}
+              />
+              <p className="rg-hint">En dessous, l’écran utilise « Court ». Dans un chant, une ligne compte pour au moins 40 caractères.</p>
+            </>
+          ) : null}
+          <div className="rg-form-row">
+            <span>Reprendre les objets de</span>
+            <Combobox
+              fullWidth
+              ariaLabel={`Reprendre dans « ${label} » les objets d'un autre onglet`}
+              placeholder="Choisir…"
+              value=""
+              options={layoutsFor(kind).filter(({ value }) => value !== layout)}
+              onChange={(from) => onPageChange(copyLayout(page, from as CanvasLayout, layout))}
+            />
+          </div>
+        </Section>
         <Section title="Partir d'un modèle" open>
+          <SegmentField
+            label="Où appliquer le modèle"
+            value={scope}
+            options={[
+              { value: 'layout', label: 'Cet onglet' },
+              { value: 'page', label: 'Tous, avec le fond' },
+            ]}
+            onChange={setScope}
+          />
           <ul className="rg-canvas-templates">
             {CANVAS_TEMPLATES.map((template) => (
               <li key={template.id}>
-                <button type="button" onClick={() => onTemplate(template.create())}>
-                  <TemplateThumbnail id={template.id} kind={kind} />
+                <button type="button" onClick={() => applyTemplate(template.create())}>
+                  <TemplateThumbnail id={template.id} kind={kind} layout={scope === 'layout' ? layout : undefined} />
                   <span>{template.name}</span>
                 </button>
               </li>
             ))}
           </ul>
-          <p className="rg-hint">Un modèle remplace le dessin. Ctrl+Z le rétablit.</p>
+          <p className="rg-hint">{scope === 'layout' ? `Remplace les objets de « ${label} » et garde le fond.` : 'Remplace tous les onglets et le fond.'} Ctrl+Z annule.</p>
         </Section>
         <Section title="Fond de la page" open>
           <FillFields fill={design.background} allowNone={false} onChange={(background, burst) => onDesignChange({ ...design, background }, burst && `page:${burst}`)} />
@@ -196,11 +241,11 @@ function PagePanel({ design, style, kind, pageSettings, onDesignChange, onTempla
   )
 }
 
-const TemplateThumbnail = memo(function TemplateThumbnail({ id, kind }: { id: string; kind: ContentKind }) {
+const TemplateThumbnail = memo(function TemplateThumbnail({ id, kind, layout }: { id: string; kind: ContentKind; layout?: CanvasLayout }) {
   const state = useMemo(() => {
     const canvas = CANVAS_TEMPLATES.find((template) => template.id === id)!.create()
-    return sampleState({ ...DEFAULT_THEME, canvas }, kind, id === 'accueil' || id === 'horloge' ? 'empty' : id === 'colonnes' ? 'dual' : 'short')
-  }, [id, kind])
+    return sampleState({ ...DEFAULT_THEME, canvas }, kind, layout ?? (id === 'accueil' || id === 'horloge' ? 'empty' : id === 'colonnes' ? 'dual' : 'short'))
+  }, [id, kind, layout])
   return (
     <span className="rg-tile-screen" aria-hidden="true">
       <PreviewStage state={state} />
@@ -210,7 +255,7 @@ const TemplateThumbnail = memo(function TemplateThumbnail({ id, kind }: { id: st
 
 // --- Objet ----------------------------------------------------------------------------------
 
-function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, onRemove }: CanvasInspectorProps) {
+function ObjectPanel({ design, layout, kind, selected, onUpdate, onSetElements, onDuplicate, onRemove }: CanvasInspectorProps) {
   const first = selected[0]!
   const [tab, setTab] = useState<Tab>(first.text ? 'text' : 'shape')
   const [, refresh] = useState(0)
@@ -321,13 +366,16 @@ function ObjectPanel({ design, selected, onUpdate, onSetElements, onDuplicate, o
           <TextFields key={ids.join()} selected={selected} onUpdate={onUpdate} />
         ) : (
           <Section title="Quand l'afficher" open>
-            <Combobox
-              fullWidth
-              ariaLabel="Moment où l'objet s'affiche"
-              value={first.when}
-              options={WHEN}
-              onChange={(when) => patch({ when: when as CanvasWhen })}
-            />
+            <p className="rg-hint">Seulement dans « {layoutLabel(layout)} ». Pour l’avoir ailleurs : Ctrl+C, ouvrez l’autre onglet, puis Ctrl+V.</p>
+            {kind === 'song' ? (
+              <Combobox
+                fullWidth
+                ariaLabel="Diapositives où l'objet s'affiche"
+                value={first.when === 'first' || first.when === 'last' ? first.when : 'content'}
+                options={WHEN}
+                onChange={(when) => patch({ when: when as CanvasWhen })}
+              />
+            ) : null}
             <SwitchField label="Masquer si la variable est vide" checked={first.hideWhenEmpty} onChange={(hideWhenEmpty) => patch({ hideWhenEmpty })} />
             <p className="rg-hint">Utile pour un cadre de traduction : il disparaît avec son fond quand le texte n’existe pas.</p>
             <SwitchField label="Visible" checked={first.visible} onChange={(visible) => patch({ visible })} />

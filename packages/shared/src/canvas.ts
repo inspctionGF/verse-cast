@@ -9,7 +9,15 @@ import type { DisplayState, ThemeConfig, VersePayload } from './types.js'
 
 export const CANVAS_WIDTH = 1920
 export const CANVAS_HEIGHT = 1080
+/** Par arrangement. */
 export const MAX_CANVAS_ELEMENTS = 80
+
+/** Arrangements indépendants d'une page, dans l'ordre des onglets : court, long, deux langues, vide. */
+export const CANVAS_LAYOUTS = ['short', 'long', 'dual', 'empty'] as const
+export type CanvasLayout = (typeof CANVAS_LAYOUTS)[number]
+
+/** Longueur à partir de laquelle un texte passe à l'arrangement « Long ». */
+export const DEFAULT_LONG_FROM = 220
 
 export type CanvasShape = 'rect' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon' | 'arrow' | 'star' | 'slant'
 
@@ -98,6 +106,8 @@ export interface CanvasElement {
   blend?: CanvasBlend
   visible: boolean
   locked: boolean
+  /** Arrangement auquel l'objet appartient. Absent d'un ancien dessin : `when` décide seul. */
+  layout?: CanvasLayout
   when: CanvasWhen
   /** Masque l'objet entier quand toutes ses variables sont vides (deuxième langue absente, par exemple). */
   hideWhenEmpty: boolean
@@ -115,6 +125,8 @@ export interface CanvasElement {
 /** Dessin libre d'une diapositive. L'ordre de la liste est celui des calques, du fond vers l'avant. */
 export interface CanvasDesign {
   background: CanvasFill
+  /** Absent : `DEFAULT_LONG_FROM`. */
+  longFrom?: number
   elements: CanvasElement[]
 }
 
@@ -257,9 +269,24 @@ export function renderCanvasText(text: CanvasText, values: CanvasValues): string
   return result
 }
 
-export function isElementShown(element: CanvasElement, state: Pick<DisplayState, 'mode' | 'verses' | 'layout'>, values: CanvasValues): boolean {
+const LINE_WEIGHT = 40
+
+/** Place que prend un texte, en caractères. Une ligne courte occupe quand même toute une ligne. */
+export const textWeight = (text: string) =>
+  text.split('\n').reduce((sum, line) => sum + (line.trim() ? Math.max(LINE_WEIGHT, line.trim().length) : 0), 0) || LINE_WEIGHT
+
+/** Arrangement à montrer pour ce contenu. */
+export function canvasLayoutOf(hasContent: boolean, values: CanvasValues, longFrom = DEFAULT_LONG_FROM): CanvasLayout {
+  if (!hasContent) return 'empty'
+  if (values.texte2) return 'dual'
+  // Un verset d'une ligne se mesure à sa vraie longueur : le minimum par ligne ne sert qu'aux chants.
+  return (values.texte.includes('\n') ? textWeight(values.texte) : values.texte.length) >= longFrom ? 'long' : 'short'
+}
+
+export function isElementShown(element: CanvasElement, state: Pick<DisplayState, 'mode' | 'verses' | 'layout'>, values: CanvasValues, longFrom?: number): boolean {
   if (!element.visible || state.mode === 'black') return false
   const hasContent = state.mode === 'verse' && state.verses.length > 0
+  if (element.layout && element.layout !== canvasLayoutOf(hasContent, values, longFrom)) return false
   const credits = state.verses[0]?.song?.credits
   const inMoment = {
     always: true,
@@ -270,7 +297,7 @@ export function isElementShown(element: CanvasElement, state: Pick<DisplayState,
     // Un verset est à la fois la première et la dernière diapositive.
     first: hasContent && (credits?.first ?? true),
     last: hasContent && (credits?.last ?? true),
-  }[element.when]
+  }[element.layout && element.when !== 'first' && element.when !== 'last' ? 'always' : element.when]
   if (!inMoment) return false
   if (!element.hideWhenEmpty || !element.text) return true
   const names = variablesIn(element.text.content)
@@ -294,8 +321,9 @@ export function resolveCanvasTextZones(
   elements: CanvasElement[],
   state: Pick<DisplayState, 'mode' | 'verses' | 'layout'>,
   values: CanvasValues,
+  longFrom?: number,
 ): Record<string, CanvasTextZone> {
-  const shown = elements.map((element) => isElementShown(element, state, values))
+  const shown = elements.map((element) => isElementShown(element, state, values, longFrom))
   const zones: Record<string, CanvasTextZone> = {}
   elements.forEach((element, index) => {
     const text = element.text
