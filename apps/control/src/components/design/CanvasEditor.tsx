@@ -36,9 +36,11 @@ import { CanvasLayers } from './CanvasLayers'
 import { CANVAS_SHAPES } from './canvas-shapes'
 import { downloadBlob } from '../../lib/download'
 import { isPageSized, placeDecor, renderPreview, renderTemplate, templateFileName, templateFrames } from './decor'
-import { SAMPLE_LENGTHS, sampleState, type SampleLength } from './samples'
+import { SAMPLE_LENGTHS, SAMPLE_LIVE, sampleState, type SampleLength } from './samples'
 import { SegmentField } from './fields'
 import { useDialogs } from '../dialogs/DialogsProvider'
+
+const VARIABLE_GROUPS = [...new Set(CANVAS_VARIABLES.map((variable) => variable.group))]
 
 interface CanvasEditorProps {
   /** Nom du thème, repris dans les fichiers exportés. */
@@ -147,7 +149,7 @@ export function CanvasEditor({
     const serverNow = Date.now()
     return { next: 'Philippiens 4:13', ...sample, clock: { serverNow, run: { label: 'Louange', stepId: null, endsAt: null, pausedMs: 299_000 } } }
   }, [style, shown, kind, length, alternate])
-  const values = useMemo(() => buildCanvasValues(state, { heure: '10:30', date: 'dimanche', minuteur: '04:59', minuteur_nom: 'Louange' }), [state])
+  const values = useMemo(() => buildCanvasValues(state, SAMPLE_LIVE), [state])
   const selected = shown.elements.filter((element) => selection.includes(element.id))
   const single = selected.length === 1 ? selected[0]! : null
   const visibleIds = new Set(shown.elements.filter((element) => isElementShown(element, state, values)).map((element) => element.id))
@@ -558,12 +560,19 @@ export function CanvasEditor({
             </button>
             {menu === 'variables' ? (
               <ul className="rg-canvas-pop rg-canvas-variables vc-scroll">
-                {CANVAS_VARIABLES.map((variable) => (
-                  <li key={variable.name}>
-                    <button type="button" onClick={() => addText(`{{${variable.name}}}`, variable.label)}>
-                      <span>{variable.label}</span>
-                      <small>{variable.hint}</small>
-                    </button>
+                {VARIABLE_GROUPS.map((group) => (
+                  <li key={group}>
+                    <h3 className="rg-label">{group}</h3>
+                    <ul>
+                      {CANVAS_VARIABLES.filter((variable) => variable.group === group).map((variable) => (
+                        <li key={variable.name}>
+                          <button type="button" onClick={() => addText(`{{${variable.name}}}`, variable.label)}>
+                            <span>{variable.label}</span>
+                            <small>{variable.hint}</small>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
                   </li>
                 ))}
               </ul>

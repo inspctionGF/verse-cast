@@ -32,10 +32,12 @@ import { alignToClock, watchVideo } from './shared-video'
 
 /** Copie identique dans apps/control et apps/renderer. */
 
-type Shown = Pick<DisplayState, 'mode' | 'verses' | 'layout' | 'next' | 'publicBlack'>
+type Shown = Pick<DisplayState, 'mode' | 'verses' | 'layout' | 'next' | 'publicBlack' | 'stageName' | 'serviceName'>
 
 const HOUR = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
 const DAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' })
+const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 /** Heure et minuteur. Le public voit 00:00, jamais le dépassement. */
 function useLiveValues(design: CanvasDesign, clock: DisplayState['clock']) {
@@ -53,9 +55,11 @@ function useLiveValues(design: CanvasDesign, clock: DisplayState['clock']) {
 
   const heure = HOUR.format(now)
   const date = DAY.format(now)
+  const jour = WEEKDAY.format(now)
+  const dateCourte = SHORT_DAY.format(now)
   const minuteur = clock ? readTimer(clock.run, now + offset, clock.look ?? DEFAULT_TIMER_LOOK).text : ''
   const minuteurNom = clock?.run.label ?? ''
-  return useMemo(() => ({ heure, date, minuteur, minuteur_nom: minuteurNom }), [heure, date, minuteur, minuteurNom])
+  return useMemo(() => ({ heure, date, jour, date_courte: dateCourte, minuteur, minuteur_nom: minuteurNom }), [heure, date, jour, dateCourte, minuteur, minuteurNom])
 }
 
 const shadowCss = ({ x, y, blur, color, opacity }: CanvasShadow) => `${x}px ${y}px ${blur}px ${hexToRgba(color, opacity)}`

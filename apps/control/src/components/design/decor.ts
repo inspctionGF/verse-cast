@@ -14,7 +14,7 @@ import {
   type ContentKind,
   type ThemeConfig,
 } from '@verse-cast/shared'
-import { sampleState } from './samples'
+import { SAMPLE_LIVE, sampleState } from './samples'
 
 const DECOR_NAME = 'Décor'
 
@@ -67,7 +67,7 @@ export interface TemplateFrame {
 export function templateFrames(design: CanvasDesign, style: ThemeConfig, kind: ContentKind): TemplateFrame[] {
   const framesFor = (language: 'single' | 'dual') => {
     const state = sampleState({ ...style, canvas: design }, kind, language === 'dual' ? 'dual' : 'long')
-    const values = buildCanvasValues({ ...state, next: 'Suite' }, { heure: '10:30', date: 'dimanche', minuteur: '04:59', minuteur_nom: 'Louange' })
+    const values = buildCanvasValues({ ...state, next: 'Suite' }, SAMPLE_LIVE)
     const zones = resolveCanvasTextZones(design.elements, state, values)
     return design.elements.flatMap((element): TemplateFrame[] => {
       const { text, when } = element

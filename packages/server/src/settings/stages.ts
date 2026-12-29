@@ -9,6 +9,7 @@ import {
   createDefaultStages,
   getThemePreset,
   normalizeThemeConfig,
+  screenForTheme,
 } from '@verse-cast/shared'
 import { readSettingsFile, writeSettingsFile } from './file.js'
 import { listThemePresets } from './themes.js'
@@ -192,6 +193,7 @@ export function updateStage(stageId: string, patch: StageConfigPatch): StageConf
   const next: StageConfig = {
     ...current,
     ...patch,
+    screen: patch.screen ?? (patch.themeId !== undefined && current.screen ? screenForTheme(current.screen) : current.screen),
     id: current.id,
     output: { ...current.output, ...patch.output },
     ndi: { ...current.ndi, ...patch.ndi },

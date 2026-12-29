@@ -706,7 +706,7 @@ function CanvasScene({ state, kind, theme, design, forceTransparent = false }: O
   const durationMs = state.transition === 'cut' ? 0 : theme.transitionMs
   const { hidden, active, incoming, incomingOpacity } = useVerseCrossfade(state, durationMs)
   const transparent = forceTransparent || Boolean(theme.outputTransparent)
-  const around = { next: state.next, publicBlack: state.publicBlack }
+  const around = { next: state.next, publicBlack: state.publicBlack, stageName: state.stageName, serviceName: state.serviceName }
   const nothing = { mode: state.mode, verses: [], layout: 'single' as const, ...around }
   const current = hidden ? nothing : { mode: 'verse' as const, verses: active.verses, layout: active.layout, ...around }
   const drawn = state.off ? { ...design, elements: [] } : design

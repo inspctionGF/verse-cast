@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Check, FileCheck, CalendarDays, ListOrdered, Save, Trash2, X } from 'lucide-react'
 import {
   queueToAgendaItems,
@@ -16,7 +16,7 @@ import { useDialogs } from '../dialogs/DialogsProvider'
 
 interface RundownStripProps {
   queue: QueuedVerse[]
-  /** Éléments déjà envoyés, gardés à gauche pour s'y retrouver et y revenir. */
+  /** Éléments déjà envoyés, gardés en tête pour s'y retrouver et y revenir. */
   played: QueuedVerse[]
   /** Service joué, dont le déroulé est une copie. */
   serviceName: string | null
@@ -57,6 +57,24 @@ export function RundownStrip({
   const [saving, setSaving] = useState(false)
   const { confirm } = useDialogs()
   const excerpts = useQueueExcerpts(queue)
+  const listRef = useRef<HTMLOListElement>(null)
+  const nextId = queue[0]?.id
+
+  // Les éléments déjà projetés s'accumulent en tête : la rangée du suivant reste en haut de la liste.
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const next = list?.querySelector('[data-next]')
+    if (list && next) list.scrollTop += next.getBoundingClientRect().top - list.getBoundingClientRect().top - Number.parseFloat(getComputedStyle(list).paddingTop)
+  }, [nextId])
+
+  const detailOf = (item: QueuedVerse) =>
+    [
+      item.card ? (item.card.media ? 'Média' : 'Annonce') : item.song ? (item.dual ? 'Avec traduction' : '') : [item.translation, item.dual ? item.secondaryTranslation : ''].filter(Boolean).join(' + '),
+      item.stageIds ? `vers ${stages.filter((stage) => item.stageIds!.includes(stage.id)).map((stage) => stage.name).join(', ') || 'toutes'}` : '',
+      item.section ?? '',
+    ]
+      .filter(Boolean)
+      .join(', ')
 
   function move(id: string, to: number) {
     const ids = queue.map((item) => item.id)
@@ -125,15 +143,17 @@ export function RundownStrip({
           Le déroulé est vide. Ajoutez des versets ou des chants avec Q, ou chargez un service.
         </p>
       ) : (
-        <ol className="rg-rundown vc-scroll">
+        <ol ref={listRef} className="rg-rundown vc-scroll">
           {played.map((item) => (
             <li key={item.id} className="rg-cue-card" data-played>
               <button type="button" className="rg-cue-main" data-tip="Déjà projeté. Cliquez pour le remettre en aperçu." onClick={() => onSelectPlayed(item)}>
-                <span className="rg-cue-top">
+                <span className="rg-cue-number">
                   <Check className="rg-icon-sm" role="img" aria-label="Déjà projeté" />
-                  <span className="rg-ref">{item.reference}</span>
                 </span>
-                {item.section ? <span className="rg-cue-meta">{item.section}</span> : null}
+                <span className="rg-cue-top">
+                  <ContentIcon song={Boolean(item.song)} card={item.card} />
+                  <span className={item.song || item.card ? 'rg-cue-title' : 'rg-ref'}>{item.reference}</span>
+                </span>
               </button>
             </li>
           ))}
@@ -174,22 +194,15 @@ export function RundownStrip({
                 onClick={() => onSelect(item)}
                 onKeyDown={(event) => handleKeyDown(event, item, index)}
               >
+                <span className="rg-cue-number">{index + 1}</span>
                 <span className="rg-cue-top">
-                  <span className="rg-badge">{index + 1}</span>
                   <ContentIcon song={Boolean(item.song)} card={item.card} />
-                  <span className="rg-ref">{item.reference}</span>
+                  <span className={item.song || item.card ? 'rg-cue-title' : 'rg-ref'}>{item.reference}</span>
                   {index === 0 ? <span className="rg-cue-next">Suivant</span> : null}
                 </span>
-                {item.note ? (
-                  <span className="rg-cue-note" data-tip={item.note}>{item.note}</span>
-                ) : (
-                  <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>
-                )}
-                <span className="rg-cue-meta">
-                  {item.section ? `${item.section} · ` : ''}
-                  {item.card ? (item.card.media ? 'Média' : 'Annonce') : item.song ? (item.dual ? 'Avec traduction' : 'Paroles') : item.translation}
-                  {item.dual && item.secondaryTranslation ? ` + ${item.secondaryTranslation}` : ''}
-                  {item.stageIds ? ` → ${stages.filter((stage) => item.stageIds!.includes(stage.id)).map((stage) => stage.name).join(', ') || 'toutes'}` : ''}
+                <span className="rg-cue-bottom">
+                  {item.note ? <span className="rg-cue-note">{item.note}</span> : <span className="rg-cue-text">{excerpts[item.id] ?? ''}</span>}
+                  <span className="rg-cue-meta">{detailOf(item)}</span>
                 </span>
               </button>
               <Tooltip label="Retirer du déroulé" placement="top">

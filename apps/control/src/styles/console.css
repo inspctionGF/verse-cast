@@ -797,7 +797,7 @@
 .rg-timer-targets {
   flex-shrink: 0;
   border-top: 1px solid var(--rg-line);
-  padding: 0.5rem 0.625rem 0;
+  padding: 0.625rem 0.875rem;
 }
 
 .rg-timer-panel .rg-timer-targets {
@@ -1744,11 +1744,15 @@
 
 /* Déroulé */
 .rg-rundown {
-  display: flex;
+  display: grid;
   min-height: 0;
   flex: 1 1 0;
-  gap: 8px;
-  overflow-x: auto;
+  align-content: start;
+  gap: 6px;
+  grid-auto-rows: 3rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   padding: 8px !important;
 }
 
@@ -1760,9 +1764,7 @@
 
 .rg-cue-card {
   position: relative;
-  width: 12.5rem;
-  min-height: 3.75rem;
-  flex-shrink: 0;
+  min-width: 0;
   border: 1px solid var(--rg-hairline);
   border-radius: var(--rg-radius-item);
   background: var(--rg-fill);
@@ -1774,7 +1776,7 @@
 }
 
 .rg-cue-card[data-played] {
-  width: 9rem;
+  border-color: transparent;
   background: transparent;
   color: var(--rg-ink-3);
   cursor: default;
@@ -1787,7 +1789,8 @@
 }
 
 .rg-cue-card[data-next] {
-  border-color: var(--rg-cue);
+  border-color: var(--rg-cue-line);
+  background: var(--rg-cue-wash);
 }
 
 .rg-cue-card[data-selected] {
@@ -1808,81 +1811,119 @@
   width: 100%;
   height: 100%;
   align-content: center;
-  gap: 0.1875rem;
-  padding: 0.25rem 0.5rem;
+  border-radius: inherit;
+  column-gap: 0.25rem;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  padding: 0 0.625rem 0 0.25rem;
   color: inherit;
   cursor: inherit;
   text-align: left;
 }
 
-.rg-cue-top {
+.rg-cue-number {
+  display: grid;
+  place-items: center;
+  grid-row: 1 / span 2;
+  color: var(--rg-ink-3);
+  font-family: var(--rg-font-mono);
+  font-size: var(--rg-text-md);
+  font-weight: 600;
+}
+
+.rg-cue-card[data-next] .rg-cue-number {
+  color: var(--rg-cue);
+}
+
+.rg-cue-top,
+.rg-cue-bottom {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 0.375rem;
-  padding-right: 1.125rem;
 }
 
-.rg-cue-top .rg-ref {
+.rg-cue-bottom {
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.rg-cue-top > svg {
+  flex-shrink: 0;
+  color: var(--rg-ink-3);
+}
+
+.rg-cue-top > :is(.rg-ref, .rg-cue-title),
+.rg-cue-text,
+.rg-cue-note,
+.rg-cue-meta {
   overflow: hidden;
-  font-size: var(--rg-text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.rg-cue-top > :is(.rg-ref, .rg-cue-title) {
+  font-size: var(--rg-text-sm);
+  font-weight: 600;
+}
+
 .rg-cue-next {
+  flex-shrink: 0;
+  margin-left: auto;
   color: var(--rg-cue);
-  font-family: var(--rg-font-label);
-  font-size: var(--rg-text-label);
+  font-size: var(--rg-text-xs);
   font-weight: 700;
 }
 
 .rg-cue-text,
+.rg-cue-note,
 .rg-cue-meta {
-  overflow: hidden;
-  color: var(--rg-ink-2);
   font-size: var(--rg-text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.rg-cue-meta {
-  color: var(--rg-ink-3);
+.rg-cue-text {
+  color: var(--rg-ink-2);
 }
 
 .rg-cue-note {
-  overflow: hidden;
   color: var(--rg-ink);
-  font-size: var(--rg-text-xs);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.rg-cue-meta {
+  max-width: 55%;
+  flex-shrink: 0;
+  color: var(--rg-ink-3);
 }
 
 .rg-cue-remove {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 3px;
+  right: 3px;
   display: grid;
   width: 1.375rem;
   height: 1.375rem;
   place-items: center;
   border-radius: var(--rg-radius-control);
-  color: var(--rg-ink-3);
+  background: var(--rg-raised);
+  color: var(--rg-ink-2);
+}
+
+/* À la souris, la croix n'apparaît que sur la carte visée ; au doigt, elle reste visible. */
+@media (hover: hover) {
+  .rg-cue-card:not(:hover, :focus-within) .rg-cue-remove {
+    opacity: 0;
+  }
+}
+
+@media (hover: none) {
+  .rg-cue-card:not([data-played]) .rg-cue-top {
+    padding-right: 1rem;
+  }
 }
 
 .rg-cue-remove:hover {
   background: var(--rg-line-strong);
   color: var(--rg-ink);
-}
-
-.rg-workspace:not([data-layout='wide']) .rg-rundown {
-  flex-direction: column;
-  overflow: hidden auto;
-}
-
-.rg-workspace:not([data-layout='wide']) .rg-cue-card {
-  width: 100%;
 }
 
 /* Espace Sorties */
@@ -3725,6 +3766,10 @@ div.rg-song-notice,
   overflow-y: auto;
 }
 
+.rg-canvas-variables h3 {
+  padding: 0.625rem 0.5rem 0.25rem;
+}
+
 .rg-canvas-variables button {
   display: grid;
   width: 100%;
@@ -4861,7 +4906,7 @@ input.rg-agenda-note {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
   border-top: 1px solid var(--rg-line);
-  padding: 0.625rem;
+  padding: 0.625rem 0.875rem;
 }
 
 .rg-chrono-controls > .rg-btn {

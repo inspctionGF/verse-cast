@@ -8,6 +8,7 @@ import {
   parseArrangement,
   parseSongFile,
   type Song,
+  type SongbookEntry,
   type SongInput,
   type SongSummary,
 } from '@verse-cast/shared'
@@ -234,6 +235,14 @@ export function songbookIdsForSong(songId: string): string[] {
       songbook_id: string
     }>
   ).map((row) => row.songbook_id)
+}
+
+/** Recueils d'un chant avec son numéro, du premier rangement au dernier. */
+export function songbookEntries(songId: string): SongbookEntry[] {
+  const rows = getSongsDb()
+    .prepare('SELECT sb.name, sb.abbreviation, ss.number FROM songbook_songs ss JOIN songbooks sb ON sb.id = ss.songbook_id WHERE ss.song_id = ? ORDER BY ss.added_at, ss.songbook_id')
+    .all(songId) as Array<{ name: string; abbreviation: string | null; number: number | null }>
+  return rows.map(({ name, abbreviation, number }) => ({ name, abbreviation: abbreviation || undefined, number: number ?? undefined }))
 }
 
 export function findSongByTitleAndLyrics(title: string, lyrics: string): string | null {

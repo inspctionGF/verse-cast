@@ -12,6 +12,7 @@ import {
   type StageDisplayState,
   type StageScreen,
   welcomeMode,
+  screenForTheme,
 } from '@verse-cast/shared'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { updateStage } from '../../lib/api'
@@ -118,6 +119,15 @@ export function OutputPanel({
   const setBackground = (patch: Partial<StageScreen['background']>) => change({ background: { ...background, ...patch } })
   const setOverlay = (patch: Partial<ScreenOverlay>) => change({ overlay: { ...overlay, ...patch } })
 
+  // Le fond du thème remplace la couleur de la sortie, y compris un réglage encore en attente d'envoi.
+  const chooseTheme = (themeId: string) => {
+    const next = screenForTheme(screen)
+    if (pendingRef.current) window.clearTimeout(pendingRef.current.timer)
+    pendingRef.current = null
+    setScreen(next)
+    void queueRef.current.then(() => onUpdateStage(stage.id, { themeId, ...(stage.screen ? { screen: next } : {}) }))
+  }
+
   const chooseBackground = async () => {
     const url = await pickImage()
     if (url) setBackground({ mode: 'image', url })
@@ -211,7 +221,7 @@ export function OutputPanel({
           )}
           <div className="rg-form-row">
             <span>Thème</span>
-            <Combobox fullWidth value={stage.themeId} options={themeOptions} ariaLabel={`Thème de ${stage.name}`} onChange={(themeId) => onUpdateStage(stage.id, { themeId })} />
+            <Combobox fullWidth value={stage.themeId} options={themeOptions} ariaLabel={`Thème de ${stage.name}`} onChange={chooseTheme} />
           </div>
           <button type="button" className="rg-btn" onClick={() => onCustomizeStage(stage.id)}>
             <Palette className="rg-icon-sm" aria-hidden="true" />

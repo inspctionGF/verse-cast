@@ -178,6 +178,49 @@ test('un chant fournit auteur, partie et nombre de diapositives', async () => {
   )
 })
 
+test('un chant fournit son recueil, son numéro et ses droits', async () => {
+  const { song } = (await server.call('POST', '/api/songs', { title: 'Rangé', copyright: 'Domaine public', lyrics: 'A' })).body
+  const values = async () => {
+    await server.call('POST', '/api/display', { song: { id: song.id, slide: 0 } })
+    return buildCanvasValues(await live())
+  }
+  const loose = await values()
+  assert.deepEqual([loose.recueil, loose.recueil_abrege, loose.numero, loose.recueil_numero, loose.recueils, loose.droits], ['', '', '', '', '', 'Domaine public'])
+  for (const book of [{ name: 'Chants d’espérance', abbreviation: 'CE' }, { name: 'Ailes de la Foi' }]) {
+    const { songbook } = (await server.call('POST', '/api/songbooks', book)).body
+    await server.call('POST', `/api/songbooks/${songbook.id}/songs`, { songIds: [song.id] })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  const filed = await values()
+  assert.deepEqual(
+    [filed.recueil, filed.recueil_abrege, filed.numero, filed.recueil_numero, filed.recueils],
+    ['Chants d’espérance', 'CE', '1', 'Chants d’espérance n° 1', 'Chants d’espérance n° 1 · Ailes de la Foi n° 1'],
+  )
+})
+
+test('un verset fournit le nom de ses traductions et sa deuxième référence', async () => {
+  const translations: Array<{ code: string; name: string }> = (await server.call('GET', '/api/translations')).body
+  const [first, second] = translations
+  await server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: first!.code, dual: true, secondaryTranslation: second!.code })
+  const dual = buildCanvasValues(await live())
+  assert.deepEqual([dual.traduction_nom, dual.traduction2_nom, dual.reference2], [first!.name, second!.name, 'Jean 3:16'])
+  await server.call('POST', '/api/display', { ref: 'Jean 3:16', translation: first!.code })
+  const single = buildCanvasValues(await live())
+  assert.deepEqual([single.traduction_nom, single.traduction2_nom, single.reference2], [first!.name, '', ''])
+})
+
+test('le nom de la sortie et du service ne sont envoyés que si le canevas les affiche', async () => {
+  const canvas = { background: CANVAS_TEMPLATES[0]!.create().background, elements: [createCanvasElement({ when: 'always', text: createCanvasText({ content: '{{sortie}} {{service}}' }) })] }
+  const { agenda } = (await server.call('POST', '/api/agendas', { name: 'Culte de Noël', items: [{ reference: 'Jean 3:16', translation: 'LSG', dual: false }] })).body
+  await server.call('POST', `/api/agendas/${agenda.id}/load`, {})
+  assert.deepEqual([(await live()).stageName, (await live()).serviceName], [undefined, undefined])
+  await push({ ...DEFAULT_THEME, canvas })
+  const values = buildCanvasValues(await live())
+  assert.deepEqual([values.sortie, values.service], ['Grand écran', 'Culte de Noël'])
+  await server.call('DELETE', '/api/queue')
+  assert.equal((await live()).serviceName, undefined)
+})
+
 test('la suite annoncée sous le texte arrive jusqu’à la sortie', async () => {
   const canvas = CANVAS_TEMPLATES.find((template) => template.id === 'scene')!.create()
   assert.equal((await push({ ...DEFAULT_THEME, canvas })).status, 200)

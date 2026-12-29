@@ -1,5 +1,5 @@
 import type { DisplayTransition, MediaLayer, ProgramState, SongCue, StageConfig, StageDisplayState, StageRegistry, ThemeConfig, TimerState, WelcomeScreen } from '@verse-cast/shared'
-import { acceptsMedia, activeOverlay, applyScreenBackground, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, resolveBackdrop, stageRole, themeShowsTimer, welcomeMode } from '@verse-cast/shared'
+import { acceptsMedia, activeOverlay, applyScreenBackground, backdropLooksOf, createDefaultProgramState, createEmptyDisplayState, resolveSongContent, resolveStageContentOverride, selectSongVerses, resolveBackdrop, stageRole, themeShowsTimer, themeUsesVariable, welcomeMode } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import type { TimerManager } from '../timer/manager.js'
 import { programUsesVerses } from '../display/program-manager.js'
@@ -126,6 +126,7 @@ export class StageManager {
     const board = role === 'horloge' && stage?.themeId === 'horloge' && getStageThemeDraft(stageId, 'horloge')?.live !== true
     const timer = live && state.mode !== 'black' ? this.timer.overlayFor(stageId, state.mode === 'verse', board) : undefined
     const clock = live && state.mode !== 'black' && themeShowsTimer(state.theme) ? this.timer.clock() : undefined
+    const serviceName = live && themeUsesVariable(state.theme, 'service') ? this.session.getState().service?.name : undefined
     const showsBackground = state.mode === 'verse' || stage?.screen?.alwaysBackground !== false
     const overlay = live && state.mode !== 'black' && showsBackground ? activeOverlay(stage?.screen) : undefined
     const layer = live ? this.mediaLayers.get(stageId) : undefined
@@ -138,10 +139,14 @@ export class StageManager {
       ...(welcome ? { welcome } : {}),
       ...(layer?.media ? { media: layer.media } : {}),
       ...(layer?.transition ? { mediaTransition: layer.transition } : {}),
+      // Une couleur de sortie efface l'image du thème, pas les effets promis au média envoyé par-dessus.
+      ...(live && stage?.screen?.background.mode === 'color' ? { backdropLooks: backdropLooksOf(getStageTheme(stageId)) } : {}),
       ...(overlay ? { overlay } : {}),
       ...(showsBackground ? {} : { noBackground: true }),
       ...(timer ? { timer } : {}),
       ...(clock ? { clock } : {}),
+      ...(stage && themeUsesVariable(state.theme, 'sortie') ? { stageName: stage.name } : {}),
+      ...(serviceName ? { serviceName } : {}),
       ...(next ? { next } : {}),
       ...(publicBlack ? { publicBlack } : {}),
       ...(live ? {} : { off: true }),

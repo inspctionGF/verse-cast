@@ -1,3 +1,4 @@
+import type { SongbookEntry } from './song-types.js'
 import type { EdgeFade } from './edge-fade.js'
 import type { ImageAdjust } from './image-adjust.js'
 import type { ImageBlur } from './image-blur.js'
@@ -126,22 +127,35 @@ export const CANVAS_VARIABLES = [
   { name: 'texte2', label: 'Deuxième langue', group: 'Contenu', hint: 'Autre traduction du verset ou du chant' },
   { name: 'reference', label: 'Référence ou titre', group: 'Contenu', hint: 'Jean 3:16, ou le titre du chant' },
   { name: 'suivant', label: 'Texte suivant', group: 'Contenu', hint: 'Suite du chant ; sur un retour scène, aussi le prochain élément' },
+  { name: 'reference2', label: 'Référence, deuxième langue', group: 'Bible', hint: 'John 3:16' },
   { name: 'livre', label: 'Livre', group: 'Bible', hint: 'Jean' },
   { name: 'chapitre', label: 'Chapitre', group: 'Bible', hint: '3' },
   { name: 'verset', label: 'Verset', group: 'Bible', hint: '16, ou 16-18' },
   { name: 'traduction', label: 'Traduction', group: 'Bible', hint: 'LSG' },
+  { name: 'traduction_nom', label: 'Nom de la traduction', group: 'Bible', hint: 'Louis Segond 1910' },
   { name: 'traduction2', label: 'Deuxième traduction', group: 'Bible', hint: 'KJV' },
+  { name: 'traduction2_nom', label: 'Nom de la deuxième traduction', group: 'Bible', hint: 'King James Version' },
   { name: 'titre', label: 'Titre du chant', group: 'Chant', hint: 'Vide pour un verset' },
+  { name: 'recueil', label: 'Recueil', group: 'Chant', hint: 'Chants d’espérance' },
+  { name: 'recueil_abrege', label: 'Recueil abrégé', group: 'Chant', hint: 'CE ; le nom entier sans abréviation' },
+  { name: 'numero', label: 'Numéro dans le recueil', group: 'Chant', hint: '12' },
+  { name: 'recueil_numero', label: 'Recueil et numéro', group: 'Chant', hint: 'Chants d’espérance n° 12' },
+  { name: 'recueils', label: 'Tous les recueils du chant', group: 'Chant', hint: 'Chaque recueil avec son numéro' },
   { name: 'section', label: 'Partie du chant', group: 'Chant', hint: 'Refrain' },
   { name: 'auteur', label: 'Auteur', group: 'Chant', hint: 'Auteur des paroles' },
+  { name: 'droits', label: 'Droits d’auteur', group: 'Chant', hint: 'Domaine public' },
   { name: 'credits', label: 'Crédits complets', group: 'Chant', hint: 'Titre, auteur, droits et CCLI' },
   { name: 'ccli', label: 'Numéro CCLI', group: 'Chant', hint: '22025' },
   { name: 'licence', label: 'Licence CCLI de l’église', group: 'Chant', hint: 'Licence CCLI n° 123456' },
   { name: 'diapo', label: 'Diapositive', group: 'Chant', hint: '2' },
   { name: 'diapos', label: 'Nombre de diapositives', group: 'Chant', hint: '6' },
   { name: 'etat', label: 'État de la salle', group: 'Direct', hint: '« Écran noir », sinon vide' },
+  { name: 'service', label: 'Service en cours', group: 'Direct', hint: 'Culte du dimanche ; vide sans service chargé' },
+  { name: 'sortie', label: 'Nom de la sortie', group: 'Direct', hint: 'Grand écran' },
   { name: 'heure', label: 'Heure', group: 'Direct', hint: '10:30' },
   { name: 'date', label: 'Date', group: 'Direct', hint: 'dimanche 27 décembre' },
+  { name: 'jour', label: 'Jour', group: 'Direct', hint: 'dimanche' },
+  { name: 'date_courte', label: 'Date courte', group: 'Direct', hint: '27/12/2026' },
   { name: 'minuteur', label: 'Minuteur du culte', group: 'Direct', hint: '04:59' },
   { name: 'minuteur_nom', label: 'Étape du minuteur', group: 'Direct', hint: 'Louange' },
 ] as const
@@ -149,7 +163,10 @@ export const CANVAS_VARIABLES = [
 export type CanvasValues = Record<CanvasVariable, string>
 
 const VARIABLE = /\{\{\s*([a-z0-9_]+)\s*\}\}/gi
-const LIVE_VARIABLES = new Set<string>(['heure', 'date', 'minuteur', 'minuteur_nom'])
+const LIVE_NAMES = ['heure', 'date', 'jour', 'date_courte', 'minuteur', 'minuteur_nom'] as const
+const LIVE_VARIABLES = new Set<string>(LIVE_NAMES)
+/** Valeurs que la page calcule elle-même, seconde après seconde. */
+export type CanvasLiveValues = Record<(typeof LIVE_NAMES)[number], string>
 
 export function variablesIn(content: string): string[] {
   return [...content.matchAll(VARIABLE)].map((match) => match[1]!.toLowerCase())
@@ -167,11 +184,16 @@ export const canvasIsTicking = (design: CanvasDesign | null | undefined) => uses
 export const themeShowsTimer = (theme: ThemeConfig) =>
   [theme.canvas, theme.song?.canvas].some((design) => usesVariable(design, (name) => name.startsWith('minuteur')))
 
+export const themeUsesVariable = (theme: ThemeConfig, variable: CanvasVariable) =>
+  [theme.canvas, theme.song?.canvas].some((design) => usesVariable(design, (name) => name === variable))
+
+const bookEntry = ({ name, number }: SongbookEntry) => (number ? `${name} n° ${number}` : name)
+
 const REFERENCE = /^(.*?)\s+(\d+)(?::([\d\s,–-]+))?$/
 
 export function buildCanvasValues(
-  { verses, next, publicBlack }: Pick<DisplayState, 'verses' | 'next' | 'publicBlack'>,
-  live: { heure?: string; date?: string; minuteur?: string; minuteur_nom?: string } = {},
+  { verses, next, publicBlack, stageName, serviceName }: Pick<DisplayState, 'verses' | 'next' | 'publicBlack' | 'stageName' | 'serviceName'>,
+  live: Partial<CanvasLiveValues> = {},
 ): CanvasValues {
   const [first, second] = verses
   const song = first?.song
@@ -180,27 +202,43 @@ export function buildCanvasValues(
   const codes = [...new Set(verses.map((verse) => verse.translationCode).filter(Boolean))]
   // Une plage courte arrive verset par verset : elle se lit d'un seul tenant dans un cadre.
   const bilingual = Boolean(second) && (Boolean(song) || codes.length > 1)
+  const nameOf = (code: string | undefined) => verses.find((verse) => verse.translationCode === code)?.translationName ?? code ?? ''
+  const books = song?.credits?.songbooks ?? []
+  const [book] = books
   return {
     texte: bilingual || !second ? text(first) : verses.map(text).join(' '),
     texte2: bilingual ? text(second) : '',
     reference: first?.reference ?? '',
     suivant: song?.next ?? next ?? '',
+    reference2: bilingual && !song ? (second!.localReference ?? second!.reference) : '',
     livre: parts?.[1] ?? '',
     chapitre: parts?.[2] ?? '',
     verset: parts?.[3]?.trim() ?? '',
     traduction: codes[0] ?? '',
+    traduction_nom: codes[0] ? nameOf(codes[0]) : '',
     traduction2: codes[1] ?? '',
+    traduction2_nom: codes[1] ? nameOf(codes[1]) : '',
     titre: song ? first!.reference : '',
+    recueil: book?.name ?? '',
+    recueil_abrege: book?.abbreviation ?? book?.name ?? '',
+    numero: book?.number ? String(book.number) : '',
+    recueil_numero: book ? bookEntry(book) : '',
+    recueils: books.map(bookEntry).join(' · '),
     section: song?.credits?.section ?? '',
     auteur: song?.credits?.author ?? '',
+    droits: song?.credits?.copyright ?? '',
     credits: song?.credits?.text ?? '',
     ccli: song?.credits?.ccli ?? '',
     licence: song?.credits?.license ? `Licence CCLI n° ${song.credits.license}` : '',
     diapo: song ? String(song.slide + 1) : '',
     diapos: song?.credits?.total ? String(song.credits.total) : '',
     etat: publicBlack ? 'Écran noir' : '',
+    service: serviceName ?? '',
+    sortie: stageName ?? '',
     heure: live.heure ?? '',
     date: live.date ?? '',
+    jour: live.jour ?? '',
+    date_courte: live.date_courte ?? '',
     minuteur: live.minuteur ?? '',
     minuteur_nom: live.minuteur_nom ?? '',
   }

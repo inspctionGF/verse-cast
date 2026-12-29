@@ -4,7 +4,8 @@ import type { ImageAdjust } from './image-adjust.js'
 import type { ImageBlur } from './image-blur.js'
 import { stageRole, type StageConfig } from './stage-types.js'
 import { resolveContentTheme, type SceneKind } from './theme-content.js'
-import { withoutBackground } from './stage-screen.js'
+import { backdropLookOf, withoutBackground } from './stage-screen.js'
+import { isVideoUrl } from './urls.js'
 import { resolveThemeForRender } from './theme-normalize.js'
 import type { DisplayState, ThemeConfig } from './types.js'
 
@@ -52,10 +53,23 @@ function fillLayer(fill: CanvasFill): string {
   return '#000'
 }
 
+/** Le fond des versets ou des chants n'est pas le même dans ces deux thèmes. */
+export function backdropDiffers(before: ThemeConfig, after: ThemeConfig): boolean {
+  const backdrops = (theme: ThemeConfig) => JSON.stringify((['verse', 'song'] as const).map((kind) => resolveBackdrop({ mode: 'verse', layout: 'single', verses: [], theme }, kind, false)))
+  return backdrops(before) !== backdrops(after)
+}
+
+export const backdropLooksOf = (theme: ThemeConfig) => ({ verse: backdropLookOf(resolveContentTheme(theme, 'verse')), song: backdropLookOf(resolveContentTheme(theme, 'song')) })
+
 export function resolveBackdrop(state: DisplayState, kind: SceneKind, transparent: boolean): Backdrop {
   if (state.media) {
     const { url, fit, opacity } = state.media
-    return { key: url, own: true, background: '#000', media: { url, fit, opacity } }
+    const looks = state.backdropLooks ?? backdropLooksOf(state.theme ?? {})
+    // À vide, la scène est celle des versets : voir `resolveSceneTheme`.
+    const look = kind === 'song' && !(state.mode === 'empty' && state.theme?.canvas) ? looks.song : looks.verse
+    // Des effets différents pour les versets et les chants se fondent l'un dans l'autre ; une vidéo, elle, ne doit pas repartir du début.
+    const key = isVideoUrl(url) || JSON.stringify(look) === JSON.stringify(looks.verse) ? url : `${url}:chant`
+    return { key, own: true, background: '#000', media: { url, fit, opacity: opacity * look.opacity, ...(look.blur ? { blur: look.blur } : {}), ...(look.adjust ? { adjust: look.adjust } : {}) } }
   }
   const theme = resolveSceneTheme(state.noBackground ? { ...state, theme: withoutBackground(state.theme) } : state, kind)
   const plain = `fond:${kind === 'song' && state.theme?.song ? 'song' : 'verse'}`

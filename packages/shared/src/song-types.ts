@@ -29,6 +29,13 @@ export interface Song extends SongInput {
   songbookIds?: string[]
 }
 
+/** Place d'un chant dans un recueil. */
+export interface SongbookEntry {
+  name: string
+  abbreviation?: string
+  number?: number
+}
+
 export interface SongSummary {
   id: string
   title: string
@@ -63,6 +70,9 @@ export interface SongSlide {
 /** Contenu figé au moment de l'envoi : modifier ou supprimer le chant ne touche pas l'antenne. */
 /** Crédits prêts à afficher, avec la place de la diapositive dans le chant. */
 export interface SongCredits {
+  /** Recueils du chant, du premier rangement au dernier. */
+  songbooks?: SongbookEntry[]
+  copyright?: string
   text: string
   first: boolean
   last: boolean

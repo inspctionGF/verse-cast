@@ -1,10 +1,10 @@
-import { stageRole, type DisplayTransition, type StageDisplayState } from '@verse-cast/shared'
+import { stageRole, themeUsesVariable, type DisplayTransition, type StageDisplayState } from '@verse-cast/shared'
 import type { SessionManager } from '../session/manager.js'
 import { broadcastLiveStages } from '../stage/broadcast.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
 import type { ProgramManager } from './program-manager.js'
-import { getLiveStageIds } from '../settings/stages.js'
+import { getLiveStageIds, getStageTheme } from '../settings/stages.js'
 import { recordSongUse } from '../songs/usage.js'
 import { missingTargetMessage, resolveTarget, type DisplayTarget } from './resolve.js'
 
@@ -20,10 +20,10 @@ export function broadcastSession({ wsHub, sessionManager, programManager, stageM
     type: 'session:sync',
     payload: sessionManager.getState(),
   })
-  // Un retour scène annonce l'élément suivant : il suit le déroulé.
-  const scenes = stageManager.getRegistry().stages.filter((stage) => stage.role === 'scene' && stage.enabled)
-  if (scenes.length > 0) {
-    broadcastLiveStages(programManager, stageManager, wsHub, 'stage:state', scenes.map((stage) => stage.id))
+  // Un retour scène annonce l'élément suivant, et un canevas peut nommer le service : ils suivent le déroulé.
+  const followers = stageManager.getRegistry().stages.filter((stage) => stage.enabled && (stage.role === 'scene' || themeUsesVariable(getStageTheme(stage.id), 'service')))
+  if (followers.length > 0) {
+    broadcastLiveStages(programManager, stageManager, wsHub, 'stage:state', followers.map((stage) => stage.id))
   }
 }
 

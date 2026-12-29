@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { DEFAULT_STAGE_ID, MAX_LINES_PER_SLIDE, normalizeThemeConfig, OVERLAY_POSITIONS, type OverlayPosition } from '@verse-cast/shared'
+import { backdropDiffers, DEFAULT_STAGE_ID, MAX_LINES_PER_SLIDE, normalizeThemeConfig, OVERLAY_POSITIONS, screenForTheme, type OverlayPosition } from '@verse-cast/shared'
 import type { ProgramManager } from '../display/program-manager.js'
 import type { StageManager } from '../stage/manager.js'
 import type { WsHub } from '../ws/hub.js'
@@ -119,6 +119,7 @@ const stageNdiBody = z.object({
 
 function patchAffectsDisplay(body: z.infer<typeof updateStageBody>): boolean {
   return (
+    body.name !== undefined ||
     body.enabled !== undefined ||
     body.role !== undefined ||
     body.screen !== undefined ||
@@ -289,7 +290,13 @@ export function registerStageRoutes(
     const { theme, themeId, live } = stageThemePreviewBody.parse(request.body ?? {})
     const activeId = themeId ?? stage.themeId
     const normalized = normalizeThemeConfig(theme)
+    const before = getStageTheme(id)
     const draft = saveStageThemeDraft(id, activeId, normalized, live)
+    // Un fond retouché « en direct » doit se voir, même si la sortie avait une couleur.
+    if (live && stage.screen?.background.mode === 'color' && activeId === stage.themeId && backdropDiffers(before, getStageTheme(id))) {
+      updateStage(id, { screen: screenForTheme(stage.screen) })
+      broadcastStageRegistry(wsHub)
+    }
     const states = broadcastLiveStages(programManager, stageManager, wsHub, 'display:theme', [id])
     return { ok: true, draft, states, state: states[0] }
   })

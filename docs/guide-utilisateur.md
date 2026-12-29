@@ -261,6 +261,7 @@ Dans le panneau d’une sortie :
 
 - **Versets** : comme l’opérateur, une traduction imposée ou **Ne pas afficher** ;
 - **Chants** : comme le programme, les paroles, les deux, la traduction ou masqué ;
+- **Thème** : en choisir un montre aussi son fond, à la place de la couleur réglée pour la sortie. Un média déjà choisi reste, avec les effets de ce thème ;
 - **Lignes par écran** : découpage propre à la sortie, `Comme le chant` ou bloc entier ;
 - **Écran d’accueil VerseCast** : le logo et le nom de la sortie. **Écran vide** (par défaut) : dès que rien n’est affiché, sauf en écran noir ; un fond en image, en vidéo ou en couleur choisi pour la sortie garde sa place après le démarrage. **Au démarrage** (par défaut sur une sortie transparente et une horloge) : jusqu’au premier envoi ou à **Vider le programme**. Dans OBS, il couvre la caméra jusque-là : choisissez **Jamais** si votre direct commence avant le premier verset ;
 - **Thème** : thème propre à la sortie.
@@ -333,6 +334,12 @@ Ouvrez **Espace Design** (`Ctrl+4`).
 3. Choisissez un thème dans la galerie ou modifiez le thème de la sortie.
 4. Deux façons de modifier : les réglages guidés ou le canevas libre avec objets.
 5. Le canevas accepte des objets texte, formes, images, ombres, flous, conditions d’affichage et variables (`{{texte}}`, `{{texte2}}`, `{{reference}}`, `{{suivant}}`, `{{heure}}`, `{{minuteur}}`, etc.).
+   Le menu **Variable** les range par famille :
+   - **Bible** : livre, chapitre, verset, sigle ou nom complet de chaque traduction, deuxième référence ;
+   - **Chant** : titre, `{{recueil}}`, `{{recueil_abrege}}`, `{{numero}}`, `{{recueil_numero}}`, `{{recueils}}`, partie, auteur, droits, CCLI, diapositive ;
+   - **Direct** : `{{service}}` chargé dans le déroulé, `{{sortie}}`, heure, jour, date longue ou courte, minuteur.
+
+   Un chant rangé dans plusieurs recueils montre le premier où il a été ajouté ; `{{recueils}}` les cite tous. Une variable sans valeur reste vide.
 6. Le bouton **Enregistrer** enregistre le thème personnalisé ; **Enregistrer sous** crée un nouveau thème.
 7. Les modifications non enregistrées restent dans un brouillon. Le commutateur d’aperçu permet de les montrer ou non sur la sortie avant enregistrement.
 8. `Ctrl+Z`, `Ctrl+Y` et `Ctrl+S` fonctionnent dans l’espace Design.
@@ -401,6 +408,8 @@ Ouvrez **Navigateur → Médias**.
 - Un média utilisé par un thème, une sortie, un service ou le déroulé ne peut pas être supprimé.
 
 Dans le panneau Médias, choisissez un média pour préparer une **couche média** : il remplace le fond du thème sans toucher au texte. Réglez le cadrage (**Remplir** ou **Entier**) et la luminosité (`100 %`, `70 %`, `40 %`). **Retirer** rend le fond du thème.
+
+Le média prend les **effets du thème** : si l’image de fond du thème a dans **Design** un flou (par exemple une bascule), des réglages d’image ou une opacité réduite, ils s’appliquent au média envoyé, image ou vidéo. L’opacité du thème s’ajoute à la luminosité choisie ici. Versets et chants gardent chacun leurs effets.
 
 Une sortie transparente et le retour scène sont épargnés par défaut par une couche média ; ciblez-les explicitement dans **Envoyer vers** si nécessaire.
 

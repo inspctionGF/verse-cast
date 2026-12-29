@@ -1,7 +1,7 @@
 import type { NextSongSlide, SlideCard, SongCue, SongProgram, SongStep, VersePayload } from '@verse-cast/shared'
 import { cardLabel, cardVerses, cutSong, displayVerseText, formatReference, formatSongCredits, getBookByOrder, parseReference, songCueReference, songScreen, songStep } from '@verse-cast/shared'
-import { getVersesByReference, toVersePayload } from '../db.js'
-import { getSong } from '../songs/store.js'
+import { getVersesByReference, listTranslations, toVersePayload } from '../db.js'
+import { getSong, songbookEntries } from '../songs/store.js'
 import { mediaExists } from '../assets.js'
 import { getAppPreferences } from '../settings/preferences.js'
 import { getSongLimits } from '../settings/stages.js'
@@ -25,6 +25,20 @@ export interface ResolvedTarget extends ResolvedVerses {
   reference: string
   song?: SongProgram
   card?: SlideCard
+}
+
+const BOOK_NAME: Record<string, 'nameEn' | 'nameHt'> = { en: 'nameEn', ht: 'nameHt' }
+
+/** Nom de la traduction, et référence dans sa langue. */
+function withTranslationNames(verses: VersePayload[], bookOrder: number): VersePayload[] {
+  const translations = new Map(listTranslations().map((translation) => [translation.code, translation]))
+  const book = getBookByOrder(bookOrder)
+  return verses.map((verse) => {
+    const { name, language = '' } = translations.get(verse.translationCode) ?? {}
+    const localName = book && BOOK_NAME[language] ? book[BOOK_NAME[language]] : undefined
+    const local = localName && verse.reference.startsWith(book!.nameFr) ? localName + verse.reference.slice(book!.nameFr.length) : undefined
+    return { ...verse, translationName: name, ...(local ? { localReference: local } : {}) }
+  })
 }
 
 function labelRange(verses: VersePayload[], bookOrder: number): VersePayload[] {
@@ -62,7 +76,7 @@ export function resolveDisplayVerses(
   if (!dual || !secondaryTranslation) {
     const verses = labelRange(primary.map(toVersePayload), parsed.bookOrder)
     const passage = verses.length >= LONG_PASSAGE ? mergeRange(verses) : null
-    return { verses: passage ? [passage] : verses, layout: 'single' }
+    return { verses: withTranslationNames(passage ? [passage] : verses, parsed.bookOrder), layout: 'single' }
   }
 
   const secondary = getVersesByReference(secondaryTranslation, parsed)
@@ -72,7 +86,7 @@ export function resolveDisplayVerses(
   if (!primaryPayload) return null
 
   return {
-    verses: secondaryPayload ? [primaryPayload, secondaryPayload] : [primaryPayload],
+    verses: withTranslationNames(secondaryPayload ? [primaryPayload, secondaryPayload] : [primaryPayload], parsed.bookOrder),
     layout: 'dual',
   }
 }
@@ -139,6 +153,8 @@ export function resolveTarget(target: DisplayTarget): ResolvedTarget | null {
       first: target.song.slide === 0,
       last: target.song.slide === slides.length - 1,
       author: song.author,
+      copyright: song.copyright,
+      songbooks: songbookEntries(song.id),
       ccli: song.ccli,
       license: getAppPreferences().ccliLicense || undefined,
       section: slide.section,

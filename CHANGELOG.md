@@ -13,6 +13,16 @@ Toutes les versions publiées de l’application bureau sont accessibles dans le
 - **Découpage par sortie** : des pointillés montrent où chaque sortie change d’écran, et l’aperçu suit le nombre de lignes de la sortie suivie.
 - **Format des chants inchangé** : aucune conversion de la bibliothèque.
 
+### Design
+
+- **Effets du fond** : le flou, les réglages d’image et l’opacité posés sur l’image de fond d’un thème s’appliquent à tout média choisi à sa place, dans la régie ou dans **Sorties**, image ou vidéo.
+- **Fond du thème** : choisir un thème montre son fond, même si une couleur était réglée pour la sortie. Un média choisi reste en place.
+- **Nouvelles variables** : recueil, abréviation et numéro du chant, tous ses recueils, droits d’auteur, nom complet des traductions, deuxième référence, service en cours, nom de la sortie, jour et date courte. Le menu **Variable** est rangé par famille.
+
+### Régie
+
+- **Déroulé** : cartes plus basses, sur plusieurs colonnes, avec un défilement vertical. L’élément suivant reste en haut de la liste après chaque envoi.
+
 ### Sorties
 
 - **Écran d’accueil** : une sortie vide montre le logo VerseCast et son nom, sauf en écran noir ; le retour scène ajoute l’heure. Il remplace « VerseCast NDI, En attente ». Une sortie transparente et l’horloge ne le montrent qu’au démarrage. **Dans OBS, il couvre donc la caméra jusqu’au premier envoi, ou jusqu’à « Vider le programme ».** Réglage par sortie : **Sorties → Écran d’accueil VerseCast**.

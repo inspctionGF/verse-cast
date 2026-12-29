@@ -102,7 +102,7 @@ Aucun module n'est réécrit sans raison : la refonte **déplace et rhabille** l
 | Grille | `SearchResults` + liste de versets de `BrowsePanel` | Une seule grille de diapositives pour les deux sources |
 | Inspecteur | `PendingVersePanel`, options de `StagesPanel` | Panneau contextuel |
 | Multiview | `StagesPanel` | Tuiles 16:9 avec tally |
-| Déroulé | `QueuePanel` | Rangée horizontale de cartes |
+| Déroulé | `QueuePanel` | Grille de cartes à défilement vertical |
 | Barre d'état | `StudioStatusBar` | Enrichie |
 | Palette de commandes | raccourci `Ctrl+K` de `SearchBar` | Étendue aux commandes |
 
@@ -340,8 +340,10 @@ Inspirée de ProPresenter : chaque verset est une carte au ratio 16:9.
 
 ### 6.5 Carte du Déroulé
 
-- Carte de 160 × 72 px : numéro d'ordre, référence (mono), traduction(s), extrait sur une ligne.
-- **États :** passé (opacité 45 %), au Programme (bordure rouge), **SUIVANT** (bordure ambre, libellé), à venir (neutre).
+- Grille de cartes de 48 px de haut, en autant de colonnes de 224 px au moins que la place le permet ; défilement vertical.
+- Deux lignes : référence (mono) ou titre, puis extrait à gauche et traduction à droite. Le numéro d'ordre tient seul dans la marge.
+- **États :** passé (coche, sans fond), **SUIVANT** (fond et bordure ambre, libellé), en aperçu (bordure verte), à venir (neutre).
+- La rangée de l'élément suivant se place en haut de la liste après chaque envoi. La croix n'apparaît qu'au survol ou au focus, et reste visible au doigt.
 - Glisser-déposer pour réordonner (logique actuelle de `QueuePanel`).
 - Menu d'en-tête : charger un agenda, enregistrer comme agenda, vider.
 - Limite affichée : « 7 / 200 ».

@@ -200,7 +200,7 @@ export function OnlineLibrary({ busy, selected, onSelect, onUse }: OnlineLibrary
             {results.map((item) => (
               <li key={item.id} data-selected={item.id === selected?.id || undefined}>
                 <button type="button" aria-pressed={item.id === selected?.id} disabled={busy} data-tip={item.title} onClick={() => onSelect(item)} onDoubleClick={() => onUse(item)}>
-                  <img src={item.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                  <img src={item.thumb} alt="" width={16} height={9} loading="lazy" referrerPolicy="no-referrer" />
                   {item.kind === 'video' ? (
                     <b>
                       <Play className="rg-icon-sm" aria-hidden="true" />

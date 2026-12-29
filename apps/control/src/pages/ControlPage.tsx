@@ -741,14 +741,14 @@ function ControlDeck() {
   const previewMedia = pendingMedia ? (pendingMedia.layer ?? undefined) : state.media
   const previewState = useMemo((): DisplayState | null => {
     if (!selection || !pendingPreview) {
-      return pendingMedia && !selection ? { mode: 'empty', layout: 'single', verses: [], theme: state.theme, media: previewMedia } : null
+      return pendingMedia && !selection ? { mode: 'empty', layout: 'single', verses: [], theme: state.theme, media: previewMedia, backdropLooks: state.backdropLooks } : null
     }
     // Une sortie qui masque ce contenu le montre quand même en aperçu, avec la mention « masqué ».
     const content = songContent
       ? selectSongVerses(pendingPreview.verses, songContent === 'hide' ? 'lyrics' : songContent)
       : pendingPreview
-    return { mode: 'verse', transition: 'cut', theme: state.theme, overlay: activeOverlay(previewStage?.screen), media: previewMedia, ...content }
-  }, [selection, pendingMedia, previewMedia, pendingPreview, songContent, state.theme, previewStage?.screen])
+    return { mode: 'verse', transition: 'cut', theme: state.theme, overlay: activeOverlay(previewStage?.screen), media: previewMedia, backdropLooks: state.backdropLooks, stageName: previewStage?.name, serviceName: service?.name, ...content }
+  }, [selection, pendingMedia, previewMedia, pendingPreview, songContent, state.theme, state.backdropLooks, previewStage?.screen, previewStage?.name, service?.name])
 
   const handleContentChange = useStableCallback((patch: Partial<InspectorContent>) => {
     if (selection?.verse.song) {

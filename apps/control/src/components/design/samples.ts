@@ -1,4 +1,4 @@
-import type { ContentKind, DisplayState, ThemeConfig, VersePayload } from '@verse-cast/shared'
+import type { CanvasLiveValues, ContentKind, DisplayState, ThemeConfig, VersePayload } from '@verse-cast/shared'
 
 export type SampleLength = 'short' | 'long' | 'dual' | 'empty'
 
@@ -9,10 +9,15 @@ export const SAMPLE_LENGTHS: ReadonlyArray<{ value: SampleLength; label: string 
   { value: 'empty', label: 'Vide' },
 ]
 
+export const SAMPLE_LIVE: CanvasLiveValues = { heure: '10:30', date: 'dimanche 27 décembre', jour: 'dimanche', date_courte: '27/12/2026', minuteur: '04:59', minuteur_nom: 'Louange' }
+
+const TRANSLATION_NAMES: Record<string, string> = { LSG: 'Louis Segond 1910', KJV: 'King James Version' }
+
 const verse = (reference: string, text: string, translationCode = 'LSG'): VersePayload => ({
   reference,
   text,
   translationCode,
+  translationName: TRANSLATION_NAMES[translationCode],
   bookId: 0,
   chapter: 0,
   verse: 1,
@@ -25,7 +30,20 @@ const slide = (index: number, text: string, reference = 'À toi la gloire'): Ver
     slide: index,
     label: '',
     next: index === 0 ? 'Brillant de lumière, l’ange est descendu' : undefined,
-    credits: { text: 'À toi la gloire — Edmond Budry · Domaine public', first: index === 0, last: index === 1, author: 'Edmond Budry', ccli: '22025', section: `Couplet ${index + 1}`, total: 2 },
+    credits: {
+      text: 'À toi la gloire — Edmond Budry · Domaine public',
+      first: index === 0,
+      last: index === 1,
+      author: 'Edmond Budry',
+      copyright: 'Domaine public',
+      ccli: '22025',
+      songbooks: [
+        { name: 'Chants d’espérance', abbreviation: 'CE', number: 12 },
+        { name: 'Ailes de la Foi', number: 47 },
+      ],
+      section: `Couplet ${index + 1}`,
+      total: 2,
+    },
   },
 })
 
@@ -64,7 +82,8 @@ const SAMPLES: Record<ContentKind, Record<Exclude<SampleLength, 'empty'>, [Verse
 }
 
 export function sampleState(theme: ThemeConfig, kind: ContentKind, length: SampleLength, alternate = false): DisplayState {
-  if (length === 'empty') return { mode: 'empty', layout: 'single', verses: [], theme }
+  const around = { stageName: 'Grand écran', serviceName: 'Culte du dimanche' }
+  if (length === 'empty') return { mode: 'empty', layout: 'single', verses: [], theme, ...around }
   const verses = SAMPLES[kind][length][alternate ? 1 : 0]
-  return { mode: 'verse', layout: verses.length > 1 ? 'dual' : 'single', verses, theme, ...(kind === 'verse' ? { next: NEXT_VERSE } : {}) }
+  return { mode: 'verse', layout: verses.length > 1 ? 'dual' : 'single', verses, theme, ...around, ...(kind === 'verse' ? { next: NEXT_VERSE } : {}) }
 }

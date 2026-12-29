@@ -4,7 +4,7 @@ import { videoPoster } from '../lib/video-poster'
 
 /** Vignette d'une image, ou première image d'une vidéo. */
 export function MediaThumb({ url, className }: { url: string; className?: string }) {
-  return isVideoUrl(url) ? <VideoPoster url={url} className={className} /> : <img className={className} src={verseCastAssetUrl(url)} alt="" loading="lazy" />
+  return isVideoUrl(url) ? <VideoPoster url={url} className={className} /> : <img className={className} src={verseCastAssetUrl(url)} alt="" width={16} height={9} loading="lazy" />
 }
 
 function VideoPoster({ url, className }: { url: string; className?: string }) {

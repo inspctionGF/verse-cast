@@ -1,6 +1,6 @@
 import { ChevronRight, ListPlus, Palette, SlidersHorizontal, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { StageConfig, ThemePreset, VersePayload } from '@verse-cast/shared'
+import { withThemeBackground, type StageConfig, type ThemePreset, type VersePayload } from '@verse-cast/shared'
 import { Combobox } from '../Combobox'
 import { ShortcutKeys } from './ShortcutKeys'
 import { Switch } from './Switch'
@@ -171,6 +171,14 @@ export function Inspector({
                 onChange={(themeId) => onUpdateStage(stage.id, { themeId })}
               />
             </div>
+            {stage.screen && stage.screen.background.mode !== 'theme' && !stage.output.transparent ? (
+              <div className="rg-form-row">
+                <span>Le fond du thème est remplacé</span>
+                <button type="button" className="rg-btn" data-tip="Retirer le fond réglé dans Sorties" onClick={() => onUpdateStage(stage.id, { screen: withThemeBackground(stage.screen!) })}>
+                  Rétablir
+                </button>
+              </div>
+            ) : null}
             <div className="rg-form-row">
               <span>Fond transparent</span>
               <Switch

@@ -5,7 +5,7 @@ import type { WelcomeScreen } from './welcome-screen.js'
 import type { TimerOverlayState, TimerRun } from './timer.js'
 import type { TimerLook } from './timer-look.js'
 import type { CanvasDesign } from './canvas.js'
-import type { ScreenOverlay } from './stage-screen.js'
+import type { BackdropLook, ScreenOverlay } from './stage-screen.js'
 import type { MediaLayer } from './media-layer.js'
 import type { SlideCard } from './slide-card.js'
 
@@ -189,6 +189,10 @@ export interface VersePayload {
   reference: string
   text: string
   translationCode: string
+  /** Nom complet de la traduction : « Louis Segond 1910 ». */
+  translationName?: string
+  /** Référence dans la langue de la traduction : « John 3:16 ». */
+  localReference?: string
   bookId: number
   chapter: number
   verse: number
@@ -212,10 +216,15 @@ export interface DisplayState {
   /** Média envoyé seul, à la place du fond du thème. */
   media?: MediaLayer
   mediaTransition?: DisplayTransition
+  /** Effets de fond du thème, quand le fond de la sortie les a effacés de `theme`. */
+  backdropLooks?: Record<'verse' | 'song', BackdropLook>
   /** Rien à l'antenne, et la sortie ne garde pas son fond dans ce cas. */
   noBackground?: boolean
   /** Ce qui vient après, sur un retour scène : titre et texte du prochain élément du déroulé, sinon versets suivants. */
   next?: string
+  /** Nom de la sortie et du service chargé, seulement pour un canevas qui les affiche. */
+  stageName?: string
+  serviceName?: string
   /** L'écran noir est mis pour le public, mais cette sortie continue. */
   publicBlack?: boolean
   /** Sortie désactivée : aucun objet du canevas ne doit s'afficher. */
