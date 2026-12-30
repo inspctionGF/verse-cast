@@ -19,7 +19,7 @@ Indiquez si possible :
 
 ## Versions suivies
 
-La version publiée de référence est celle de `apps/desktop/package.json` et de `RELEASE_NOTES.md` (actuellement `1.4.0`). Les versions antérieures ne font pas l’objet d’une politique de support écrite dans le dépôt.
+La version publiée de référence est celle de `apps/desktop/package.json` et de `RELEASE_NOTES.md` (actuellement `1.5.0`). Les versions antérieures ne font pas l’objet d’une politique de support écrite dans le dépôt.
 
 ## Modèle de sécurité et bonnes pratiques
 

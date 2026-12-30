@@ -2,6 +2,41 @@
 
 Toutes les versions publiées de l’application bureau sont accessibles dans les releases GitHub du dépôt. Les notes détaillées de la version courante se trouvent dans [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## 1.5.0
+
+Animations de canevas avec images clés, sauvegarde et restauration, espace caméra et minuteur jusqu’à une heure.
+
+### Design et animations
+
+- **Animations d’objets** : entrée et sortie en fondu, glissement, échelle, volet ou flou, avec durée, délai et courbe ; champ `motion` par objet.
+- **Images clés** : pistes de propriétés (position, taille, échelle, rotation, opacité, couleur, arrondi, volet, flou), auto-key, déroulé, lecture et grattage dans l’éditeur.
+- **Profils Écran et OBS** : réglages séparés dans le même thème ; **Sorties → Animations** choisit le profil par sortie.
+- **Espace caméra** : tiers, moitié ou deux tiers de la page réservés à la caméra (`camera`), avec les modèles **Texte et caméra à droite** et **à gauche**.
+- **Écran d’accueil** : sorties d’objets coordonnées avec le retour de l’écran d’accueil.
+
+### Sauvegarde et restauration
+
+- **Sauvegarde** : chants et recueils, bibles importées, médias, services, réglages et thèmes copiés vers un dossier choisi, avec manifeste `sauvegarde.json`.
+- **Copie contrôlée** : mode **Conserver** ou **Effacer avant** par catégorie ; un dossier contenant des fichiers étrangers est refusé.
+- **Restauration** : catégories au choix, copie de sécurité `sauvegarde-avant-restauration-…` avant remplacement, puis rechargement de la régie.
+- **API** : `/api/backup`, `/api/backup/restore` et `/api/backup/status` ; progression en flux pour les sauvegardes, restaurations et imports de catalogue.
+
+### Minuteur
+
+- **Fin à une heure précise** : nouveau mode `start-until` à côté de la durée en minutes.
+- **Panneau** : positionnement sous le bouton, limité à la fenêtre.
+
+### Régie et interface
+
+- **Glisser-déposer** : réordonnancement plus fiable dans le déroulé, les services et l’éditeur de chants.
+- **Infobulles** : placement corrigé près des bords et des barres d’outils.
+- **Progression** : barre de progression pour les imports de Bibles, recueils et catalogue.
+
+### Technique
+
+- Dépendances mises à jour, dont Electron Builder, Sharp, Zod 4 et Fastify Static.
+- macOS : builds arm64 et x64 sur des runners séparés ; Windows et Linux inchangés.
+
 ## 1.4.0
 
 Éditeur de chants sur une page, dessins indépendants par situation, lignes en cours dans les moniteurs et licence GPL.

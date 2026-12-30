@@ -1,64 +1,72 @@
-## VerseCast NDI 1.4.0
+## VerseCast NDI 1.5.0
 
-Un chant s’écrit sur une seule page, chaque écran garde sa propre mise en
-page, et les moniteurs montrent les lignes en cours.
+Des animations sur mesure, vos données sauvegardées et un texte qui peut
+partager l’écran avec la caméra.
 
 ### À lire avant le premier culte
 
-- **OBS** : au démarrage, l’écran d’accueil VerseCast couvre la caméra
-  jusqu’au premier envoi. Cliquez sur **Vider le programme** pour l’enlever, ou
-  choisissez **Sorties → OBS / Stream → Écran d’accueil VerseCast → Jamais**.
-- **Vos thèmes gardent leur disposition.** Si l’image de fond d’un thème a un
-  flou, des réglages ou une opacité réduite, ces effets s’appliquent
-  maintenant aux médias que vous envoyez.
+- **Animations** : un volet ou un flou demande plus de calcul. Si une sortie
+  NDI saccade, préférez un fondu ou un glissement, ou réglez le profil **OBS**
+  séparément.
+- **Vos thèmes actuels ne changent pas** : aucune animation n’est jouée tant
+  que vous n’en ajoutez pas.
 
-### Chants
+### Design : animer vos thèmes
 
-- **Éditeur sur une seule page** : écrivez tout le chant d’une traite, avec
-  la traduction sous chaque ligne. Tapez `[Refrain]` ou `[2]` pour ouvrir une
-  section, `/` pour le menu.
-- **Découpage visible** : des pointillés montrent où chaque sortie change
-  d’écran.
-- Vos chants ne sont pas convertis.
+- **Entrée et sortie** : chaque objet du canevas peut apparaître et partir en
+  fondu, glissement, échelle, volet ou flou, avec durée, délai et courbe.
+- **Images clés** : animez position, taille, échelle, rotation, opacité,
+  couleur, arrondi, volet ou flou sur une piste de temps. L’**auto-key** crée
+  une image clé à chaque réglage, et **Ctrl+Z** annule chaque suppression.
+- **Déroulé et aperçu** : le bouton **Animations** montre la timeline ;
+  **Espace** ou **Aperçu** joue entrée, verset suivant et sortie sur le
+  canevas ; **Entrée**, **Verset suivant**, **Sortie** et **Tout jouer**
+  vérifient le résultat.
+- **Écran et OBS** : deux profils réglés séparément dans le même thème.
+  **Copier vers le profil…** reprend les réglages dans l’autre, et
+  **Sorties → Animations** choisit le profil par sortie.
+- **Espace caméra** : réservez un tiers, la moitié ou les deux tiers de
+  l’écran à la caméra, avec les modèles **Texte et caméra à droite** ou
+  **à gauche**.
+- **Écran d’accueil** : les sorties d’objets et le retour de l’écran d’accueil
+  sont coordonnés.
 
-### Design
+### Sauvegarde et restauration
 
-- **Quatre dessins indépendants** : **Court**, **Long**, **Deux langues** et
-  **Vide** ont chacun leurs objets et leur disposition, dans le Canevas.
-  L’écran **Vide** se dessine avec les versets.
-- **Nouvelles variables** : recueil et numéro du chant, droits d’auteur, nom
-  complet des traductions, service en cours, nom de la sortie, jour et date.
-- **Fond du thème** : choisir un thème montre son fond, même si une couleur
-  était réglée pour la sortie. Un média choisi reste en place.
+- **Préférences → Sauvegarde** ou **Fichier → Sauvegarde…** : copiez chants et
+  recueils, bibles importées, médias, services et réglages sur une clé USB, un
+  disque externe ou un dossier réseau.
+- **Copie contrôlée** : choisissez **Conserver** ou **Effacer avant** par
+  catégorie ; un dossier qui contient déjà des fichiers étrangers à VerseCast
+  est refusé.
+- **Restauration** : lisez la date et le contenu de la sauvegarde, choisissez
+  les catégories, et VerseCast copie d’abord vos données actuelles dans
+  `sauvegarde-avant-restauration-…` avant de remplacer.
+- **Progression** : barres de progression pour les sauvegardes, restaurations
+  et imports longs.
 
-### Régie et sorties
+### Minuteur
 
-- **Lignes en cours** : si le grand écran montre 4 lignes et OBS 2, les
-  moniteurs colorent celles de l’étape. Rien n’apparaît sur les sorties.
-- **Lignes par écran** : un avertissement signale deux sorties qui changent
-  d’écran à contretemps.
-- **Déroulé** : cartes plus basses, sur plusieurs colonnes ; l’élément suivant
-  reste en haut de la liste.
-- **Écran d’accueil** : une sortie vide montre le logo et son nom, pratique
-  pour reconnaître les écrans pendant l’installation.
+- **Fin à une heure précise** : comptez jusqu’à une heure donnée, ou jusqu’à
+  la fin d’une durée.
+- **Panneau du minuteur** : reste dans la fenêtre et ne masque plus les
+  commandes.
 
-### Correction
+### Régie
 
-- **Fond transparent** : l’interrupteur agit enfin sur la sortie OBS / Stream
-  d’origine.
+- **Glisser-déposer** : réordonnancement plus fiable dans le déroulé, les
+  services et l’éditeur de chants.
+- **Infobulles** : placement corrigé près des bords et des barres d’outils.
 
-### Licence
+### Après la mise à jour
 
-VerseCast passe sous **GNU GPL version 3**, avec une exception pour la
-bibliothèque NDI. L’utilisation reste libre et gratuite. Les versions jusqu’à
-la 1.3.1 restent sous MIT ou Apache 2.0.
-
-NDI® is a registered trademark of Vizrt NDI AB. Plus d’informations sur
-[ndi.video](https://ndi.video/).
+- Vos réglages, chants, recueils et traductions importées sont conservés.
+- Aucune animation n’est activée sur les thèmes existants : ouvrez **Design**,
+  sélectionnez un objet et choisissez l’onglet **Animation** pour commencer.
 
 ### Installation
 
-Téléchargez `VerseCast-NDI-1.4.0-Setup.exe` ci-dessous, puis suivez
+Téléchargez `VerseCast-NDI-1.5.0-Setup.exe` ci-dessous, puis suivez
 l’assistant d’installation. Vos réglages, vos chants, vos recueils et vos
 traductions importées sont conservés lors de la mise à jour depuis une
 version précédente.
